@@ -76,6 +76,10 @@
   (testing "all six canonical functions and all three subject types appear"
     (let [quads (data "conforming.nq")
           obj-iri (fn [q] (let [o (:object q)] (when (= :iri (:type o)) (:value o))))
+          label-subjects (set (for [q quads
+                                    :when (and (= rdf-type (get-in q [:predicate :value]))
+                                               (= (str spend-ns "CsfLabel") (obj-iri q)))]
+                                (get-in q [:subject :value])))
           functions (set (for [q quads
                                :when (= (get-in q [:predicate :value]) (str spend-ns "function"))]
                            (obj-iri q)))
@@ -89,6 +93,10 @@
                                                           :when (= (get-in q2 [:predicate :value]) (str spend-ns "subject"))]
                                                       (obj-iri q2))))]
                                o))]
+      (is (seq label-subjects))
+      (is (not-any? #(and (contains? label-subjects (get-in % [:subject :value]))
+                          (= (str ops-ns "workspace") (get-in % [:predicate :value])))
+                    quads))
       (is (= #{(str spend-ns "govern") (str spend-ns "identify")
                (str spend-ns "protect") (str spend-ns "detect")
                (str spend-ns "respond") (str spend-ns "recover")}
@@ -105,6 +113,7 @@
                            (component? suffix %)
                            (= path (:path %))) vs))]
     (is (= :violations (:status r)))
+    (is (= 9 (count vs)))
     (testing "subject is required"
       (is (has? "https://example.org/wspend-bad/label-no-subject"
                 "MinCountConstraintComponent" (str spend-ns "subject"))))
@@ -117,9 +126,6 @@
     (testing "reviewState is required"
       (is (has? "https://example.org/wspend-bad/label-no-state"
                 "MinCountConstraintComponent" (str spend-ns "reviewState"))))
-    (testing "workspace scope is required"
-      (is (has? "https://example.org/wspend-bad/label-no-ws"
-                "MinCountConstraintComponent" (str ops-ns "workspace"))))
     (testing "`response` is not a canonical CSF function"
       (is (has? "https://example.org/wspend-bad/label-bad-function"
                 "InConstraintComponent" (str spend-ns "function"))))

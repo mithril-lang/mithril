@@ -52,9 +52,9 @@
    ;; NIST CSF v2 controlled vocabulary: exactly six top-level functions
    ;; as canonical IRIs (named individuals of CsfFunction). The Owner's
    ;; word `response` normalizes to NIST `Respond` (RS); no `response`
-   ;; term exists here. Function NIST names/prefixes are asserted on the
-   ;; individuals as data (ops:name + csfPrefix), since Mithril form
-   ;; declarations carry types only.
+   ;; term exists here. Optional taxonomy metadata (ops:name + csfPrefix)
+   ;; is in ontology/workspace-spend-v1-csf-functions.nq; it is never a
+   ;; label-validation prerequisite. Mithril declarations carry types only.
   ;;
    ;; Positive/negative SHACL examples: test/fixtures/workspace-spend/
    ;;   conforming.nq  (must validate: mithril reason, exit 0)
@@ -83,7 +83,10 @@
    ;; declared below are valid `function` values.
    (owl/class :id "https://mithril.fund/ns/workspace-spend/v1#CsfFunction")
    ;; Link record: subject x function with coverage / reviewState /
-   ;; provenance / validity / workspace scope.
+   ;; provenance / validity. The containing named graph is authoritative
+   ;; for workspace scope, not a semantic workspace predicate on a label.
+   ;; Serialized graph/workspace context is derived metadata only, never
+   ;; the basis for authorization or visibility.
    (owl/class :id "https://mithril.fund/ns/workspace-spend/v1#CsfLabel")
 
    ;; The six canonical CSF v2 functions. NIST names and prefixes are
@@ -285,8 +288,8 @@
         :sh/path "https://mithril.fund/ns/workspace-ops/v1#workspace"
         :sh/class "https://mithril.fund/ns/workspace-ops/v1#Workspace"
         :sh/min-count 1 :sh/max-count 1)])
-   ;; methodRef is at most ONE opaque IRI; an account/card/instrument
-   ;; value on a Payment is invalid by construction (never modelled).
+   ;; methodRef is at most one opaque IRI; instrument values are outside
+   ;; this vocabulary. SHACL does not sanitize arbitrary payloads.
    (shacl/node-shape
      :id "https://mithril.fund/ns/workspace-spend/v1#PaymentShape"
      :sh/target-class "https://mithril.fund/ns/workspace-spend/v1#Payment"
@@ -538,27 +541,17 @@
         :sh/class "https://mithril.fund/ns/workspace-ops/v1#Workspace"
         :sh/min-count 1 :sh/max-count 1)])
 
-   ;; ---- CsfFunction: the six-individual controlled vocabulary.
-   ;;      NIST name (ops:name) + prefix (csfPrefix) are asserted as
-   ;;      data; exactly GV/ID/PR/DE/RS/RC are valid. ----
-   (shacl/node-shape
-     :id "https://mithril.fund/ns/workspace-spend/v1#CsfFunctionShape"
-     :sh/target-class "https://mithril.fund/ns/workspace-spend/v1#CsfFunction"
-     :sh/property
-     [(shacl/property-shape
-        :sh/path "https://mithril.fund/ns/workspace-ops/v1#name"
-        :sh/datatype "http://www.w3.org/2001/XMLSchema#string"
-        :sh/min-count 1 :sh/max-count 1)
-      (shacl/property-shape
-        :sh/path "https://mithril.fund/ns/workspace-spend/v1#csfPrefix"
-        :sh/datatype "http://www.w3.org/2001/XMLSchema#string"
-        :sh/in [(rdf/literal "GV") (rdf/literal "ID") (rdf/literal "PR") (rdf/literal "DE") (rdf/literal "RS") (rdf/literal "RC")]
-        :sh/min-count 1 :sh/max-count 1)])
-
    ;; ---- CsfLabel: subject x function link with provenance. `approved`
    ;;      requires a sourceRef or evidence; the first or-branch is an
    ;;      allowlist so `approved` alone can never satisfy it while the
-   ;;      required-field and enum checks stay independent. ----
+   ;;      required-field and enum checks stay independent. The containing
+   ;;      named graph is authoritative for workspace scope, not a label
+   ;;      workspace predicate. Serialized graph/workspace context is derived
+   ;;      metadata only, never the basis for authorization or visibility. ----
+   ;; CsfLabel claim validity is half-open: validFrom is inclusive and
+   ;; validTo is exclusive. A claim is not valid at its validTo boundary.
+   ;; These bounds do not describe when a revision was recorded.
+   ;; SHACL checks the form of the bounds; readers apply the time filter.
    (shacl/node-shape
      :id "https://mithril.fund/ns/workspace-spend/v1#CsfLabelShape"
      :sh/target-class "https://mithril.fund/ns/workspace-spend/v1#CsfLabel"
@@ -591,11 +584,6 @@
         :sh/datatype "http://www.w3.org/2001/XMLSchema#string"
         :sh/min-count 1 :sh/max-count 1
         :sh/in [(rdf/literal "proposed") (rdf/literal "reviewed") (rdf/literal "approved") (rdf/literal "deprecated")])
-      (shacl/property-shape
-        :sh/path "https://mithril.fund/ns/workspace-ops/v1#workspace"
-        :sh/class "https://mithril.fund/ns/workspace-ops/v1#Workspace"
-        :sh/node-kind "http://www.w3.org/ns/shacl#IRI"
-        :sh/min-count 1 :sh/max-count 1)
       (shacl/property-shape
         :sh/path "https://mithril.fund/ns/workspace-spend/v1#rationale"
         :sh/datatype "http://www.w3.org/2001/XMLSchema#string"

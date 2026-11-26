@@ -3,9 +3,11 @@
 # One full spend chain (SupplierAccount -> Agreement -> Commitment /
 # Renewal; UsageRecord -> CostLine -> Allocation; Invoice -> Payment),
 # detection + proposed remediation, a portfolio item of each usable
-# kind, the six canonical NIST CSF v2 functions, and CsfLabels covering
-# all six functions and all three subject types. Every node is
-# workspace-scoped; all references are opaque example.org IRIs.
+# kind, and CsfLabels referencing all six canonical NIST CSF v2 functions
+# and all three subject types without optional taxonomy metadata.
+# Labels use containing named-graph scope, not ops:workspace assertions;
+# the remaining entity workspace links are unchanged. References use
+# canonical function IRIs or opaque example.org IRIs.
 # Fictitious data only: no secrets, instrument values, contract text
 # or PII.
 <https://example.org/wspend/ws> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-ops/v1#Workspace> .
@@ -129,26 +131,6 @@
 <https://example.org/wspend/item-platform> <https://mithril.fund/ns/workspace-spend/v1#portfolioKind> "platform" .
 <https://example.org/wspend/item-platform> <https://mithril.fund/ns/workspace-ops/v1#workspace> <https://example.org/wspend/ws> .
 
-# The six canonical NIST CSF v2 functions with names + prefixes.
-<https://mithril.fund/ns/workspace-spend/v1#govern> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfFunction> .
-<https://mithril.fund/ns/workspace-spend/v1#govern> <https://mithril.fund/ns/workspace-ops/v1#name> "Govern" .
-<https://mithril.fund/ns/workspace-spend/v1#govern> <https://mithril.fund/ns/workspace-spend/v1#csfPrefix> "GV" .
-<https://mithril.fund/ns/workspace-spend/v1#identify> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfFunction> .
-<https://mithril.fund/ns/workspace-spend/v1#identify> <https://mithril.fund/ns/workspace-ops/v1#name> "Identify" .
-<https://mithril.fund/ns/workspace-spend/v1#identify> <https://mithril.fund/ns/workspace-spend/v1#csfPrefix> "ID" .
-<https://mithril.fund/ns/workspace-spend/v1#protect> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfFunction> .
-<https://mithril.fund/ns/workspace-spend/v1#protect> <https://mithril.fund/ns/workspace-ops/v1#name> "Protect" .
-<https://mithril.fund/ns/workspace-spend/v1#protect> <https://mithril.fund/ns/workspace-spend/v1#csfPrefix> "PR" .
-<https://mithril.fund/ns/workspace-spend/v1#detect> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfFunction> .
-<https://mithril.fund/ns/workspace-spend/v1#detect> <https://mithril.fund/ns/workspace-ops/v1#name> "Detect" .
-<https://mithril.fund/ns/workspace-spend/v1#detect> <https://mithril.fund/ns/workspace-spend/v1#csfPrefix> "DE" .
-<https://mithril.fund/ns/workspace-spend/v1#respond> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfFunction> .
-<https://mithril.fund/ns/workspace-spend/v1#respond> <https://mithril.fund/ns/workspace-ops/v1#name> "Respond" .
-<https://mithril.fund/ns/workspace-spend/v1#respond> <https://mithril.fund/ns/workspace-spend/v1#csfPrefix> "RS" .
-<https://mithril.fund/ns/workspace-spend/v1#recover> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfFunction> .
-<https://mithril.fund/ns/workspace-spend/v1#recover> <https://mithril.fund/ns/workspace-ops/v1#name> "Recover" .
-<https://mithril.fund/ns/workspace-spend/v1#recover> <https://mithril.fund/ns/workspace-spend/v1#csfPrefix> "RC" .
-
 # CsfLabels: all six functions, all three subject types. `approved`
 # labels carry provenance (one source-only, one evidence-only); the
 # proposed label deliberately has none.
@@ -160,33 +142,28 @@
 <https://example.org/wspend/label-govern> <https://mithril.fund/ns/workspace-spend/v1#rationale> "Console is the catalog of record for spend governance." .
 <https://example.org/wspend/label-govern> <https://mithril.fund/ns/workspace-spend/v1#sourceRef> <https://example.org/source/product-spec-1> .
 <https://example.org/wspend/label-govern> <https://mithril.fund/ns/workspace-spend/v1#validFrom> "2026-11-26" .
-<https://example.org/wspend/label-govern> <https://mithril.fund/ns/workspace-ops/v1#workspace> <https://example.org/wspend/ws> .
 <https://example.org/wspend/label-identify> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfLabel> .
 <https://example.org/wspend/label-identify> <https://mithril.fund/ns/workspace-spend/v1#subject> <https://example.org/wspend/item-platform> .
 <https://example.org/wspend/label-identify> <https://mithril.fund/ns/workspace-spend/v1#function> <https://mithril.fund/ns/workspace-spend/v1#identify> .
 <https://example.org/wspend/label-identify> <https://mithril.fund/ns/workspace-spend/v1#coverage> "supporting" .
 <https://example.org/wspend/label-identify> <https://mithril.fund/ns/workspace-spend/v1#reviewState> "approved" .
 <https://example.org/wspend/label-identify> <https://mithril.fund/ns/workspace-spend/v1#evidence> <https://example.org/wspend/ev1> .
-<https://example.org/wspend/label-identify> <https://mithril.fund/ns/workspace-ops/v1#workspace> <https://example.org/wspend/ws> .
 <https://example.org/wspend/label-protect> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfLabel> .
 <https://example.org/wspend/label-protect> <https://mithril.fund/ns/workspace-spend/v1#subject> <https://example.org/wspend/prod> .
 <https://example.org/wspend/label-protect> <https://mithril.fund/ns/workspace-spend/v1#function> <https://mithril.fund/ns/workspace-spend/v1#protect> .
 <https://example.org/wspend/label-protect> <https://mithril.fund/ns/workspace-spend/v1#coverage> "primary" .
 <https://example.org/wspend/label-protect> <https://mithril.fund/ns/workspace-spend/v1#reviewState> "proposed" .
 <https://example.org/wspend/label-protect> <https://mithril.fund/ns/workspace-spend/v1#rationale> "Proposed by catalog review; awaiting source." .
-<https://example.org/wspend/label-protect> <https://mithril.fund/ns/workspace-ops/v1#workspace> <https://example.org/wspend/ws> .
 <https://example.org/wspend/label-detect> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfLabel> .
 <https://example.org/wspend/label-detect> <https://mithril.fund/ns/workspace-spend/v1#subject> <https://example.org/wspend/svc> .
 <https://example.org/wspend/label-detect> <https://mithril.fund/ns/workspace-spend/v1#function> <https://mithril.fund/ns/workspace-spend/v1#detect> .
 <https://example.org/wspend/label-detect> <https://mithril.fund/ns/workspace-spend/v1#coverage> "primary" .
 <https://example.org/wspend/label-detect> <https://mithril.fund/ns/workspace-spend/v1#reviewState> "reviewed" .
-<https://example.org/wspend/label-detect> <https://mithril.fund/ns/workspace-ops/v1#workspace> <https://example.org/wspend/ws> .
 <https://example.org/wspend/label-respond> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfLabel> .
 <https://example.org/wspend/label-respond> <https://mithril.fund/ns/workspace-spend/v1#subject> <https://example.org/wspend/svc> .
 <https://example.org/wspend/label-respond> <https://mithril.fund/ns/workspace-spend/v1#function> <https://mithril.fund/ns/workspace-spend/v1#respond> .
 <https://example.org/wspend/label-respond> <https://mithril.fund/ns/workspace-spend/v1#coverage> "supporting" .
 <https://example.org/wspend/label-respond> <https://mithril.fund/ns/workspace-spend/v1#reviewState> "proposed" .
-<https://example.org/wspend/label-respond> <https://mithril.fund/ns/workspace-ops/v1#workspace> <https://example.org/wspend/ws> .
 <https://example.org/wspend/label-recover> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/workspace-spend/v1#CsfLabel> .
 <https://example.org/wspend/label-recover> <https://mithril.fund/ns/workspace-spend/v1#subject> <https://example.org/wspend/item-platform> .
 <https://example.org/wspend/label-recover> <https://mithril.fund/ns/workspace-spend/v1#function> <https://mithril.fund/ns/workspace-spend/v1#recover> .
@@ -194,4 +171,3 @@
 <https://example.org/wspend/label-recover> <https://mithril.fund/ns/workspace-spend/v1#reviewState> "deprecated" .
 <https://example.org/wspend/label-recover> <https://mithril.fund/ns/workspace-spend/v1#validFrom> "2026-05-01" .
 <https://example.org/wspend/label-recover> <https://mithril.fund/ns/workspace-spend/v1#validTo> "2026-11-01" .
-<https://example.org/wspend/label-recover> <https://mithril.fund/ns/workspace-ops/v1#workspace> <https://example.org/wspend/ws> .
