@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// mithril-native-esm: AOT bundle CLI. Mirrors bin/mithril-native-esm.cljk.
+// mithril-native-esm: AOT bundle CLI. Mirrors bin/mithril-native-esm.cljc.
 //   mithril-native-esm <package.mith> --target js|js-browser --output-directory <new-directory>
 import fs from 'node:fs';
 import path from 'node:path';

@@ -71,7 +71,7 @@ runbook](../operations/mithrilpress-migration-demo-runbook.md) and the
 
 `ontology/sites-cms-v1.mith` defines sites, revisions, content entries,
 taxonomy terms, assets, import receipts, hostnames, and owner approvals.
-`src/mithril/sites_cms.cljk` implements the pure tenant and import boundary:
+`src/mithril/sites_cms.cljc` implements the pure tenant and import boundary:
 
 - validate a single-label `*.sites.mithril.love` hostname and resolve it by an
   exact host registry lookup;
@@ -93,7 +93,7 @@ contract returns an untrusted, blocked, private-draft envelope; the host
 attaches bounded sanitized HTML before opening the rendering gate. The AI
 policy contract requires explicit enablement, the `workers-free-only` mode,
 operator confirmation of the Workers Free plan, and an available AI binding
-before inference. The pure `.cljk` boundary remains the platform-neutral
+before inference. The pure `.cljc` boundary remains the platform-neutral
 reference model. The Worker keeps host I/O and stateful work in JavaScript,
 including bounded XML parsing and error construction, D1/R2 and AI calls, HTML
 sanitization, language-tag canonicalization, slug collision resolution, and

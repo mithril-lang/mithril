@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// mithril-native-declaration-program: AOT bundle CLI. Mirrors bin/mithril-native-declaration-program.cljk.
+// mithril-native-declaration-program: AOT bundle CLI. Mirrors bin/mithril-native-declaration-program.cljc.
 import fs from 'node:fs';
 import path from 'node:path';
 import {compileDeclarationProgram, readDeclarationPlan, checkNativeEsm, esmSourceBasenames} from '../../packages/runtime/dist/compiler.mjs';

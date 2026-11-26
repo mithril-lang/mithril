@@ -216,7 +216,7 @@ the step-4 sort.
 
 | Spec rule | Code today | Gap |
 |---|---|---|
-| DAG-CBOR + CIDv1 codec (§4) | `vendor/src/ipld/core.cljc` (`node->block`, strict `decode`, tag 42 only, string keys) and `multiformats.core`. This is already used by `checkpoint_ipld.cljk` and `reason_ipld.cljk`. | Matches. The vendor data model admits floats. Mithril blocks must not use them (§3). |
+| DAG-CBOR + CIDv1 codec (§4) | `vendor/src/ipld/core.cljc` (`node->block`, strict `decode`, tag 42 only, string keys) and `multiformats.core`. This is already used by `checkpoint_ipld.cljc` and `reason_ipld.cljc`. | Matches. The vendor data model admits floats. Mithril blocks must not use them (§3). |
 | Symbol and IRI atoms (§3) | `ipld.data-model/kind` refuses host keywords and symbols (fail closed). Callers turn them into strings ad hoc. | The `{"sym"}` and `{"iri"}` encoding is not implemented anywhere. |
 | Data tier `graph-digest` (§5) | `compiler/graph-digest`, guarded by `test/fixtures/digest-baseline.edn`. | Matches. `dataset-cid` is not implemented. |
 | Definition CID is a CIDv1 (§6.1) | #173 (open): `module/definition-cid` = `"sha256:" ++ SHA-256(pr-str(canonical-value(select-keys decl [:name :params :returns :body])))`. | It is not a CID. It hashes `pr-str`. It includes `:name` and local names (so there is no α-normalization). Sets are sorted by `pr-str`. Callees are named, not linked (not Merkle). This is the P-CID follow-up below. |

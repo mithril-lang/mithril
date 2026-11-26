@@ -75,7 +75,7 @@ reading, RDF expansion and vocabulary algorithms still reside in CLJK; the
 `.mith` pipeline orchestrates those primitives.
 
 ```sh
-kbb --backend sci --classpath src bin/mithril.cljk compile-trace examples/tender.mith
+kbb --backend sci --classpath src bin/mithril.cljc compile-trace examples/tender.mith
 ```
 
 ## Extraction and resolution
@@ -208,8 +208,8 @@ in the full index. Rerun `ui` to refresh; this is an offline snapshot, not a
 watching web service.
 
 ```sh
-kbb --backend sci --classpath src bin/mithril.cljk codegraph ui . --rebuild
-kbb --backend sci --classpath src bin/mithril.cljk codegraph query . \
+kbb --backend sci --classpath src bin/mithril.cljc codegraph ui . --rebuild
+kbb --backend sci --classpath src bin/mithril.cljc codegraph query . \
   '{"operation":"communities","limit":20}'
 ```
 
@@ -253,19 +253,19 @@ newline-delimited JSON-RPC only. No assistant settings are changed by this code.
 Run from the Mithril package, with its pinned Kbb dependencies available:
 
 ```sh
-kbb --backend sci --classpath src bin/mithril.cljk compile-language
-kbb --backend sci --classpath src bin/mithril.cljk codegraph compile
-kbb --backend sci --classpath src bin/mithril.cljk codegraph index .
-kbb --backend sci --classpath src bin/mithril.cljk codegraph query . \
+kbb --backend sci --classpath src bin/mithril.cljc compile-language
+kbb --backend sci --classpath src bin/mithril.cljc codegraph compile
+kbb --backend sci --classpath src bin/mithril.cljc codegraph index .
+kbb --backend sci --classpath src bin/mithril.cljc codegraph query . \
   '{"operation":"explore","query":"mithril.compiler/compile-document","limit":5}'
-kbb --backend sci --classpath src bin/mithril.cljk codegraph query . \
+kbb --backend sci --classpath src bin/mithril.cljc codegraph query . \
   '{"operation":"callers","node":"mithril.compiler/compile-document"}'
-kbb --backend sci --classpath src bin/mithril.cljk codegraph verify .
-kbb --backend sci --classpath src bin/mithril.cljk codegraph index . --rebuild
-kbb --backend sci --classpath src bin/mithril.cljk codegraph serve .
+kbb --backend sci --classpath src bin/mithril.cljc codegraph verify .
+kbb --backend sci --classpath src bin/mithril.cljc codegraph index . --rebuild
+kbb --backend sci --classpath src bin/mithril.cljc codegraph serve .
 ```
 
-`bin/mithril-codegraph.cljk` is the isolated codegraph entrypoint with the same
+`bin/mithril-codegraph.cljc` is the isolated codegraph entrypoint with the same
 subcommands. For an MCP client, use the absolute path to
 `scripts/codegraph-mcp.sh` as its command and pass the absolute chosen repository
 root as its only argument. The wrapper selects the package working directory
@@ -274,8 +274,8 @@ or RDF for the whole repository can be large;
 use the bounded retrieval operations for normal agent queries.
 
 ```sh
-kbb --backend sci --classpath src:test test/run_codegraph.cljk
-kbb --backend sci --classpath "$(kbb -Spath):test" test/run.cljk
+kbb --backend sci --classpath src:test test/run_codegraph.cljc
+kbb --backend sci --classpath "$(kbb -Spath):test" test/run.cljc
 ```
 
 The targeted suite checks source spans, inert parsing, lexical shadowing,
@@ -300,7 +300,7 @@ refusal, retained snapshots after failures, and MCP lifecycle/tool behavior.
   and tools/call returned valid JSON-RPC and exact located definition source.
 - The actual Mithril repository was indexed and its
   `mithril.compiler/compile-document` definition was retrieved at
-  `src/mithril/compiler.cljk` line 369 with the exact source span.
+  `src/mithril/compiler.cljc` line 369 with the exact source span.
 
 - Document/community/UI regression: 49 tests, 383 assertions, zero failures/errors.
   This includes exact document/section spans, fenced-code exclusion, explicit
@@ -409,7 +409,7 @@ extraction does not imply incremental archive or OWL materialization.
 
 ## System One local bridge (2026-10-09)
 
-`bin/mithril-system-one-graph.cljk` is a closed JSON-input adapter used by
+`bin/mithril-system-one-graph.cljc` is a closed JSON-input adapter used by
 System One's owner-configured process. Context returns source/revision identities
 and located graph evidence. A compiled candidate is checked against the current
 revision, copied with immutable admitted originals into a private candidate Git

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// mithril-native-declaration-composition: AOT bundle CLI. Mirrors bin/mithril-native-declaration-composition.cljk.
+// mithril-native-declaration-composition: AOT bundle CLI. Mirrors bin/mithril-native-declaration-composition.cljc.
 import fs from 'node:fs';
 import path from 'node:path';
 import {compileDeclarationComposition, readCompositionPlan, readCompositionSourcePlan, readDeclarationPlan} from '../../packages/runtime/dist/compiler.mjs';

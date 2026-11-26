@@ -2,7 +2,7 @@
 
 Mithril can compile normalized architecture, scenario, order, information,
 workflow, decision and form records into one validated typed model. The module
-is `mithril.mission`; the standalone entry point is `bin/mithril-mission.cljk`.
+is `mithril.mission`; the standalone entry point is `bin/mithril-mission.cljc`.
 The example is `examples/mission/relief.mith`, a fictional disaster relief model.
 
 ## Support boundary
@@ -103,22 +103,22 @@ v1 validates graph structure, not their command-language meaning.
 Using the mission SCI runner (Node and nbb 1.5.212):
 
 ```sh
-node scripts/run-mission-sci.mjs bin/mithril-mission.cljk catalog
-node scripts/run-mission-sci.mjs bin/mithril-mission.cljk validate examples/mission/relief.mith
-node scripts/run-mission-sci.mjs bin/mithril-mission.cljk compile examples/mission/relief.mith
-node scripts/run-mission-sci.mjs bin/mithril-mission.cljk rdf examples/mission/relief.mith
-node scripts/run-mission-sci.mjs bin/mithril-mission.cljk export examples/mission/relief.mith
-node scripts/run-mission-sci.mjs test/run_mission.cljk
+node scripts/run-mission-sci.mjs bin/mithril-mission.cljc catalog
+node scripts/run-mission-sci.mjs bin/mithril-mission.cljc validate examples/mission/relief.mith
+node scripts/run-mission-sci.mjs bin/mithril-mission.cljc compile examples/mission/relief.mith
+node scripts/run-mission-sci.mjs bin/mithril-mission.cljc rdf examples/mission/relief.mith
+node scripts/run-mission-sci.mjs bin/mithril-mission.cljc export examples/mission/relief.mith
+node scripts/run-mission-sci.mjs test/run_mission.cljc
 ```
 
 After installing and building the sibling adapter as described in its README:
 
 ```sh
-node scripts/run-mission-sci.mjs bin/mithril-interop.cljk \
+node scripts/run-mission-sci.mjs bin/mithril-interop.cljc \
   "$PWD/../mithril-interop/.venv/bin/python" ../mithril-interop \
   ../mithril-interop/examples/requests/link16-loopback.json
 MITHRIL_INTEROP_PYTHON="$PWD/../mithril-interop/.venv/bin/python" \
-  node scripts/run-mission-sci.mjs test/run_mission_native.cljk
+  node scripts/run-mission-sci.mjs test/run_mission_native.cljc
 ```
 
 The Python executable is absolute because the host runs in the adapter

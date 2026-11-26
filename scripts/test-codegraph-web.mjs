@@ -12,7 +12,7 @@ fs.writeFileSync(path.join(root,'a.cljk'),'(ns a) (defn leaf [] 1) (defn caller 
 fs.writeFileSync(path.join(root,'guide.md'),'# Guide\n`a/leaf`\nexact-evidence 日本語');
 // More nodes than the offline contract allows: complete-index requests must reach them.
 fs.writeFileSync(path.join(root,'many.cljk'),'(ns many)\n'+Array.from({length:2005},(_,i)=>`(defn f${String(i).padStart(4,'0')} [] ${i})`).join('\n'));
-const proc=spawn('node',['scripts/run-sci.mjs','bin/mithril-codegraph.cljk','web',root],{cwd:repo,stdio:['ignore','pipe','pipe']});
+const proc=spawn('node',['scripts/run-sci.mjs','bin/mithril-codegraph.cljc','web',root],{cwd:repo,stdio:['ignore','pipe','pipe']});
 let stderr='';proc.stderr.on('data',b=>stderr+=b);
 let base;
 try{

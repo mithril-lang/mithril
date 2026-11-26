@@ -1,8 +1,10 @@
 // Build @mithril-lang/runtime: one plain ESM module that runs the Mithril
 // language with no nbb, kbb or Kotoba toolchain at consume time.
 //
-// 1. Mirror every .cljk under src/ and vendor/src/ to build/shadow-src/*.cljc
-//    (shadow-cljs reads .cljs/.cljc/.clj only; a sibling .cljc wins).
+// 1. Mirror every .cljk under vendor/src/ to build/shadow-src/*.cljc
+//    (shadow-cljs reads .cljs/.cljc/.clj only). First-party src/ is already
+//    .cljc and comes in through the "../../src" source path; only the
+//    upstream vendor tree still uses .cljk and needs the mirror.
 // 2. Generate mithril.runtime.build-info (version, source sha, embedded lib text).
 // 3. shadow-cljs release → dist/runtime.mjs, then record its SHA-256.
 //
@@ -36,7 +38,7 @@ function* walk(dir) {
 }
 rmSync(shim, { recursive: true, force: true });
 let mirrored = 0;
-for (const root of [join(repo, 'src'), join(repo, 'vendor/src')]) {
+for (const root of [join(repo, 'vendor/src')]) {
   for (const p of walk(root)) {
     if (!p.endsWith('.cljk') || existsSync(p.replace(/\.cljk$/, '.cljc'))) continue;
     const target = join(shim, relative(root, p).replace(/\.cljk$/, '.cljc'));

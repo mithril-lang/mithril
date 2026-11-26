@@ -198,8 +198,8 @@ total function into it.
 |---|---|---|
 | Canonical S-form has no vectors (§3.1) | `mithril.form/parse` returns host vectors. Data-profile tagged forms are host lists. | The `vec` head is not materialized. Identity today goes through the RDF projection (data) or the checked IR (code), so this does not move any existing digest. |
 | Maps and sets desugar to sorted `(map …)` and `(set …)` (§3.2–3.3) | The data profile refuses `{}` and `#{}`. #173 (open) `canonical-value` sorts map keys, and sorts sets by `pr-str`. | `pr-str` order is not §2.3 order. P-CID (ipld-identity.md §8) must switch to encoding order. |
-| Keywords desugar to IRIs (§3.4) | Field keywords resolve through the compiler key table (`compiler.cljk`) into the JSON-LD projection. Keyword values are refused in the data profile. | A general keyword→IRI desugar for the code profile is not implemented. |
-| Term order is DAG-CBOR byte order (§2.3) | `rdf_form.cljk` sorts by `pr-str` for display. | Display-only, so no identity impact. |
+| Keywords desugar to IRIs (§3.4) | Field keywords resolve through the compiler key table (`compiler.cljc`) into the JSON-LD projection. Keyword values are refused in the data profile. | A general keyword→IRI desugar for the code profile is not implemented. |
+| Term order is DAG-CBOR byte order (§2.3) | `rdf_form.cljc` sorts by `pr-str` for display. | Display-only, so no identity impact. |
 | Duplicate map key is refused | Not reachable today: there are no map literals. | — |
 
 ## 7. Open points

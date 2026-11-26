@@ -366,8 +366,8 @@ algebra operator. Expressions are `(op arg…)` with SPARQL function names
 | `:mithril.rdf/canonicalization-limit` | `rdf-canon` throws `:rdf-canon/work-limit-exceeded`. | Same behaviour, different code name. |
 | OWL Functional-Style S-form (§4) | `vendor/src/owl/functional.cljk` uses the same heads and entity wrappers as EDN vectors (`[:SubClassOf [:Class iri] …]`). There is no text reader. | Same tree shape. A canonical set-ordering rule (§4.2) is not applied. Data-profile `owl/*` tags project through JSON-LD instead. |
 | `:mithril.owl/not-owl2-dl` | Not implemented. | — |
-| SHACL Core coverage (§5) | `src/mithril/shacl.cljk` evaluates SHACL Core and refuses SHACL-SPARQL and advanced features by name (`:unsupported-shacl-sparql`, `:unsupported-shacl-constraint`). | Code names differ (no `mithril.shacl/` namespace). There is no `(shapes …)` sugar reader. |
-| Recursive shapes refused at admission (§5.3) | `shacl.cljk` refuses `:recursive-shape` **during validation**, when a shape reaches itself on the *same focus node*. | The spec is stricter: a static cycle check at admission, independent of data. A recursive shapes graph that today validates some data without revisiting a (shape, node) pair would be refused. |
+| SHACL Core coverage (§5) | `src/mithril/shacl.cljc` evaluates SHACL Core and refuses SHACL-SPARQL and advanced features by name (`:unsupported-shacl-sparql`, `:unsupported-shacl-constraint`). | Code names differ (no `mithril.shacl/` namespace). There is no `(shapes …)` sugar reader. |
+| Recursive shapes refused at admission (§5.3) | `shacl.cljc` refuses `:recursive-shape` **during validation**, when a shape reaches itself on the *same focus node*. | The spec is stricter: a static cycle check at admission, independent of data. A recursive shapes graph that today validates some data without revisiting a (shape, node) pair would be refused. |
 | SPARQL algebra S-form (§6) | `vendor/src/sparql/core.cljk` evaluates maps keyed `:sparql/op` (`:bgp`, `:filter`, `:join`, `:union`, `:optional`, …). | Same algebra as data maps. It uses `:optional` where SPARQL and SSE use `leftjoin`. There is no S-form reader. |
 
 ## 8. Open points
