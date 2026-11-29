@@ -1,0 +1,38 @@
+(ns c0.amu-diff
+  "Differential check of the C0 evaluator against Amu native code on the
+  sum-free integer kernel of the rule module (cmp_le and its helpers).
+  Writes <out>.kotoba (module-lower output + a main wrapper) and prints the
+  evaluator's expected value. Usage: amu_diff.cljk <out-prefix>"
+  (:require [clojure.string :as str]
+            [mithril.module :as module]
+            [mithril.module-lower :as lower]
+            [c0.eval :as ev]
+            ["node:fs" :as fs]))
+
+(def kernel #{"cmp_block" "cmp_blocks" "blk_pos" "blk_neg" "sblk_pos" "sblk_neg" "sgn_search" "cmp_le"})
+(def pairs [[5 5] [4 5] [5 4] [0 65535] [0 65536] [65536 0] [65537 0] [-65536 0] [40 1000]
+            [1500 1000] [5000 1000] [10 5010] [50 10] [1700000000000 1700000005010]
+            [1700000000050 1700000000010] [1000 1000] [1001 1000] [31 1100] [20 30] [0 -1]])
+
+(defn- lit [v] {"@type" "Literal" "datatype" "i64" "value" (str v)})
+(defn- call [f & a] {"@type" "Call" "name" f "args" (vec a)})
+
+(let [rules (js->clj (js/JSON.parse (fs/readFileSync "bench/c0-m0-auth-d1/rules.module.json" "utf8")))
+      fns (filterv #(kernel (get % "name")) (get rules "functions"))
+      ;; checksum = sum_k cmp_le(a_k, b_k) * 3^k  (codes 0/1/2, unique base-3 digits)
+      body (reduce (fn [acc [k [a b]]]
+                     (call "add" acc (call "mul" (call "cmp_le" (lit a) (lit b)) (lit (js/Math.pow 3 k)))))
+                   (lit 0) (map-indexed vector pairs))
+      doc {"@context" "https://mithril.fund/context/module/v1" "@type" "Module" "name" "c0_kernel"
+           "functions" (conj fns {"@type" "Function" "name" "checksum" "params" [] "returns" "i64" "body" body})
+           "exports" ["checksum"]}
+      checked (module/check-document doc)
+      expected (ev/invoke (ev/make checked) "checksum" [])
+      lowered (lower/lower-document doc)
+      sym (:symbol (first (:exports lowered)))
+      src (-> (:source lowered)
+              (str/replace #"\(:export \[[^\]]*\]\)" "(:export [main])")
+              (str "(defn main [] :i64 (" sym "))\n"))
+      out (first *command-line-args*)]
+  (fs/writeFileSync (str out ".kotoba") src)
+  (println (js/JSON.stringify (clj->js {:expected expected :pairs pairs :symbol sym}))))

@@ -1,0 +1,121 @@
+(ns c0.eval
+  "Reference evaluator for mithril.module checked-v1 IR (the output of
+  mithril.module/check-document). Generic: it knows no rule, trace or study.
+
+  Scope: :literal :local :intrinsic(add sub mul eq not) :call :let :sequence :if
+  :enum-case :variant-match. Every other op (lambda, invoke, function-ref, js_*)
+  is refused. i64 values are host Numbers admitted only while exactly
+  representable (Number.isSafeInteger); any result outside that range is
+  REFUSED (:c0.eval/inexact) rather than wrapped, because the module spec does
+  not fix overflow behaviour. Evaluation is fuel- and depth-bounded. Results of
+  calls are memoized; this is sound because the vocabulary is pure and total
+  up to the bounds (no effects, no host values).
+
+  Why this exists: the repo's module execution path is module-lower ->
+  Amu Kotoba source -> Amu compiler. The local Amu compilers refuse the
+  [:sum Name ...] type spelling that module-lower emits (seed E2105), so a
+  :sum-typed module cannot run there. See the C0 gap list.")
+
+(defn- fail! [code detail]
+  (throw (ex-info detail {:c0.eval/error code :detail detail})))
+
+(defn- exact [n]
+  (when-not (js/Number.isSafeInteger n)
+    (fail! :c0.eval/inexact "i64 result outside the exactly representable host range"))
+  n)
+
+(defn- literal [type value]
+  (case type
+    :i64 (let [n (js/Number value)]
+           (when-not (and (js/Number.isSafeInteger n) (= (str n) value))
+             (fail! :c0.eval/inexact "i64 literal outside the exact host range"))
+           n)
+    :bool value
+    :string value
+    (fail! :c0.eval/unsupported "Unsupported literal type")))
+
+(defn- scalar-eq [a b]
+  (cond (and (number? a) (number? b)) (== a b)
+        (and (boolean? a) (boolean? b)) (= a b)
+        (and (string? a) (string? b)) (= a b)
+        :else (fail! :c0.eval/type "eq over mismatched scalar values")))
+
+(defn make
+  "Prepare a checked module for evaluation. opts: :fuel (default 50e6),
+  :max-depth (default 400)."
+  ([checked] (make checked {}))
+  ([checked {:keys [fuel max-depth] :or {fuel 50000000 max-depth 400}}]
+   (when-not (= :mithril.module/checked-v1 (:format checked))
+     (fail! :c0.eval/format "Expected mithril.module checked-v1 IR"))
+   {:functions (into {} (map (juxt :name identity) (:functions checked)))
+    :exports (set (:exports checked))
+    :export-targets (:export-targets checked)
+    :fuel (atom fuel) :max-depth max-depth :depth (atom 0) :memo (atom {})
+    :steps (atom 0)}))
+
+(declare call-fn)
+
+(defn- ev [ctx expr env]
+  (swap! (:steps ctx) inc)
+  (when (neg? (swap! (:fuel ctx) dec))
+    (fail! :c0.eval/fuel "Evaluation fuel exhausted"))
+  (case (:op expr)
+    :literal (literal (:type expr) (:value expr))
+    :local (let [v (get env (:name expr) ::missing)]
+             (when (= v ::missing) (fail! :c0.eval/local "Unbound local"))
+             v)
+    :intrinsic (let [args (mapv #(ev ctx % env) (:args expr))]
+                 (case (:name expr)
+                   "add" (exact (+ (args 0) (args 1)))
+                   "sub" (exact (- (args 0) (args 1)))
+                   "mul" (exact (* (args 0) (args 1)))
+                   "eq" (scalar-eq (args 0) (args 1))
+                   "not" (not (args 0))
+                   (fail! :c0.eval/unsupported (str "Unsupported intrinsic " (:name expr)))))
+    :call (call-fn ctx (:name expr) (mapv #(ev ctx % env) (:args expr)))
+    :let (loop [bs (:bindings expr) env env]
+           (if-let [b (first bs)]
+             (recur (rest bs) (assoc env (:name b) (ev ctx (:value b) env)))
+             (ev ctx (:body expr) env)))
+    :sequence (last (mapv #(ev ctx % env) (:expressions expr)))
+    :if (let [c (ev ctx (:condition expr) env)]
+          (when-not (boolean? c) (fail! :c0.eval/type "if condition is not bool"))
+          (if c (ev ctx (:then expr) env) (ev ctx (:else expr) env)))
+    :enum-case {:sum (second (:sum expr)) :case (:case expr)}
+    :variant-match (let [v (ev ctx (:scrutinee expr) env)
+                         hit (some #(when (= (:case %) (:case v)) %) (:cases expr))]
+                     (cond hit (ev ctx (:body hit) env)
+                           (:default expr) (ev ctx (:default expr) env)
+                           :else (fail! :c0.eval/match "No match case")))
+    (fail! :c0.eval/unsupported (str "Unsupported checked op " (:op expr)))))
+
+(defn- call-fn [ctx name args]
+  (let [k [name args]
+        memo (:memo ctx)]
+    (if-let [[_ v] (find @memo k)]
+      v
+      (let [f (get (:functions ctx) name)]
+        (when-not f (fail! :c0.eval/call "Unknown function"))
+        (when (> (swap! (:depth ctx) inc) (:max-depth ctx))
+          (fail! :c0.eval/depth "Evaluation depth exceeded"))
+        (try
+          (let [env (zipmap (map :name (:params f)) args)
+                v (ev ctx (:body f) env)]
+            (swap! memo assoc k v)
+            v)
+          (finally (swap! (:depth ctx) dec)))))))
+
+(defn invoke
+  "Invoke an exported function by public name with host scalar args.
+  Host stack exhaustion is reported as the refusal :c0.eval/host-stack."
+  [ctx public-name args]
+  (when-not (contains? (:exports ctx) public-name)
+    (fail! :c0.eval/export "Not an exported function"))
+  (try
+    (call-fn ctx (get (:export-targets ctx) public-name public-name)
+             (mapv (fn [a] (if (number? a) (exact a) a)) args))
+    (catch js/RangeError _
+      (reset! (:depth ctx) 0)
+      (fail! :c0.eval/host-stack "Host stack exhausted before the evaluation depth bound"))))
+
+(defn steps [ctx] @(:steps ctx))

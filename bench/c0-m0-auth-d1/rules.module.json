@@ -1,0 +1,6448 @@
+{
+ "@context": "https://mithril.fund/context/module/v1",
+ "@type": "Module",
+ "exports": [
+  "gate",
+  "rv",
+  "inst_code",
+  "inst_verdict",
+  "det_obs",
+  "det_inj",
+  "det_latency",
+  "cmp_le",
+  "cfg_next_attempt_mode",
+  "cfg_lock_match_mode",
+  "cmp_block",
+  "cmp_blocks"
+ ],
+ "functions": [
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Literal",
+    "datatype": "i64",
+    "value": "0"
+   },
+   "name": "cfg_next_attempt_mode",
+   "params": [],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Literal",
+    "datatype": "i64",
+    "value": "0"
+   },
+   "name": "cfg_lock_match_mode",
+   "params": [],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Literal",
+    "datatype": "i64",
+    "value": "64"
+   },
+   "name": "cmp_block",
+   "params": [],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Literal",
+    "datatype": "i64",
+    "value": "32"
+   },
+   "name": "cmp_blocks",
+   "params": [],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "VariantMatch",
+    "cases": [
+     {
+      "body": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": true
+      },
+      "case": "unknown"
+     }
+    ],
+    "default": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": false
+    },
+    "scrutinee": {
+     "@type": "Local",
+     "name": "v"
+    }
+   },
+   "name": "is_unknown",
+   "params": [
+    {
+     "datatype": {
+      "@type": "SumType",
+      "cases": [
+       "pass",
+       "fail",
+       "unknown",
+       "not_applicable"
+      ],
+      "name": "Verdict"
+     },
+     "name": "v"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "VariantMatch",
+    "cases": [
+     {
+      "body": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": true
+      },
+      "case": "fail"
+     }
+    ],
+    "default": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": false
+    },
+    "scrutinee": {
+     "@type": "Local",
+     "name": "v"
+    }
+   },
+   "name": "is_fail",
+   "params": [
+    {
+     "datatype": {
+      "@type": "SumType",
+      "cases": [
+       "pass",
+       "fail",
+       "unknown",
+       "not_applicable"
+      ],
+      "name": "Verdict"
+     },
+     "name": "v"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "VariantMatch",
+    "cases": [
+     {
+      "body": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": true
+      },
+      "case": "pass"
+     }
+    ],
+    "default": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": false
+    },
+    "scrutinee": {
+     "@type": "Local",
+     "name": "v"
+    }
+   },
+   "name": "is_pass",
+   "params": [
+    {
+     "datatype": {
+      "@type": "SumType",
+      "cases": [
+       "pass",
+       "fail",
+       "unknown",
+       "not_applicable"
+      ],
+      "name": "Verdict"
+     },
+     "name": "v"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "a"
+       }
+      ],
+      "name": "is_unknown"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "b"
+       }
+      ],
+      "name": "is_unknown"
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "bool",
+      "value": true
+     }
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "a"
+        }
+       ],
+       "name": "is_fail"
+      },
+      "else": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "b"
+        }
+       ],
+       "name": "is_fail"
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": true
+      }
+     },
+     "else": {
+      "@type": "If",
+      "condition": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "a"
+         }
+        ],
+        "name": "is_pass"
+       },
+       "else": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "b"
+         }
+        ],
+        "name": "is_pass"
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": true
+       }
+      },
+      "else": {
+       "@type": "EnumCase",
+       "case": "not_applicable",
+       "sum": {
+        "@type": "SumType",
+        "cases": [
+         "pass",
+         "fail",
+         "unknown",
+         "not_applicable"
+        ],
+        "name": "Verdict"
+       }
+      },
+      "then": {
+       "@type": "EnumCase",
+       "case": "pass",
+       "sum": {
+        "@type": "SumType",
+        "cases": [
+         "pass",
+         "fail",
+         "unknown",
+         "not_applicable"
+        ],
+        "name": "Verdict"
+       }
+      }
+     },
+     "then": {
+      "@type": "EnumCase",
+      "case": "fail",
+      "sum": {
+       "@type": "SumType",
+       "cases": [
+        "pass",
+        "fail",
+        "unknown",
+        "not_applicable"
+       ],
+       "name": "Verdict"
+      }
+     }
+    },
+    "then": {
+     "@type": "EnumCase",
+     "case": "unknown",
+     "sum": {
+      "@type": "SumType",
+      "cases": [
+       "pass",
+       "fail",
+       "unknown",
+       "not_applicable"
+      ],
+      "name": "Verdict"
+     }
+    }
+   },
+   "name": "comb",
+   "params": [
+    {
+     "datatype": {
+      "@type": "SumType",
+      "cases": [
+       "pass",
+       "fail",
+       "unknown",
+       "not_applicable"
+      ],
+      "name": "Verdict"
+     },
+     "name": "a"
+    },
+    {
+     "datatype": {
+      "@type": "SumType",
+      "cases": [
+       "pass",
+       "fail",
+       "unknown",
+       "not_applicable"
+      ],
+      "name": "Verdict"
+     },
+     "name": "b"
+    }
+   ],
+   "returns": {
+    "@type": "SumType",
+    "cases": [
+     "pass",
+     "fail",
+     "unknown",
+     "not_applicable"
+    ],
+    "name": "Verdict"
+   }
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "c"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "10"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "c"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "26"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "c"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "28"
+         }
+        ],
+        "name": "eq"
+       },
+       "else": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "c"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "35"
+         }
+        ],
+        "name": "eq"
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": true
+       }
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": true
+      }
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "bool",
+      "value": true
+     }
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "c"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "12"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "c"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "15"
+         }
+        ],
+        "name": "eq"
+       },
+       "else": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "c"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "25"
+          }
+         ],
+         "name": "eq"
+        },
+        "else": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "c"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "36"
+          }
+         ],
+         "name": "eq"
+        },
+        "then": {
+         "@type": "Literal",
+         "datatype": "bool",
+         "value": true
+        }
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": true
+       }
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": true
+      }
+     },
+     "else": {
+      "@type": "If",
+      "condition": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "c"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "0"
+         }
+        ],
+        "name": "eq"
+       },
+       "else": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "c"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "23"
+          }
+         ],
+         "name": "eq"
+        },
+        "else": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "c"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "33"
+          }
+         ],
+         "name": "eq"
+        },
+        "then": {
+         "@type": "Literal",
+         "datatype": "bool",
+         "value": true
+        }
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": true
+       }
+      },
+      "else": {
+       "@type": "EnumCase",
+       "case": "unknown",
+       "sum": {
+        "@type": "SumType",
+        "cases": [
+         "pass",
+         "fail",
+         "unknown",
+         "not_applicable"
+        ],
+        "name": "Verdict"
+       }
+      },
+      "then": {
+       "@type": "EnumCase",
+       "case": "not_applicable",
+       "sum": {
+        "@type": "SumType",
+        "cases": [
+         "pass",
+         "fail",
+         "unknown",
+         "not_applicable"
+        ],
+        "name": "Verdict"
+       }
+      }
+     },
+     "then": {
+      "@type": "EnumCase",
+      "case": "fail",
+      "sum": {
+       "@type": "SumType",
+       "cases": [
+        "pass",
+        "fail",
+        "unknown",
+        "not_applicable"
+       ],
+       "name": "Verdict"
+      }
+     }
+    },
+    "then": {
+     "@type": "EnumCase",
+     "case": "pass",
+     "sum": {
+      "@type": "SumType",
+      "cases": [
+       "pass",
+       "fail",
+       "unknown",
+       "not_applicable"
+      ],
+      "name": "Verdict"
+     }
+    }
+   },
+   "name": "code_v",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "c"
+    }
+   ],
+   "returns": {
+    "@type": "SumType",
+    "cases": [
+     "pass",
+     "fail",
+     "unknown",
+     "not_applicable"
+    ],
+    "name": "Verdict"
+   }
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "r"
+      },
+      {
+       "@type": "Call",
+       "args": [],
+       "name": "cmp_block"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "d"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "base"
+         },
+         {
+          "@type": "Local",
+          "name": "r"
+         }
+        ],
+        "name": "add"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "d"
+       },
+       {
+        "@type": "Local",
+        "name": "base"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "r"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       }
+      ],
+      "name": "blk_pos"
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "bool",
+      "value": true
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": false
+    }
+   },
+   "name": "blk_pos",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "d"
+    },
+    {
+     "datatype": "i64",
+     "name": "base"
+    },
+    {
+     "datatype": "i64",
+     "name": "r"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "r"
+      },
+      {
+       "@type": "Call",
+       "args": [],
+       "name": "cmp_block"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "d"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "0"
+           },
+           {
+            "@type": "Local",
+            "name": "base"
+           }
+          ],
+          "name": "sub"
+         },
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "r"
+           },
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "1"
+           }
+          ],
+          "name": "add"
+         }
+        ],
+        "name": "sub"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "d"
+       },
+       {
+        "@type": "Local",
+        "name": "base"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "r"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       }
+      ],
+      "name": "blk_neg"
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "bool",
+      "value": true
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": false
+    }
+   },
+   "name": "blk_neg",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "d"
+    },
+    {
+     "datatype": "i64",
+     "name": "base"
+    },
+    {
+     "datatype": "i64",
+     "name": "r"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "q"
+      },
+      {
+       "@type": "Call",
+       "args": [],
+       "name": "cmp_blocks"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "d"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "base"
+         },
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "q"
+           },
+           {
+            "@type": "Call",
+            "args": [],
+            "name": "cmp_block"
+           }
+          ],
+          "name": "mul"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "0"
+       }
+      ],
+      "name": "blk_pos"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "d"
+       },
+       {
+        "@type": "Local",
+        "name": "base"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "q"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       }
+      ],
+      "name": "sblk_pos"
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "bool",
+      "value": true
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": false
+    }
+   },
+   "name": "sblk_pos",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "d"
+    },
+    {
+     "datatype": "i64",
+     "name": "base"
+    },
+    {
+     "datatype": "i64",
+     "name": "q"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "q"
+      },
+      {
+       "@type": "Call",
+       "args": [],
+       "name": "cmp_blocks"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "d"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "base"
+         },
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "q"
+           },
+           {
+            "@type": "Call",
+            "args": [],
+            "name": "cmp_block"
+           }
+          ],
+          "name": "mul"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "0"
+       }
+      ],
+      "name": "blk_neg"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "d"
+       },
+       {
+        "@type": "Local",
+        "name": "base"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "q"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       }
+      ],
+      "name": "sblk_neg"
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "bool",
+      "value": true
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": false
+    }
+   },
+   "name": "sblk_neg",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "d"
+    },
+    {
+     "datatype": "i64",
+     "name": "base"
+    },
+    {
+     "datatype": "i64",
+     "name": "q"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "q"
+      },
+      {
+       "@type": "Call",
+       "args": [],
+       "name": "cmp_blocks"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "Let",
+     "bindings": [
+      {
+       "name": "base",
+       "value": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "q"
+         },
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Call",
+            "args": [],
+            "name": "cmp_blocks"
+           },
+           {
+            "@type": "Call",
+            "args": [],
+            "name": "cmp_block"
+           }
+          ],
+          "name": "mul"
+         }
+        ],
+        "name": "mul"
+       }
+      }
+     ],
+     "body": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "d"
+        },
+        {
+         "@type": "Local",
+         "name": "base"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "0"
+        }
+       ],
+       "name": "sblk_pos"
+      },
+      "else": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "d"
+         },
+         {
+          "@type": "Local",
+          "name": "base"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "0"
+         }
+        ],
+        "name": "sblk_neg"
+       },
+       "else": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "d"
+         },
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "q"
+           },
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "1"
+           }
+          ],
+          "name": "add"
+         }
+        ],
+        "name": "sgn_search"
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "0"
+       }
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "1"
+      }
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "2"
+    }
+   },
+   "name": "sgn_search",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "d"
+    },
+    {
+     "datatype": "i64",
+     "name": "q"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Call",
+    "args": [
+     {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "b"
+       },
+       {
+        "@type": "Local",
+        "name": "a"
+       }
+      ],
+      "name": "sub"
+     },
+     {
+      "@type": "Literal",
+      "datatype": "i64",
+      "value": "0"
+     }
+    ],
+    "name": "sgn_search"
+   },
+   "name": "cmp_le",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "a"
+    },
+    {
+     "datatype": "i64",
+     "name": "b"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Call",
+    "args": [
+     {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "i"
+       }
+      ],
+      "name": "ev_stream"
+     },
+     {
+      "@type": "Literal",
+      "datatype": "i64",
+      "value": "2"
+     }
+    ],
+    "name": "eq"
+   },
+   "name": "is_sut",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Call",
+    "args": [
+     {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "i"
+       }
+      ],
+      "name": "ev_stream"
+     },
+     {
+      "@type": "Literal",
+      "datatype": "i64",
+      "value": "1"
+     }
+    ],
+    "name": "eq"
+   },
+   "name": "is_shim",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "j"
+      },
+      {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "-1"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "j"
+        }
+       ],
+       "name": "is_sut"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": false
+      },
+      "then": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          }
+         ],
+         "name": "ev_source"
+        },
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "i"
+          }
+         ],
+         "name": "ev_source"
+        }
+       ],
+       "name": "eq"
+      }
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "i"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "j"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "sub"
+       }
+      ],
+      "name": "prev_same"
+     },
+     "then": {
+      "@type": "Local",
+      "name": "j"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "prev_same",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "j"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "i"
+        }
+       ],
+       "name": "is_sut"
+      }
+     ],
+     "name": "not"
+    },
+    "else": {
+     "@type": "Let",
+     "bindings": [
+      {
+       "name": "j",
+       "value": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         },
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "i"
+           },
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "1"
+           }
+          ],
+          "name": "sub"
+         }
+        ],
+        "name": "prev_same"
+       }
+      }
+     ],
+     "body": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "j"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "-1"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          }
+         ],
+         "name": "ev_ts"
+        },
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "i"
+          }
+         ],
+         "name": "ev_ts"
+        }
+       ],
+       "name": "cmp_le"
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "1"
+      }
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "1"
+    }
+   },
+   "name": "mono_ev",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "i"
+      },
+      {
+       "@type": "Local",
+       "name": "n"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "Let",
+     "bindings": [
+      {
+       "name": "a",
+       "value": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         }
+        ],
+        "name": "mono_ev"
+       }
+      },
+      {
+       "name": "b",
+       "value": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "i"
+           },
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "1"
+           }
+          ],
+          "name": "add"
+         },
+         {
+          "@type": "Local",
+          "name": "n"
+         }
+        ],
+        "name": "mono_from"
+       }
+      }
+     ],
+     "body": {
+      "@type": "If",
+      "condition": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "a"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "0"
+         }
+        ],
+        "name": "eq"
+       },
+       "else": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "b"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "0"
+         }
+        ],
+        "name": "eq"
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": true
+       }
+      },
+      "else": {
+       "@type": "If",
+       "condition": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "a"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "2"
+          }
+         ],
+         "name": "eq"
+        },
+        "else": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "b"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "2"
+          }
+         ],
+         "name": "eq"
+        },
+        "then": {
+         "@type": "Literal",
+         "datatype": "bool",
+         "value": true
+        }
+       },
+       "else": {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "1"
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "2"
+       }
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "0"
+      }
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "1"
+    }
+   },
+   "name": "mono_from",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Call",
+    "args": [
+     {
+      "@type": "Literal",
+      "datatype": "i64",
+      "value": "0"
+     },
+     {
+      "@type": "Local",
+      "name": "n"
+     }
+    ],
+    "name": "mono_from"
+   },
+   "name": "gate",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "j"
+      }
+     ],
+     "name": "is_sut"
+    },
+    "else": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": false
+    },
+    "then": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "j"
+         }
+        ],
+        "name": "ev_kind"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "3"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "j"
+         }
+        ],
+        "name": "ev_kind"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "4"
+       }
+      ],
+      "name": "eq"
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "bool",
+      "value": true
+     }
+    }
+   },
+   "name": "is_term",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "j"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "j"
+      },
+      {
+       "@type": "Local",
+       "name": "n"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "j"
+        }
+       ],
+       "name": "is_term"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": false
+      },
+      "then": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          }
+         ],
+         "name": "ev_op"
+        },
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "i"
+          }
+         ],
+         "name": "ev_op"
+        }
+       ],
+       "name": "eq"
+      }
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "i"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "j"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Local",
+        "name": "n"
+       }
+      ],
+      "name": "term"
+     },
+     "then": {
+      "@type": "Local",
+      "name": "j"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "term",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "j"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "i"
+      }
+     ],
+     "name": "is_shim"
+    },
+    "else": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": false
+    },
+    "then": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         }
+        ],
+        "name": "ev_kind"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "1"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "Literal",
+      "datatype": "bool",
+      "value": false
+     },
+     "then": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "i"
+          }
+         ],
+         "name": "ev_source"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "1"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "i"
+          }
+         ],
+         "name": "ev_source"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "2"
+        }
+       ],
+       "name": "eq"
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": true
+      }
+     }
+    }
+   },
+   "name": "is_r1_target",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "i"
+        }
+       ],
+       "name": "is_r1_target"
+      }
+     ],
+     "name": "not"
+    },
+    "else": {
+     "@type": "Let",
+     "bindings": [
+      {
+       "name": "t",
+       "value": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "0"
+         },
+         {
+          "@type": "Local",
+          "name": "n"
+         }
+        ],
+        "name": "term"
+       }
+      }
+     ],
+     "body": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "t"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "-1"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "t"
+           }
+          ],
+          "name": "ev_kind"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "4"
+         }
+        ],
+        "name": "eq"
+       },
+       "else": {
+        "@type": "Let",
+        "bindings": [
+         {
+          "name": "dl",
+          "value": {
+           "@type": "Call",
+           "args": [
+            {
+             "@type": "Local",
+             "name": "i"
+            }
+           ],
+           "name": "ev_deadline"
+          }
+         },
+         {
+          "name": "el",
+          "value": {
+           "@type": "Call",
+           "args": [
+            {
+             "@type": "Local",
+             "name": "t"
+            }
+           ],
+           "name": "ev_elapsed"
+          }
+         }
+        ],
+        "body": {
+         "@type": "If",
+         "condition": {
+          "@type": "If",
+          "condition": {
+           "@type": "Call",
+           "args": [
+            {
+             "@type": "Local",
+             "name": "dl"
+            },
+            {
+             "@type": "Literal",
+             "datatype": "i64",
+             "value": "-1"
+            }
+           ],
+           "name": "eq"
+          },
+          "else": {
+           "@type": "Call",
+           "args": [
+            {
+             "@type": "Local",
+             "name": "el"
+            },
+            {
+             "@type": "Literal",
+             "datatype": "i64",
+             "value": "-1"
+            }
+           ],
+           "name": "eq"
+          },
+          "then": {
+           "@type": "Literal",
+           "datatype": "bool",
+           "value": true
+          }
+         },
+         "else": {
+          "@type": "Let",
+          "bindings": [
+           {
+            "name": "c",
+            "value": {
+             "@type": "Call",
+             "args": [
+              {
+               "@type": "Local",
+               "name": "el"
+              },
+              {
+               "@type": "Local",
+               "name": "dl"
+              }
+             ],
+             "name": "cmp_le"
+            }
+           }
+          ],
+          "body": {
+           "@type": "If",
+           "condition": {
+            "@type": "Call",
+            "args": [
+             {
+              "@type": "Local",
+              "name": "c"
+             },
+             {
+              "@type": "Literal",
+              "datatype": "i64",
+              "value": "2"
+             }
+            ],
+            "name": "eq"
+           },
+           "else": {
+            "@type": "If",
+            "condition": {
+             "@type": "Call",
+             "args": [
+              {
+               "@type": "Local",
+               "name": "c"
+              },
+              {
+               "@type": "Literal",
+               "datatype": "i64",
+               "value": "0"
+              }
+             ],
+             "name": "eq"
+            },
+            "else": {
+             "@type": "Let",
+             "bindings": [
+              {
+               "name": "oc",
+               "value": {
+                "@type": "Call",
+                "args": [
+                 {
+                  "@type": "Local",
+                  "name": "t"
+                 }
+                ],
+                "name": "ev_outcome"
+               }
+              }
+             ],
+             "body": {
+              "@type": "If",
+              "condition": {
+               "@type": "If",
+               "condition": {
+                "@type": "Call",
+                "args": [
+                 {
+                  "@type": "Local",
+                  "name": "oc"
+                 },
+                 {
+                  "@type": "Literal",
+                  "datatype": "i64",
+                  "value": "1"
+                 }
+                ],
+                "name": "eq"
+               },
+               "else": {
+                "@type": "Call",
+                "args": [
+                 {
+                  "@type": "Local",
+                  "name": "oc"
+                 },
+                 {
+                  "@type": "Literal",
+                  "datatype": "i64",
+                  "value": "2"
+                 }
+                ],
+                "name": "eq"
+               },
+               "then": {
+                "@type": "Literal",
+                "datatype": "bool",
+                "value": true
+               }
+              },
+              "else": {
+               "@type": "Literal",
+               "datatype": "i64",
+               "value": "16"
+              },
+              "then": {
+               "@type": "Literal",
+               "datatype": "i64",
+               "value": "10"
+              }
+             }
+            },
+            "then": {
+             "@type": "Literal",
+             "datatype": "i64",
+             "value": "15"
+            }
+           },
+           "then": {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "14"
+           }
+          }
+         },
+         "then": {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "13"
+         }
+        }
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "12"
+       }
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "11"
+      }
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "0"
+    }
+   },
+   "name": "r1_code",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "i"
+       }
+      ],
+      "name": "is_sut"
+     },
+     "else": {
+      "@type": "Literal",
+      "datatype": "bool",
+      "value": false
+     },
+     "then": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "i"
+          }
+         ],
+         "name": "ev_kind"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "3"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": false
+      },
+      "then": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "i"
+           }
+          ],
+          "name": "ev_source"
+         },
+         {
+          "@type": "Local",
+          "name": "s"
+         }
+        ],
+        "name": "eq"
+       },
+       "else": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": false
+       },
+       "then": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "i"
+           }
+          ],
+          "name": "ev_outcome"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "2"
+         }
+        ],
+        "name": "eq"
+       }
+      }
+     }
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "i"
+        }
+       ],
+       "name": "is_r1_target"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": false
+      },
+      "then": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "i"
+          }
+         ],
+         "name": "ev_source"
+        },
+        {
+         "@type": "Local",
+         "name": "s"
+        }
+       ],
+       "name": "eq"
+      }
+     },
+     "else": {
+      "@type": "Literal",
+      "datatype": "i64",
+      "value": "0"
+     },
+     "then": {
+      "@type": "Let",
+      "bindings": [
+       {
+        "name": "c",
+        "value": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "i"
+          },
+          {
+           "@type": "Local",
+           "name": "n"
+          }
+         ],
+         "name": "r1_code"
+        }
+       }
+      ],
+      "body": {
+       "@type": "If",
+       "condition": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "c"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "12"
+          }
+         ],
+         "name": "eq"
+        },
+        "else": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "c"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "15"
+          }
+         ],
+         "name": "eq"
+        },
+        "then": {
+         "@type": "Literal",
+         "datatype": "bool",
+         "value": true
+        }
+       },
+       "else": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "c"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "10"
+          }
+         ],
+         "name": "eq"
+        },
+        "else": {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "2"
+        },
+        "then": {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "0"
+        }
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "1"
+       }
+      }
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "1"
+    }
+   },
+   "name": "dp_marker",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    },
+    {
+     "datatype": "i64",
+     "name": "s"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Call",
+       "args": [],
+       "name": "cfg_next_attempt_mode"
+      },
+      {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "0"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "j"
+       }
+      ],
+      "name": "is_shim"
+     },
+     "else": {
+      "@type": "Literal",
+      "datatype": "bool",
+      "value": false
+     },
+     "then": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "j"
+         }
+        ],
+        "name": "ev_kind"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "1"
+       }
+      ],
+      "name": "eq"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": true
+    }
+   },
+   "name": "att_ok",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "j"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "j"
+      },
+      {
+       "@type": "Local",
+       "name": "n"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          }
+         ],
+         "name": "ev_attempt"
+        },
+        {
+         "@type": "Local",
+         "name": "a"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": false
+      },
+      "then": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "j"
+        }
+       ],
+       "name": "att_ok"
+      }
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "a"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "j"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Local",
+        "name": "n"
+       }
+      ],
+      "name": "first_att"
+     },
+     "then": {
+      "@type": "Local",
+      "name": "j"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "first_att",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "a"
+    },
+    {
+     "datatype": "i64",
+     "name": "j"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "j"
+      },
+      {
+       "@type": "Local",
+       "name": "n"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "j"
+        }
+       ],
+       "name": "is_sut"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": false
+      },
+      "then": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "j"
+           }
+          ],
+          "name": "ev_kind"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "5"
+         }
+        ],
+        "name": "eq"
+       },
+       "else": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": false
+       },
+       "then": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "j"
+           }
+          ],
+          "name": "ev_attempt"
+         },
+         {
+          "@type": "Local",
+          "name": "a"
+         }
+        ],
+        "name": "eq"
+       }
+      }
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "a"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "j"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Local",
+        "name": "n"
+       }
+      ],
+      "name": "first_signin"
+     },
+     "then": {
+      "@type": "Local",
+      "name": "j"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "first_signin",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "a"
+    },
+    {
+     "datatype": "i64",
+     "name": "j"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Call",
+       "args": [],
+       "name": "cfg_lock_match_mode"
+      },
+      {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "0"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": true
+    },
+    "then": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "j"
+        }
+       ],
+       "name": "ev_op"
+      },
+      {
+       "@type": "Local",
+       "name": "o"
+      }
+     ],
+     "name": "eq"
+    }
+   },
+   "name": "op_match",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "o"
+    },
+    {
+     "datatype": "i64",
+     "name": "j"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "j"
+      },
+      {
+       "@type": "Local",
+       "name": "s"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          }
+         ],
+         "name": "ev_kind"
+        },
+        {
+         "@type": "Local",
+         "name": "k"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": false
+      },
+      "then": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "o"
+        },
+        {
+         "@type": "Local",
+         "name": "j"
+        }
+       ],
+       "name": "op_match"
+      }
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "k"
+       },
+       {
+        "@type": "Local",
+        "name": "o"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "j"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Local",
+        "name": "s"
+       }
+      ],
+      "name": "first_kind_op"
+     },
+     "then": {
+      "@type": "Local",
+      "name": "j"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "first_kind_op",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "k"
+    },
+    {
+     "datatype": "i64",
+     "name": "o"
+    },
+    {
+     "datatype": "i64",
+     "name": "j"
+    },
+    {
+     "datatype": "i64",
+     "name": "s"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "6"
+          },
+          {
+           "@type": "Local",
+           "name": "o"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "0"
+          },
+          {
+           "@type": "Local",
+           "name": "s"
+          }
+         ],
+         "name": "first_kind_op"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "-1"
+        }
+       ],
+       "name": "eq"
+      }
+     ],
+     "name": "not"
+    },
+    "else": {
+     "@type": "Literal",
+     "datatype": "bool",
+     "value": false
+    },
+    "then": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "7"
+        },
+        {
+         "@type": "Local",
+         "name": "o"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "0"
+        },
+        {
+         "@type": "Local",
+         "name": "s"
+        }
+       ],
+       "name": "first_kind_op"
+      },
+      {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "-1"
+      }
+     ],
+     "name": "eq"
+    }
+   },
+   "name": "unreleased",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "o"
+    },
+    {
+     "datatype": "i64",
+     "name": "s"
+    }
+   ],
+   "returns": "bool"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Let",
+    "bindings": [
+     {
+      "name": "m",
+      "value": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "i"
+        },
+        {
+         "@type": "Local",
+         "name": "n"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "1"
+        }
+       ],
+       "name": "dp_marker"
+      }
+     }
+    ],
+    "body": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "m"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "0"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "m"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "2"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Let",
+       "bindings": [
+        {
+         "name": "a",
+         "value": {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "i"
+           }
+          ],
+          "name": "ev_attempt"
+         }
+        }
+       ],
+       "body": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "a"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "-1"
+          }
+         ],
+         "name": "eq"
+        },
+        "else": {
+         "@type": "Let",
+         "bindings": [
+          {
+           "name": "s",
+           "value": {
+            "@type": "Call",
+            "args": [
+             {
+              "@type": "Call",
+              "args": [
+               {
+                "@type": "Local",
+                "name": "a"
+               },
+               {
+                "@type": "Literal",
+                "datatype": "i64",
+                "value": "1"
+               }
+              ],
+              "name": "add"
+             },
+             {
+              "@type": "Literal",
+              "datatype": "i64",
+              "value": "0"
+             },
+             {
+              "@type": "Local",
+              "name": "n"
+             }
+            ],
+            "name": "first_att"
+           }
+          }
+         ],
+         "body": {
+          "@type": "If",
+          "condition": {
+           "@type": "Call",
+           "args": [
+            {
+             "@type": "Local",
+             "name": "s"
+            },
+            {
+             "@type": "Literal",
+             "datatype": "i64",
+             "value": "-1"
+            }
+           ],
+           "name": "eq"
+          },
+          "else": {
+           "@type": "Let",
+           "bindings": [
+            {
+             "name": "si",
+             "value": {
+              "@type": "Call",
+              "args": [
+               {
+                "@type": "Call",
+                "args": [
+                 {
+                  "@type": "Local",
+                  "name": "a"
+                 },
+                 {
+                  "@type": "Literal",
+                  "datatype": "i64",
+                  "value": "1"
+                 }
+                ],
+                "name": "add"
+               },
+               {
+                "@type": "Literal",
+                "datatype": "i64",
+                "value": "0"
+               },
+               {
+                "@type": "Local",
+                "name": "n"
+               }
+              ],
+              "name": "first_signin"
+             }
+            }
+           ],
+           "body": {
+            "@type": "If",
+            "condition": {
+             "@type": "Call",
+             "args": [
+              {
+               "@type": "Local",
+               "name": "si"
+              },
+              {
+               "@type": "Literal",
+               "datatype": "i64",
+               "value": "-1"
+              }
+             ],
+             "name": "eq"
+            },
+            "else": {
+             "@type": "Let",
+             "bindings": [
+              {
+               "name": "oc",
+               "value": {
+                "@type": "Call",
+                "args": [
+                 {
+                  "@type": "Local",
+                  "name": "si"
+                 }
+                ],
+                "name": "ev_outcome"
+               }
+              },
+              {
+               "name": "u",
+               "value": {
+                "@type": "Call",
+                "args": [
+                 {
+                  "@type": "Call",
+                  "args": [
+                   {
+                    "@type": "Local",
+                    "name": "i"
+                   }
+                  ],
+                  "name": "ev_op"
+                 },
+                 {
+                  "@type": "Local",
+                  "name": "s"
+                 }
+                ],
+                "name": "unreleased"
+               }
+              }
+             ],
+             "body": {
+              "@type": "If",
+              "condition": {
+               "@type": "If",
+               "condition": {
+                "@type": "Local",
+                "name": "u"
+               },
+               "else": {
+                "@type": "Literal",
+                "datatype": "bool",
+                "value": false
+               },
+               "then": {
+                "@type": "Call",
+                "args": [
+                 {
+                  "@type": "Local",
+                  "name": "oc"
+                 },
+                 {
+                  "@type": "Literal",
+                  "datatype": "i64",
+                  "value": "4"
+                 }
+                ],
+                "name": "eq"
+               }
+              },
+              "else": {
+               "@type": "If",
+               "condition": {
+                "@type": "If",
+                "condition": {
+                 "@type": "Call",
+                 "args": [
+                  {
+                   "@type": "Local",
+                   "name": "u"
+                  }
+                 ],
+                 "name": "not"
+                },
+                "else": {
+                 "@type": "Literal",
+                 "datatype": "bool",
+                 "value": false
+                },
+                "then": {
+                 "@type": "Call",
+                 "args": [
+                  {
+                   "@type": "Local",
+                   "name": "oc"
+                  },
+                  {
+                   "@type": "Literal",
+                   "datatype": "i64",
+                   "value": "1"
+                  }
+                 ],
+                 "name": "eq"
+                }
+               },
+               "else": {
+                "@type": "If",
+                "condition": {
+                 "@type": "If",
+                 "condition": {
+                  "@type": "Call",
+                  "args": [
+                   {
+                    "@type": "Local",
+                    "name": "u"
+                   }
+                  ],
+                  "name": "not"
+                 },
+                 "else": {
+                  "@type": "Literal",
+                  "datatype": "bool",
+                  "value": false
+                 },
+                 "then": {
+                  "@type": "Call",
+                  "args": [
+                   {
+                    "@type": "Local",
+                    "name": "oc"
+                   },
+                   {
+                    "@type": "Literal",
+                    "datatype": "i64",
+                    "value": "4"
+                   }
+                  ],
+                  "name": "eq"
+                 }
+                },
+                "else": {
+                 "@type": "If",
+                 "condition": {
+                  "@type": "If",
+                  "condition": {
+                   "@type": "Local",
+                   "name": "u"
+                  },
+                  "else": {
+                   "@type": "Literal",
+                   "datatype": "bool",
+                   "value": false
+                  },
+                  "then": {
+                   "@type": "Call",
+                   "args": [
+                    {
+                     "@type": "Local",
+                     "name": "oc"
+                    },
+                    {
+                     "@type": "Literal",
+                     "datatype": "i64",
+                     "value": "1"
+                    }
+                   ],
+                   "name": "eq"
+                  }
+                 },
+                 "else": {
+                  "@type": "Literal",
+                  "datatype": "i64",
+                  "value": "29"
+                 },
+                 "then": {
+                  "@type": "Literal",
+                  "datatype": "i64",
+                  "value": "28"
+                 }
+                },
+                "then": {
+                 "@type": "Literal",
+                 "datatype": "i64",
+                 "value": "27"
+                }
+               },
+               "then": {
+                "@type": "Literal",
+                "datatype": "i64",
+                "value": "26"
+               }
+              },
+              "then": {
+               "@type": "Literal",
+               "datatype": "i64",
+               "value": "25"
+              }
+             }
+            },
+            "then": {
+             "@type": "Literal",
+             "datatype": "i64",
+             "value": "24"
+            }
+           }
+          },
+          "then": {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "23"
+          }
+         }
+        },
+        "then": {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "22"
+        }
+       }
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "21"
+      }
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "i64",
+      "value": "0"
+     }
+    }
+   },
+   "name": "r2_code",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Let",
+    "bindings": [
+     {
+      "name": "m1",
+      "value": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "j"
+        },
+        {
+         "@type": "Local",
+         "name": "n"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "1"
+        }
+       ],
+       "name": "dp_marker"
+      }
+     },
+     {
+      "name": "m2",
+      "value": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "j"
+        },
+        {
+         "@type": "Local",
+         "name": "n"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "2"
+        }
+       ],
+       "name": "dp_marker"
+      }
+     }
+    ],
+    "body": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "m1"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "1"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "m2"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "1"
+        }
+       ],
+       "name": "eq"
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": true
+      }
+     },
+     "else": {
+      "@type": "If",
+      "condition": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "m1"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "2"
+         }
+        ],
+        "name": "eq"
+       },
+       "else": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "m2"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "2"
+         }
+        ],
+        "name": "eq"
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": true
+       }
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "0"
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "2"
+      }
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "i64",
+      "value": "1"
+     }
+    }
+   },
+   "name": "dp_here",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "j"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "j"
+      },
+      {
+       "@type": "Local",
+       "name": "n"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "Let",
+     "bindings": [
+      {
+       "name": "h",
+       "value": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Call",
+           "args": [
+            {
+             "@type": "Local",
+             "name": "j"
+            }
+           ],
+           "name": "ev_attempt"
+          },
+          {
+           "@type": "Local",
+           "name": "a"
+          }
+         ],
+         "name": "eq"
+        },
+        "else": {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "0"
+        },
+        "then": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          },
+          {
+           "@type": "Local",
+           "name": "n"
+          }
+         ],
+         "name": "dp_here"
+        }
+       }
+      },
+      {
+       "name": "r",
+       "value": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "a"
+         },
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "j"
+           },
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "1"
+           }
+          ],
+          "name": "add"
+         },
+         {
+          "@type": "Local",
+          "name": "n"
+         }
+        ],
+        "name": "dp_att"
+       }
+      }
+     ],
+     "body": {
+      "@type": "If",
+      "condition": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "h"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "eq"
+       },
+       "else": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "r"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "eq"
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": true
+       }
+      },
+      "else": {
+       "@type": "If",
+       "condition": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "h"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "2"
+          }
+         ],
+         "name": "eq"
+        },
+        "else": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "r"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "2"
+          }
+         ],
+         "name": "eq"
+        },
+        "then": {
+         "@type": "Literal",
+         "datatype": "bool",
+         "value": true
+        }
+       },
+       "else": {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "0"
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "2"
+       }
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "1"
+      }
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "0"
+    }
+   },
+   "name": "dp_att",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "a"
+    },
+    {
+     "datatype": "i64",
+     "name": "j"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "j"
+      },
+      {
+       "@type": "Local",
+       "name": "n"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          }
+         ],
+         "name": "ev_kind"
+        },
+        {
+         "@type": "Local",
+         "name": "k"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": false
+      },
+      "then": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          }
+         ],
+         "name": "ev_attempt"
+        },
+        {
+         "@type": "Local",
+         "name": "a"
+        }
+       ],
+       "name": "eq"
+      }
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "k"
+       },
+       {
+        "@type": "Local",
+        "name": "a"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "j"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Local",
+        "name": "n"
+       }
+      ],
+      "name": "first_kind_att"
+     },
+     "then": {
+      "@type": "Local",
+      "name": "j"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "first_kind_att",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "k"
+    },
+    {
+     "datatype": "i64",
+     "name": "a"
+    },
+    {
+     "datatype": "i64",
+     "name": "j"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "i"
+           }
+          ],
+          "name": "ev_kind"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "8"
+         }
+        ],
+        "name": "eq"
+       },
+       "else": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "i"
+           }
+          ],
+          "name": "ev_kind"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "9"
+         }
+        ],
+        "name": "eq"
+       },
+       "then": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": true
+       }
+      }
+     ],
+     "name": "not"
+    },
+    "else": {
+     "@type": "Let",
+     "bindings": [
+      {
+       "name": "a",
+       "value": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         }
+        ],
+        "name": "ev_attempt"
+       }
+      }
+     ],
+     "body": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "a"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "-1"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Let",
+       "bindings": [
+        {
+         "name": "dp",
+         "value": {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "a"
+           },
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "0"
+           },
+           {
+            "@type": "Local",
+            "name": "n"
+           }
+          ],
+          "name": "dp_att"
+         }
+        }
+       ],
+       "body": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "dp"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "1"
+          }
+         ],
+         "name": "eq"
+        },
+        "else": {
+         "@type": "If",
+         "condition": {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "dp"
+           },
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "2"
+           }
+          ],
+          "name": "eq"
+         },
+         "else": {
+          "@type": "Let",
+          "bindings": [
+           {
+            "name": "si",
+            "value": {
+             "@type": "Call",
+             "args": [
+              {
+               "@type": "Local",
+               "name": "a"
+              },
+              {
+               "@type": "Literal",
+               "datatype": "i64",
+               "value": "0"
+              },
+              {
+               "@type": "Local",
+               "name": "n"
+              }
+             ],
+             "name": "first_signin"
+            }
+           }
+          ],
+          "body": {
+           "@type": "If",
+           "condition": {
+            "@type": "Call",
+            "args": [
+             {
+              "@type": "Local",
+              "name": "si"
+             },
+             {
+              "@type": "Literal",
+              "datatype": "i64",
+              "value": "-1"
+             }
+            ],
+            "name": "eq"
+           },
+           "else": {
+            "@type": "Let",
+            "bindings": [
+             {
+              "name": "oc",
+              "value": {
+               "@type": "Call",
+               "args": [
+                {
+                 "@type": "Local",
+                 "name": "si"
+                }
+               ],
+               "name": "ev_outcome"
+              }
+             },
+             {
+              "name": "fa",
+              "value": {
+               "@type": "Call",
+               "args": [
+                {
+                 "@type": "Call",
+                 "args": [
+                  {
+                   "@type": "Call",
+                   "args": [
+                    {
+                     "@type": "Literal",
+                     "datatype": "i64",
+                     "value": "8"
+                    },
+                    {
+                     "@type": "Local",
+                     "name": "a"
+                    },
+                    {
+                     "@type": "Literal",
+                     "datatype": "i64",
+                     "value": "0"
+                    },
+                    {
+                     "@type": "Local",
+                     "name": "n"
+                    }
+                   ],
+                   "name": "first_kind_att"
+                  },
+                  {
+                   "@type": "Literal",
+                   "datatype": "i64",
+                   "value": "-1"
+                  }
+                 ],
+                 "name": "eq"
+                }
+               ],
+               "name": "not"
+              }
+             },
+             {
+              "name": "fd",
+              "value": {
+               "@type": "Call",
+               "args": [
+                {
+                 "@type": "Call",
+                 "args": [
+                  {
+                   "@type": "Call",
+                   "args": [
+                    {
+                     "@type": "Literal",
+                     "datatype": "i64",
+                     "value": "9"
+                    },
+                    {
+                     "@type": "Local",
+                     "name": "a"
+                    },
+                    {
+                     "@type": "Literal",
+                     "datatype": "i64",
+                     "value": "0"
+                    },
+                    {
+                     "@type": "Local",
+                     "name": "n"
+                    }
+                   ],
+                   "name": "first_kind_att"
+                  },
+                  {
+                   "@type": "Literal",
+                   "datatype": "i64",
+                   "value": "-1"
+                  }
+                 ],
+                 "name": "eq"
+                }
+               ],
+               "name": "not"
+              }
+             }
+            ],
+            "body": {
+             "@type": "If",
+             "condition": {
+              "@type": "If",
+              "condition": {
+               "@type": "Local",
+               "name": "fd"
+              },
+              "else": {
+               "@type": "Literal",
+               "datatype": "bool",
+               "value": false
+              },
+              "then": {
+               "@type": "Call",
+               "args": [
+                {
+                 "@type": "Local",
+                 "name": "oc"
+                },
+                {
+                 "@type": "Literal",
+                 "datatype": "i64",
+                 "value": "1"
+                }
+               ],
+               "name": "eq"
+              }
+             },
+             "else": {
+              "@type": "If",
+              "condition": {
+               "@type": "If",
+               "condition": {
+                "@type": "Local",
+                "name": "fa"
+               },
+               "else": {
+                "@type": "Literal",
+                "datatype": "bool",
+                "value": false
+               },
+               "then": {
+                "@type": "Call",
+                "args": [
+                 {
+                  "@type": "Local",
+                  "name": "oc"
+                 },
+                 {
+                  "@type": "Literal",
+                  "datatype": "i64",
+                  "value": "4"
+                 }
+                ],
+                "name": "eq"
+               }
+              },
+              "else": {
+               "@type": "Literal",
+               "datatype": "i64",
+               "value": "37"
+              },
+              "then": {
+               "@type": "Literal",
+               "datatype": "i64",
+               "value": "36"
+              }
+             },
+             "then": {
+              "@type": "Literal",
+              "datatype": "i64",
+              "value": "35"
+             }
+            }
+           },
+           "then": {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "34"
+           }
+          }
+         },
+         "then": {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "32"
+         }
+        },
+        "then": {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "33"
+        }
+       }
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "31"
+      }
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "0"
+    }
+   },
+   "name": "r3_code",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "r"
+      },
+      {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "1"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "r"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "2"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "r"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "3"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "0"
+      },
+      "then": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "i"
+        },
+        {
+         "@type": "Local",
+         "name": "n"
+        }
+       ],
+       "name": "r3_code"
+      }
+     },
+     "then": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "i"
+       },
+       {
+        "@type": "Local",
+        "name": "n"
+       }
+      ],
+      "name": "r2_code"
+     }
+    },
+    "then": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "i"
+      },
+      {
+       "@type": "Local",
+       "name": "n"
+      }
+     ],
+     "name": "r1_code"
+    }
+   },
+   "name": "inst_code",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "r"
+    },
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Call",
+    "args": [
+     {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "r"
+       },
+       {
+        "@type": "Local",
+        "name": "i"
+       },
+       {
+        "@type": "Local",
+        "name": "n"
+       }
+      ],
+      "name": "inst_code"
+     }
+    ],
+    "name": "code_v"
+   },
+   "name": "inst_verdict",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "r"
+    },
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": {
+    "@type": "SumType",
+    "cases": [
+     "pass",
+     "fail",
+     "unknown",
+     "not_applicable"
+    ],
+    "name": "Verdict"
+   }
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "i"
+      },
+      {
+       "@type": "Local",
+       "name": "n"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "r"
+        },
+        {
+         "@type": "Local",
+         "name": "i"
+        },
+        {
+         "@type": "Local",
+         "name": "n"
+        }
+       ],
+       "name": "inst_verdict"
+      },
+      {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "r"
+        },
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "i"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "1"
+          }
+         ],
+         "name": "add"
+        },
+        {
+         "@type": "Local",
+         "name": "n"
+        }
+       ],
+       "name": "fold"
+      }
+     ],
+     "name": "comb"
+    },
+    "then": {
+     "@type": "EnumCase",
+     "case": "not_applicable",
+     "sum": {
+      "@type": "SumType",
+      "cases": [
+       "pass",
+       "fail",
+       "unknown",
+       "not_applicable"
+      ],
+      "name": "Verdict"
+     }
+    }
+   },
+   "name": "fold",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "r"
+    },
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": {
+    "@type": "SumType",
+    "cases": [
+     "pass",
+     "fail",
+     "unknown",
+     "not_applicable"
+    ],
+    "name": "Verdict"
+   }
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "n"
+          }
+         ],
+         "name": "gate"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "1"
+        }
+       ],
+       "name": "eq"
+      }
+     ],
+     "name": "not"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "r"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "0"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "r"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "0"
+       },
+       {
+        "@type": "Local",
+        "name": "n"
+       }
+      ],
+      "name": "fold"
+     },
+     "then": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         },
+         {
+          "@type": "Local",
+          "name": "n"
+         }
+        ],
+        "name": "rv"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "2"
+           },
+           {
+            "@type": "Local",
+            "name": "n"
+           }
+          ],
+          "name": "rv"
+         },
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "3"
+           },
+           {
+            "@type": "Local",
+            "name": "n"
+           }
+          ],
+          "name": "rv"
+         }
+        ],
+        "name": "comb"
+       }
+      ],
+      "name": "comb"
+     }
+    },
+    "then": {
+     "@type": "EnumCase",
+     "case": "unknown",
+     "sum": {
+      "@type": "SumType",
+      "cases": [
+       "pass",
+       "fail",
+       "unknown",
+       "not_applicable"
+      ],
+      "name": "Verdict"
+     }
+    }
+   },
+   "name": "rv",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "r"
+    },
+    {
+     "datatype": "i64",
+     "name": "n"
+    }
+   ],
+   "returns": {
+    "@type": "SumType",
+    "cases": [
+     "pass",
+     "fail",
+     "unknown",
+     "not_applicable"
+    ],
+    "name": "Verdict"
+   }
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "k"
+      },
+      {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "nn"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "1"
+        }
+       ],
+       "name": "add"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "r"
+         },
+         {
+          "@type": "Local",
+          "name": "k"
+         }
+        ],
+        "name": "rv"
+       }
+      ],
+      "name": "is_fail"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "r"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "k"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Local",
+        "name": "nn"
+       }
+      ],
+      "name": "first_fail"
+     },
+     "then": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "k"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "1"
+       }
+      ],
+      "name": "sub"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "first_fail",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "r"
+    },
+    {
+     "datatype": "i64",
+     "name": "k"
+    },
+    {
+     "datatype": "i64",
+     "name": "nn"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "r"
+        },
+        {
+         "@type": "Local",
+         "name": "nn"
+        }
+       ],
+       "name": "rv"
+      }
+     ],
+     "name": "is_fail"
+    },
+    "else": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    },
+    "then": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "r"
+      },
+      {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "1"
+      },
+      {
+       "@type": "Local",
+       "name": "nn"
+      }
+     ],
+     "name": "first_fail"
+    }
+   },
+   "name": "det_obs",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "r"
+    },
+    {
+     "datatype": "i64",
+     "name": "nn"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "x"
+      },
+      {
+       "@type": "Local",
+       "name": "k"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "x"
+        }
+       ],
+       "name": "is_r1_target"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": false
+      },
+      "then": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "x"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "0"
+          },
+          {
+           "@type": "Local",
+           "name": "k"
+          }
+         ],
+         "name": "term"
+        },
+        {
+         "@type": "Local",
+         "name": "j"
+        }
+       ],
+       "name": "eq"
+      }
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "j"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "x"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Local",
+        "name": "k"
+       }
+      ],
+      "name": "tgt_for"
+     },
+     "then": {
+      "@type": "Local",
+      "name": "x"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "tgt_for",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "j"
+    },
+    {
+     "datatype": "i64",
+     "name": "x"
+    },
+    {
+     "datatype": "i64",
+     "name": "k"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "j"
+      },
+      {
+       "@type": "Local",
+       "name": "k"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "Let",
+     "bindings": [
+      {
+       "name": "x",
+       "value": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          }
+         ],
+         "name": "is_term"
+        },
+        "else": {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "-1"
+        },
+        "then": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "0"
+          },
+          {
+           "@type": "Local",
+           "name": "k"
+          }
+         ],
+         "name": "tgt_for"
+        }
+       }
+      }
+     ],
+     "body": {
+      "@type": "If",
+      "condition": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Local",
+            "name": "x"
+           },
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "-1"
+           }
+          ],
+          "name": "eq"
+         }
+        ],
+        "name": "not"
+       },
+       "else": {
+        "@type": "Literal",
+        "datatype": "bool",
+        "value": false
+       },
+       "then": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Call",
+            "args": [
+             {
+              "@type": "Local",
+              "name": "x"
+             },
+             {
+              "@type": "Local",
+              "name": "k"
+             }
+            ],
+            "name": "r1_code"
+           }
+          ],
+          "name": "code_v"
+         }
+        ],
+        "name": "is_fail"
+       }
+      },
+      "else": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          },
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "1"
+          }
+         ],
+         "name": "add"
+        },
+        {
+         "@type": "Local",
+         "name": "k"
+        }
+       ],
+       "name": "inj_r1"
+      },
+      "then": {
+       "@type": "Local",
+       "name": "x"
+      }
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "inj_r1",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "j"
+    },
+    {
+     "datatype": "i64",
+     "name": "k"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "i"
+      },
+      {
+       "@type": "Local",
+       "name": "k"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         },
+         {
+          "@type": "Local",
+          "name": "k"
+         }
+        ],
+        "name": "r2_code"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "25"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Local",
+        "name": "k"
+       }
+      ],
+      "name": "inj_r2"
+     },
+     "then": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "6"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         }
+        ],
+        "name": "ev_op"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "0"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Call",
+            "args": [
+             {
+              "@type": "Local",
+              "name": "i"
+             }
+            ],
+            "name": "ev_attempt"
+           },
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "1"
+           }
+          ],
+          "name": "add"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "0"
+         },
+         {
+          "@type": "Local",
+          "name": "k"
+         }
+        ],
+        "name": "first_att"
+       }
+      ],
+      "name": "first_kind_op"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "inj_r2",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "k"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "i"
+      },
+      {
+       "@type": "Local",
+       "name": "k"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         },
+         {
+          "@type": "Local",
+          "name": "k"
+         }
+        ],
+        "name": "r3_code"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "36"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       },
+       {
+        "@type": "Local",
+        "name": "k"
+       }
+      ],
+      "name": "inj_r3"
+     },
+     "then": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "8"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "i"
+         }
+        ],
+        "name": "ev_attempt"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "0"
+       },
+       {
+        "@type": "Local",
+        "name": "k"
+       }
+      ],
+      "name": "first_kind_att"
+     }
+    },
+    "then": {
+     "@type": "Literal",
+     "datatype": "i64",
+     "value": "-1"
+    }
+   },
+   "name": "inj_r3",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "i"
+    },
+    {
+     "datatype": "i64",
+     "name": "k"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "If",
+    "condition": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Local",
+       "name": "r"
+      },
+      {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "1"
+      }
+     ],
+     "name": "eq"
+    },
+    "else": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "r"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "2"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "r"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "3"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "If",
+       "condition": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "1"
+           },
+           {
+            "@type": "Local",
+            "name": "k"
+           }
+          ],
+          "name": "rv"
+         }
+        ],
+        "name": "is_fail"
+       },
+       "else": {
+        "@type": "If",
+        "condition": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Call",
+           "args": [
+            {
+             "@type": "Literal",
+             "datatype": "i64",
+             "value": "2"
+            },
+            {
+             "@type": "Local",
+             "name": "k"
+            }
+           ],
+           "name": "rv"
+          }
+         ],
+         "name": "is_fail"
+        },
+        "else": {
+         "@type": "If",
+         "condition": {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Call",
+            "args": [
+             {
+              "@type": "Literal",
+              "datatype": "i64",
+              "value": "3"
+             },
+             {
+              "@type": "Local",
+              "name": "k"
+             }
+            ],
+            "name": "rv"
+           }
+          ],
+          "name": "is_fail"
+         },
+         "else": {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "-1"
+         },
+         "then": {
+          "@type": "Call",
+          "args": [
+           {
+            "@type": "Literal",
+            "datatype": "i64",
+            "value": "3"
+           },
+           {
+            "@type": "Local",
+            "name": "k"
+           }
+          ],
+          "name": "inj_at"
+         }
+        },
+        "then": {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Literal",
+           "datatype": "i64",
+           "value": "2"
+          },
+          {
+           "@type": "Local",
+           "name": "k"
+          }
+         ],
+         "name": "inj_at"
+        }
+       },
+       "then": {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         },
+         {
+          "@type": "Local",
+          "name": "k"
+         }
+        ],
+        "name": "inj_at"
+       }
+      },
+      "then": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "0"
+        },
+        {
+         "@type": "Local",
+         "name": "k"
+        }
+       ],
+       "name": "inj_r3"
+      }
+     },
+     "then": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "0"
+       },
+       {
+        "@type": "Local",
+        "name": "k"
+       }
+      ],
+      "name": "inj_r2"
+     }
+    },
+    "then": {
+     "@type": "Call",
+     "args": [
+      {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "0"
+      },
+      {
+       "@type": "Local",
+       "name": "k"
+      }
+     ],
+     "name": "inj_r1"
+    }
+   },
+   "name": "inj_at",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "r"
+    },
+    {
+     "datatype": "i64",
+     "name": "k"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Let",
+    "bindings": [
+     {
+      "name": "o",
+      "value": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "r"
+        },
+        {
+         "@type": "Local",
+         "name": "nn"
+        }
+       ],
+       "name": "det_obs"
+      }
+     }
+    ],
+    "body": {
+     "@type": "If",
+     "condition": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "o"
+       },
+       {
+        "@type": "Literal",
+        "datatype": "i64",
+        "value": "-1"
+       }
+      ],
+      "name": "eq"
+     },
+     "else": {
+      "@type": "Call",
+      "args": [
+       {
+        "@type": "Local",
+        "name": "r"
+       },
+       {
+        "@type": "Call",
+        "args": [
+         {
+          "@type": "Local",
+          "name": "o"
+         },
+         {
+          "@type": "Literal",
+          "datatype": "i64",
+          "value": "1"
+         }
+        ],
+        "name": "add"
+       }
+      ],
+      "name": "inj_at"
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "i64",
+      "value": "-1"
+     }
+    }
+   },
+   "name": "det_inj",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "r"
+    },
+    {
+     "datatype": "i64",
+     "name": "nn"
+    }
+   ],
+   "returns": "i64"
+  },
+  {
+   "@type": "Function",
+   "body": {
+    "@type": "Let",
+    "bindings": [
+     {
+      "name": "o",
+      "value": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "r"
+        },
+        {
+         "@type": "Local",
+         "name": "nn"
+        }
+       ],
+       "name": "det_obs"
+      }
+     },
+     {
+      "name": "j",
+      "value": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "r"
+        },
+        {
+         "@type": "Local",
+         "name": "nn"
+        }
+       ],
+       "name": "det_inj"
+      }
+     }
+    ],
+    "body": {
+     "@type": "If",
+     "condition": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "o"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "-1"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Local",
+         "name": "j"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "-1"
+        }
+       ],
+       "name": "eq"
+      },
+      "then": {
+       "@type": "Literal",
+       "datatype": "bool",
+       "value": true
+      }
+     },
+     "else": {
+      "@type": "If",
+      "condition": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Call",
+           "args": [
+            {
+             "@type": "Local",
+             "name": "j"
+            }
+           ],
+           "name": "ev_ts"
+          },
+          {
+           "@type": "Call",
+           "args": [
+            {
+             "@type": "Local",
+             "name": "o"
+            }
+           ],
+           "name": "ev_ts"
+          }
+         ],
+         "name": "cmp_le"
+        },
+        {
+         "@type": "Literal",
+         "datatype": "i64",
+         "value": "1"
+        }
+       ],
+       "name": "eq"
+      },
+      "else": {
+       "@type": "Literal",
+       "datatype": "i64",
+       "value": "-1"
+      },
+      "then": {
+       "@type": "Call",
+       "args": [
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "o"
+          }
+         ],
+         "name": "ev_ts"
+        },
+        {
+         "@type": "Call",
+         "args": [
+          {
+           "@type": "Local",
+           "name": "j"
+          }
+         ],
+         "name": "ev_ts"
+        }
+       ],
+       "name": "sub"
+      }
+     },
+     "then": {
+      "@type": "Literal",
+      "datatype": "i64",
+      "value": "-1"
+     }
+    }
+   },
+   "name": "det_latency",
+   "params": [
+    {
+     "datatype": "i64",
+     "name": "r"
+    },
+    {
+     "datatype": "i64",
+     "name": "nn"
+    }
+   ],
+   "returns": "i64"
+  }
+ ],
+ "name": "c0.m0_auth_d1.rules"
+}

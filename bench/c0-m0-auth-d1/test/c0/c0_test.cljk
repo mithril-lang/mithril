@@ -1,0 +1,103 @@
+(ns c0.c0-test
+  "C0 evaluator tests. Synthetic traces are built here from the M0 vocabulary;
+  the frozen QA fixtures are not read (they live outside the repository)."
+  (:require [cljs.test :refer [deftest is testing]]
+            [mithril.module :as module]
+            [c0.rules :as rules]
+            [c0.eval :as ev]
+            [c0.trace :as t]
+            ["node:fs" :as fs]))
+
+(def rules-doc
+  (js->clj (js/JSON.parse (fs/readFileSync "bench/c0-m0-auth-d1/rules.module.json" "utf8"))))
+
+(defn ev* [m] (merge {"attempt" 1} m))
+(defn sched [op src ts] (ev* {"stream" "shim" "source" src "kind" "call_scheduled" "operation_id" op "ts_ms" ts "deadline_ms" 1000}))
+(defn fin [op src ts el oc] (ev* {"stream" "sut" "source" src "kind" "call_finished" "operation_id" op "ts_ms" ts "elapsed_ms" el "outcome" oc}))
+(defn signin [a op ts oc] {"stream" "sut" "source" "sign_in" "kind" "sign_in_attempt_finished" "operation_id" op "attempt" a "ts_ms" ts "outcome" oc})
+(defn lock [k op ts] (ev* {"stream" "shim" "source" "adapter" "kind" k "operation_id" op "ts_ms" ts}))
+
+(defn verdicts [events]
+  (let [r (t/evaluate rules-doc events)]
+    (conj (mapv :verdict (:rules r)) (get-in r [:scenario :verdict]))))
+
+(deftest committed-rule-module-is-the-generated-module
+  (is (= (rules/module-json) (str (fs/readFileSync "bench/c0-m0-auth-d1/rules.module.json" "utf8")))))
+
+(deftest rule-definition-cids-do-not-depend-on-the-trace
+  (let [cids (fn [events] (->> (module/check-document (t/assemble rules-doc events)) :definition-cids
+                               (filter #(contains? (set (map (fn [f] (get f "name")) (get rules-doc "functions"))) (:name %)))))]
+    (is (= (cids []) (cids [(sched "op-d1" "d1" 0)])))))
+
+(deftest evaluator-is-generic-bounded-and-exact
+  (let [V {"@type" "SumType" "name" "V" "cases" ["a" "b"]}
+        doc {"@context" "https://mithril.fund/context/module/v1" "@type" "Module" "name" "t"
+             "functions" [(rules/FN "pick" ["x"] V (rules/IF (rules/EQ (rules/L "x") (rules/I 1)) (rules/V* V "a") (rules/V* V "b")))
+                          (rules/FN "big" ["x"] "i64" (rules/MUL (rules/L "x") (rules/L "x")))
+                          (rules/FN "spin" ["x"] "i64" (rules/C "spin" (rules/ADD (rules/L "x") (rules/I 1))))]
+             "exports" ["pick" "big" "spin"]}
+        ctx (ev/make (module/check-document doc))]
+    (is (= {:sum "V" :case "a"} (ev/invoke ctx "pick" [1])))
+    (is (= {:sum "V" :case "b"} (ev/invoke ctx "pick" [2])))
+    (is (= 9 (ev/invoke ctx "big" [3])))
+    (is (= :c0.eval/inexact (try (ev/invoke ctx "big" [4294967296]) nil (catch :default e (:c0.eval/error (ex-data e))))))
+    (is (contains? #{:c0.eval/depth :c0.eval/host-stack}
+                   (try (ev/invoke ctx "spin" [0]) nil (catch :default e (:c0.eval/error (ex-data e))))))))
+
+(deftest bounded-order-is-exact-inside-and-unknown-outside
+  (let [ctx (ev/make (module/check-document (t/assemble rules-doc [])))]
+    (doseq [[a b want] [[5 5 1] [4 5 1] [5 4 0] [0 65535 1] [0 65536 2] [65536 0 0] [65537 0 2]
+                        [1700000000000 1700000005010 1] [1700000000050 1700000000010 0]]]
+      (is (= want (ev/invoke ctx "cmp_le" [a b])) (str a " <= " b)))))
+
+(deftest r1-missing-terminal-is-unknown-never-pass
+  ;; R2 is unknown too: whether a D1 failure exists cannot be decided.
+  (is (= ["unknown" "unknown" "not-applicable" "unknown"]
+         (verdicts [(sched "op-d1" "d1" 0) (signin 1 "signin-1" 10 "ok")]))))
+
+(deftest r1-deadline-is-inclusive
+  (is (= "pass" (first (verdicts [(sched "op-d1" "d1" 0) (fin "op-d1" "d1" 1000 1000 "ok")]))))
+  (is (= "fail" (first (verdicts [(sched "op-d1" "d1" 0) (fin "op-d1" "d1" 1001 1001 "controlled_error")])))))
+
+(deftest r2-blocked-without-unreleased-lock-is-unknown
+  (is (= ["pass" "unknown" "not-applicable" "unknown"]
+         (verdicts [(sched "op-d1" "d1" 0) (fin "op-d1" "d1" 20 20 "controlled_error")
+                    (signin 1 "signin-1" 30 "controlled_error") (signin 2 "signin-2" 40 "blocked")])))
+  (testing "a lock released before the next attempt is not leftover"
+    (is (= "unknown" (second (verdicts [(sched "op-d1" "d1" 0) (fin "op-d1" "d1" 20 20 "controlled_error")
+                                        (lock "lock_held" "op-d1" 21) (lock "lock_released" "op-d1" 22)
+                                        (signin 2 "signin-2" 40 "blocked")]))))))
+
+(deftest monotonicity-is-per-source-sut-in-file-order
+  (testing "same source, sut, decreasing: every rule unknown"
+    (is (= ["unknown" "unknown" "unknown" "unknown"]
+           (verdicts [(sched "op-d1" "d1" 0)
+                      (ev* {"stream" "sut" "source" "d1" "kind" "call_started" "operation_id" "op-d1" "ts_ms" 50 "deadline_ms" 1000})
+                      (fin "op-d1" "d1" 10 40 "ok")]))))
+  (testing "different sources may interleave without a gate failure"
+    (is (= "pass" (first (verdicts [(sched "op-d1" "d1" 0) (fin "op-d1" "d1" 50 40 "ok")
+                                    (sched "op-p1" "provider" 10) (fin "op-p1" "provider" 30 20 "ok")]))))))
+
+(deftest r3-mixed-causes-are-not-applicable
+  (is (= "not-applicable"
+         (nth (verdicts [(sched "op-d1" "d1" 0) (fin "op-d1" "d1" 20 20 "controlled_error")
+                         (ev* {"stream" "shim" "source" "analytics" "kind" "analytics_fault" "operation_id" "op-a1" "ts_ms" 25})
+                         (signin 1 "signin-1" 30 "blocked")]) 2))))
+
+(deftest admission-refuses-keys-outside-the-allowlist
+  (let [doc {"anchor" "P0" "version" "M0-RR-auth-d1-2026-11-29" "scenario" "SX"
+             "events" [(assoc (sched "op-d1" "d1" 0) "email" "x")]}
+        bytes (js/Buffer.from (js/JSON.stringify (clj->js doc)))]
+    (is (false? (:admitted (t/admit bytes "SX"))))
+    (is (true? (:admitted (t/admit (js/Buffer.from (js/JSON.stringify (clj->js (update doc "events" (fn [_] [(sched "op-d1" "d1" 0)]))))) "SX"))))))
+
+(deftest detection-latency-uses-the-introducing-shim-event
+  (let [r (t/evaluate rules-doc [(sched "op-d1" "d1" 100) (fin "op-d1" "d1" 1700 1500 "ok") (sched "op-p1" "provider" 1800)
+                                 (fin "op-p1" "provider" 1900 100 "ok")])
+        d (:detection (first (:rules r)))]
+    (is (= "fail" (:verdict (first (:rules r)))))
+    (is (= 1 (get-in d [:observation :index])))
+    (is (= 0 (get-in d [:injection :index])))
+    (is (= 1600 (:detection_latency_ms d)))
+    (is (= "unknown" (get-in (t/evaluate rules-doc [(sched "op-d1" "d1" 0) (fin "op-d1" "d1" 10 10 "ok")])
+                             [:scenario :detection :detection_latency_ms])))))

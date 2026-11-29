@@ -1,0 +1,362 @@
+(ns c0.rules
+  "Authoring helpers for the C0 M0-RR-auth-d1 rule module.
+
+  This namespace only BUILDS a checked Mithril module document (JSON-LD shape,
+  context https://mithril.fund/context/module/v1). The evaluator never runs this
+  namespace: it reads the committed rules.module.json, which tests require to be
+  byte-identical to (module-json). Every rule decision below is checked mith
+  (If/Let/Call/EnumCase/VariantMatch over i64/bool and the :sum Verdict); the
+  trace reaches it only through the read-only accessor functions listed in
+  accessor-names (option B), which the host generates per fixture as literal
+  tables.
+
+  Event codes (frozen in the receipt):
+    stream  shim=1 sut=2
+    source  d1=1 provider=2 sign_in=3 analytics=4 adapter=5
+    kind    call_scheduled=1 call_started=2 call_finished=3 still_open=4
+            sign_in_attempt_finished=5 lock_held=6 lock_released=7
+            analytics_fault=8 analytics_failed=9 write_hidden=10
+    outcome ok=1 controlled_error=2 hung=3 blocked=4 (absent=0)
+    absent integer fields (attempt, deadline_ms, elapsed_ms) = -1"
+  (:require [clojure.string :as str]))
+
+;; ---------------------------------------------------------------- DSL
+(defn L [x] {"@type" "Local" "name" x})
+(defn I [v] {"@type" "Literal" "datatype" "i64" "value" (str v)})
+(def T {"@type" "Literal" "datatype" "bool" "value" true})
+(def F {"@type" "Literal" "datatype" "bool" "value" false})
+(defn C [f & args] {"@type" "Call" "name" f "args" (vec args)})
+(defn IF [c t e] {"@type" "If" "condition" c "then" t "else" e})
+(defn LET [bs body]
+  {"@type" "Let" "bindings" (mapv (fn [[n v]] {"name" n "value" v}) (partition 2 bs))
+   "body" body})
+(defn EQ [a b] (C "eq" a b))
+(defn NOT [a] (C "not" a))
+(defn ADD [a b] (C "add" a b))
+(defn SUB [a b] (C "sub" a b))
+(defn MUL [a b] (C "mul" a b))
+(defn AND [a b] (IF a b F))
+(defn OR [a b] (IF a T b))
+(defn ANY [& xs] (reduce (fn [acc x] (OR x acc)) (reverse xs)))
+(defn ALL [& xs] (reduce (fn [acc x] (AND x acc)) (reverse xs)))
+
+(def Verdict {"@type" "SumType" "name" "Verdict"
+              "cases" ["pass" "fail" "unknown" "not_applicable"]})
+(defn V* [sum c] {"@type" "EnumCase" "sum" sum "case" c})
+(defn V [c] (V* Verdict c))
+(defn MATCH [s cases default]
+  {"@type" "VariantMatch" "scrutinee" s
+   "cases" (mapv (fn [[c b]] {"case" c "body" b}) cases)
+   "default" default})
+
+(defn FN [name params returns body]
+  {"@type" "Function" "name" name
+   "params" (mapv (fn [p] (if (string? p) {"name" p "datatype" "i64"}
+                              {"name" (first p) "datatype" (second p)})) params)
+   "returns" returns "body" body})
+
+;; accessor shorthands (calls to the host-served, read-only i64 accessors)
+(defn ts [i] (C "ev_ts" i))
+(defn stream [i] (C "ev_stream" i))
+(defn src [i] (C "ev_source" i))
+(defn kind [i] (C "ev_kind" i))
+(defn op [i] (C "ev_op" i))
+(defn att [i] (C "ev_attempt" i))
+(defn deadline [i] (C "ev_deadline" i))
+(defn elapsed [i] (C "ev_elapsed" i))
+(defn outcome [i] (C "ev_outcome" i))
+
+(def accessor-names
+  ["trace_len" "ev_ts" "ev_stream" "ev_source" "ev_kind" "ev_op" "ev_attempt"
+   "ev_deadline" "ev_elapsed" "ev_outcome"])
+
+(defn is-v [case v] (MATCH v [[case T]] F))
+(defn isU [v] (C "is_unknown" v))
+(defn isF [v] (C "is_fail" v))
+(defn isP [v] (C "is_pass" v))
+(defn in-set [x codes] (apply ANY (map #(EQ x (I %)) codes)))
+
+;; Reason codes. Instance code -> Verdict mapping is code_v (checked mith).
+(def pass-codes [10 26 28 35])
+(def fail-codes [12 15 25 36])
+(def na-codes [0 23 33])
+
+;; ---------------------------------------------------------------- module
+(defn functions []
+  [;; interpretation switches (A1/I1 fixed readings; one constant each)
+   (FN "cfg_next_attempt_mode" [] "i64" (I 0))   ; 0: any event with attempt a+1
+   (FN "cfg_lock_match_mode" [] "i64" (I 0))     ; 0: lock op_id = failed D1 op_id
+   (FN "cmp_block" [] "i64" (I 64))
+   (FN "cmp_blocks" [] "i64" (I 32))             ; 3 levels: 32 x 32 x 64 = 65536
+
+   ;; Verdict predicates and M0 section 4 combination (unknown > fail > pass > n/a)
+   (FN "is_unknown" [["v" Verdict]] "bool" (is-v "unknown" (L "v")))
+   (FN "is_fail" [["v" Verdict]] "bool" (is-v "fail" (L "v")))
+   (FN "is_pass" [["v" Verdict]] "bool" (is-v "pass" (L "v")))
+   (FN "comb" [["a" Verdict] ["b" Verdict]] Verdict
+       (IF (OR (isU (L "a")) (isU (L "b"))) (V "unknown")
+           (IF (OR (isF (L "a")) (isF (L "b"))) (V "fail")
+               (IF (OR (isP (L "a")) (isP (L "b"))) (V "pass") (V "not_applicable")))))
+   (FN "code_v" ["c"] Verdict
+       (IF (in-set (L "c") pass-codes) (V "pass")
+           (IF (in-set (L "c") fail-codes) (V "fail")
+               (IF (in-set (L "c") na-codes) (V "not_applicable") (V "unknown")))))
+
+   ;; Bounded integer order. The checked tier has eq but no lt/le intrinsic and
+   ;; no specified overflow, so sign(d) is found by exact equality search over
+   ;; [-65536, 65535] with nesting depth <= 128. Result: 1 = a<=b, 0 = a>b, 2 = undecidable (unknown).
+   (FN "blk_pos" ["d" "base" "r"] "bool"
+       (IF (EQ (L "r") (C "cmp_block")) F
+           (IF (EQ (L "d") (ADD (L "base") (L "r"))) T
+               (C "blk_pos" (L "d") (L "base") (ADD (L "r") (I 1))))))
+   (FN "blk_neg" ["d" "base" "r"] "bool"
+       (IF (EQ (L "r") (C "cmp_block")) F
+           (IF (EQ (L "d") (SUB (SUB (I 0) (L "base")) (ADD (L "r") (I 1)))) T
+               (C "blk_neg" (L "d") (L "base") (ADD (L "r") (I 1))))))
+   (FN "sblk_pos" ["d" "base" "q"] "bool"
+       (IF (EQ (L "q") (C "cmp_blocks")) F
+           (IF (C "blk_pos" (L "d") (ADD (L "base") (MUL (L "q") (C "cmp_block"))) (I 0)) T
+               (C "sblk_pos" (L "d") (L "base") (ADD (L "q") (I 1))))))
+   (FN "sblk_neg" ["d" "base" "q"] "bool"
+       (IF (EQ (L "q") (C "cmp_blocks")) F
+           (IF (C "blk_neg" (L "d") (ADD (L "base") (MUL (L "q") (C "cmp_block"))) (I 0)) T
+               (C "sblk_neg" (L "d") (L "base") (ADD (L "q") (I 1))))))
+   (FN "sgn_search" ["d" "q"] "i64"
+       (IF (EQ (L "q") (C "cmp_blocks")) (I 2)
+           (LET ["base" (MUL (L "q") (MUL (C "cmp_blocks") (C "cmp_block")))]
+                (IF (C "sblk_pos" (L "d") (L "base") (I 0)) (I 1)
+                    (IF (C "sblk_neg" (L "d") (L "base") (I 0)) (I 0)
+                        (C "sgn_search" (L "d") (ADD (L "q") (I 1))))))))
+   (FN "cmp_le" ["a" "b"] "i64" (C "sgn_search" (SUB (L "b") (L "a")) (I 0)))
+
+   ;; event classifiers
+   (FN "is_sut" ["i"] "bool" (EQ (stream (L "i")) (I 2)))
+   (FN "is_shim" ["i"] "bool" (EQ (stream (L "i")) (I 1)))
+
+   ;; M0 section 5 / I1 section 1: per source, stream=sut ts_ms must be
+   ;; non-decreasing in FILE ORDER (file index = internal order; never sorted).
+   ;; gate: 1 monotone, 0 violated, 2 undecidable by the bounded order.
+   (FN "prev_same" ["i" "j"] "i64"
+       (IF (EQ (L "j") (I -1)) (I -1)
+           (IF (AND (C "is_sut" (L "j")) (EQ (src (L "j")) (src (L "i")))) (L "j")
+               (C "prev_same" (L "i") (SUB (L "j") (I 1))))))
+   (FN "mono_ev" ["i"] "i64"
+       (IF (NOT (C "is_sut" (L "i"))) (I 1)
+           (LET ["j" (C "prev_same" (L "i") (SUB (L "i") (I 1)))]
+                (IF (EQ (L "j") (I -1)) (I 1) (C "cmp_le" (ts (L "j")) (ts (L "i")))))))
+   (FN "mono_from" ["i" "n"] "i64"
+       (IF (EQ (L "i") (L "n")) (I 1)
+           (LET ["a" (C "mono_ev" (L "i"))
+                 "b" (C "mono_from" (ADD (L "i") (I 1)) (L "n"))]
+                (IF (OR (EQ (L "a") (I 0)) (EQ (L "b") (I 0))) (I 0)
+                    (IF (OR (EQ (L "a") (I 2)) (EQ (L "b") (I 2))) (I 2) (I 1))))))
+   (FN "gate" ["n"] "i64" (C "mono_from" (I 0) (L "n")))
+
+   ;; ------------------------------------------------------------ R1
+   (FN "is_term" ["j"] "bool"
+       (AND (C "is_sut" (L "j")) (OR (EQ (kind (L "j")) (I 3)) (EQ (kind (L "j")) (I 4)))))
+   (FN "term" ["i" "j" "n"] "i64"
+       (IF (EQ (L "j") (L "n")) (I -1)
+           (IF (AND (C "is_term" (L "j")) (EQ (op (L "j")) (op (L "i")))) (L "j")
+               (C "term" (L "i") (ADD (L "j") (I 1)) (L "n")))))
+   (FN "is_r1_target" ["i"] "bool"
+       (ALL (C "is_shim" (L "i")) (EQ (kind (L "i")) (I 1))
+            (OR (EQ (src (L "i")) (I 1)) (EQ (src (L "i")) (I 2)))))
+   ;; 0 not a target | 10 satisfied | 11 no terminal (unknown) | 12 still_open
+   ;; (violation) | 13 deadline/elapsed absent (unknown) | 14 order bound
+   ;; (unknown) | 15 elapsed>deadline (violation) | 16 finished within
+   ;; deadline with outcome outside {ok, controlled_error} or absent (unknown)
+   (FN "r1_code" ["i" "n"] "i64"
+       (IF (NOT (C "is_r1_target" (L "i"))) (I 0)
+           (LET ["t" (C "term" (L "i") (I 0) (L "n"))]
+                (IF (EQ (L "t") (I -1)) (I 11)
+                    (IF (EQ (kind (L "t")) (I 4)) (I 12)
+                        (LET ["dl" (deadline (L "i")) "el" (elapsed (L "t"))]
+                             (IF (OR (EQ (L "dl") (I -1)) (EQ (L "el") (I -1))) (I 13)
+                                 (LET ["c" (C "cmp_le" (L "el") (L "dl"))]
+                                      (IF (EQ (L "c") (I 2)) (I 14)
+                                          (IF (EQ (L "c") (I 0)) (I 15)
+                                              (LET ["oc" (outcome (L "t"))]
+                                                   (IF (OR (EQ (L "oc") (I 1)) (EQ (L "oc") (I 2)))
+                                                       (I 10) (I 16)))))))))))))
+
+   ;; D1/provider failure marker (M0 R2 definition, reused by R3):
+   ;; 1 failure | 2 failure status undeterminable (R1 instance unknown) | 0 none
+   (FN "dp_marker" ["i" "n" "s"] "i64"
+       (IF (ALL (C "is_sut" (L "i")) (EQ (kind (L "i")) (I 3)) (EQ (src (L "i")) (L "s"))
+                (EQ (outcome (L "i")) (I 2)))
+           (I 1)
+           (IF (AND (C "is_r1_target" (L "i")) (EQ (src (L "i")) (L "s")))
+               (LET ["c" (C "r1_code" (L "i") (L "n"))]
+                    (IF (OR (EQ (L "c") (I 12)) (EQ (L "c") (I 15))) (I 1)
+                        (IF (EQ (L "c") (I 10)) (I 0) (I 2))))
+               (I 0))))
+
+   ;; ------------------------------------------------------------ R2
+   (FN "att_ok" ["j"] "bool"
+       (IF (EQ (C "cfg_next_attempt_mode") (I 0)) T
+           (AND (C "is_shim" (L "j")) (EQ (kind (L "j")) (I 1)))))
+   (FN "first_att" ["a" "j" "n"] "i64"
+       (IF (EQ (L "j") (L "n")) (I -1)
+           (IF (AND (EQ (att (L "j")) (L "a")) (C "att_ok" (L "j"))) (L "j")
+               (C "first_att" (L "a") (ADD (L "j") (I 1)) (L "n")))))
+   (FN "first_signin" ["a" "j" "n"] "i64"
+       (IF (EQ (L "j") (L "n")) (I -1)
+           (IF (ALL (C "is_sut" (L "j")) (EQ (kind (L "j")) (I 5)) (EQ (att (L "j")) (L "a")))
+               (L "j")
+               (C "first_signin" (L "a") (ADD (L "j") (I 1)) (L "n")))))
+   (FN "op_match" ["o" "j"] "bool"
+       (IF (EQ (C "cfg_lock_match_mode") (I 0)) (EQ (op (L "j")) (L "o")) T))
+   ;; first index j' in [j, s) with kind k matching op o, else -1 (file order)
+   (FN "first_kind_op" ["k" "o" "j" "s"] "i64"
+       (IF (EQ (L "j") (L "s")) (I -1)
+           (IF (AND (EQ (kind (L "j")) (L "k")) (C "op_match" (L "o") (L "j"))) (L "j")
+               (C "first_kind_op" (L "k") (L "o") (ADD (L "j") (I 1)) (L "s")))))
+   (FN "unreleased" ["o" "s"] "bool"
+       (AND (NOT (EQ (C "first_kind_op" (I 6) (L "o") (I 0) (L "s")) (I -1)))
+            (EQ (C "first_kind_op" (I 7) (L "o") (I 0) (L "s")) (I -1))))
+   ;; 0 not a D1 failure | 21 failure undeterminable (unknown) | 22 attempt
+   ;; absent (unknown) | 23 no next attempt (n/a) | 24 next sign-in terminal
+   ;; absent (unknown) | 25 unreleased lock_held + blocked (fail) | 26 no
+   ;; unreleased lock + ok (pass) | 27 blocked without unreleased lock (unknown)
+   ;; | 28 unreleased lock + ok (pass) | 29 next sign-in outcome outside
+   ;; {ok, blocked} (unknown)
+   (FN "r2_code" ["i" "n"] "i64"
+       (LET ["m" (C "dp_marker" (L "i") (L "n") (I 1))]
+            (IF (EQ (L "m") (I 0)) (I 0)
+                (IF (EQ (L "m") (I 2)) (I 21)
+                    (LET ["a" (att (L "i"))]
+                         (IF (EQ (L "a") (I -1)) (I 22)
+                             (LET ["s" (C "first_att" (ADD (L "a") (I 1)) (I 0) (L "n"))]
+                                  (IF (EQ (L "s") (I -1)) (I 23)
+                                      (LET ["si" (C "first_signin" (ADD (L "a") (I 1)) (I 0) (L "n"))]
+                                           (IF (EQ (L "si") (I -1)) (I 24)
+                                               (LET ["oc" (outcome (L "si"))
+                                                     "u" (C "unreleased" (op (L "i")) (L "s"))]
+                                                    (IF (AND (L "u") (EQ (L "oc") (I 4))) (I 25)
+                                                        (IF (AND (NOT (L "u")) (EQ (L "oc") (I 1))) (I 26)
+                                                            (IF (AND (NOT (L "u")) (EQ (L "oc") (I 4))) (I 27)
+                                                                (IF (AND (L "u") (EQ (L "oc") (I 1))) (I 28)
+                                                                    (I 29))))))))))))))))
+
+   ;; ------------------------------------------------------------ R3
+   (FN "dp_here" ["j" "n"] "i64"
+       (LET ["m1" (C "dp_marker" (L "j") (L "n") (I 1))
+             "m2" (C "dp_marker" (L "j") (L "n") (I 2))]
+            (IF (OR (EQ (L "m1") (I 1)) (EQ (L "m2") (I 1))) (I 1)
+                (IF (OR (EQ (L "m1") (I 2)) (EQ (L "m2") (I 2))) (I 2) (I 0)))))
+   (FN "dp_att" ["a" "j" "n"] "i64"
+       (IF (EQ (L "j") (L "n")) (I 0)
+           (LET ["h" (IF (EQ (att (L "j")) (L "a")) (C "dp_here" (L "j") (L "n")) (I 0))
+                 "r" (C "dp_att" (L "a") (ADD (L "j") (I 1)) (L "n"))]
+                (IF (OR (EQ (L "h") (I 1)) (EQ (L "r") (I 1))) (I 1)
+                    (IF (OR (EQ (L "h") (I 2)) (EQ (L "r") (I 2))) (I 2) (I 0))))))
+   (FN "first_kind_att" ["k" "a" "j" "n"] "i64"
+       (IF (EQ (L "j") (L "n")) (I -1)
+           (IF (AND (EQ (kind (L "j")) (L "k")) (EQ (att (L "j")) (L "a"))) (L "j")
+               (C "first_kind_att" (L "k") (L "a") (ADD (L "j") (I 1)) (L "n")))))
+   ;; 0 not an analytics event | 31 attempt absent (unknown) | 32 D1/provider
+   ;; failure status undeterminable (unknown) | 33 D1/provider failure in the
+   ;; same attempt (n/a) | 34 sign-in terminal absent (unknown) | 35
+   ;; analytics_failed + sign-in ok (pass) | 36 analytics_fault + sign-in
+   ;; blocked, no D1/provider failure (fail) | 37 combination outside the frozen
+   ;; R3 cases (unknown)
+   (FN "r3_code" ["i" "n"] "i64"
+       (IF (NOT (OR (EQ (kind (L "i")) (I 8)) (EQ (kind (L "i")) (I 9)))) (I 0)
+           (LET ["a" (att (L "i"))]
+                (IF (EQ (L "a") (I -1)) (I 31)
+                    (LET ["dp" (C "dp_att" (L "a") (I 0) (L "n"))]
+                         (IF (EQ (L "dp") (I 1)) (I 33)
+                             (IF (EQ (L "dp") (I 2)) (I 32)
+                                 (LET ["si" (C "first_signin" (L "a") (I 0) (L "n"))]
+                                      (IF (EQ (L "si") (I -1)) (I 34)
+                                          (LET ["oc" (outcome (L "si"))
+                                                "fa" (NOT (EQ (C "first_kind_att" (I 8) (L "a") (I 0) (L "n")) (I -1)))
+                                                "fd" (NOT (EQ (C "first_kind_att" (I 9) (L "a") (I 0) (L "n")) (I -1)))]
+                                               (IF (AND (L "fd") (EQ (L "oc") (I 1))) (I 35)
+                                                   (IF (AND (L "fa") (EQ (L "oc") (I 4))) (I 36)
+                                                       (I 37)))))))))))))
+
+   ;; ------------------------------------------------------------ verdicts
+   (FN "inst_code" ["r" "i" "n"] "i64"
+       (IF (EQ (L "r") (I 1)) (C "r1_code" (L "i") (L "n"))
+           (IF (EQ (L "r") (I 2)) (C "r2_code" (L "i") (L "n"))
+               (IF (EQ (L "r") (I 3)) (C "r3_code" (L "i") (L "n")) (I 0)))))
+   (FN "inst_verdict" ["r" "i" "n"] Verdict (C "code_v" (C "inst_code" (L "r") (L "i") (L "n"))))
+   (FN "fold" ["r" "i" "n"] Verdict
+       (IF (EQ (L "i") (L "n")) (V "not_applicable")
+           (C "comb" (C "inst_verdict" (L "r") (L "i") (L "n"))
+              (C "fold" (L "r") (ADD (L "i") (I 1)) (L "n")))))
+   ;; r = 1,2,3 rule; r = 0 scenario (M0 section 4). Prefix length n.
+   (FN "rv" ["r" "n"] Verdict
+       (IF (NOT (EQ (C "gate" (L "n")) (I 1))) (V "unknown")
+           (IF (EQ (L "r") (I 0))
+               (C "comb" (C "rv" (I 1) (L "n"))
+                  (C "comb" (C "rv" (I 2) (L "n")) (C "rv" (I 3) (L "n"))))
+               (C "fold" (L "r") (I 0) (L "n")))))
+
+   ;; ------------------------------------------------------------ detection (I1 section 2)
+   ;; Observation: first file-order event whose prefix makes the rule fail,
+   ;; reported only when the whole trace's verdict is fail.
+   (FN "first_fail" ["r" "k" "nn"] "i64"
+       (IF (EQ (L "k") (ADD (L "nn") (I 1))) (I -1)
+           (IF (isF (C "rv" (L "r") (L "k"))) (SUB (L "k") (I 1))
+               (C "first_fail" (L "r") (ADD (L "k") (I 1)) (L "nn")))))
+   (FN "det_obs" ["r" "nn"] "i64"
+       (IF (isF (C "rv" (L "r") (L "nn"))) (C "first_fail" (L "r") (I 1) (L "nn")) (I -1)))
+   ;; Injection (introducing shim event): R1 the violating call's call_scheduled;
+   ;; R2 the unreleased lock_held; R3 the attempt's analytics_fault.
+   (FN "tgt_for" ["j" "x" "k"] "i64"
+       (IF (EQ (L "x") (L "k")) (I -1)
+           (IF (AND (C "is_r1_target" (L "x")) (EQ (C "term" (L "x") (I 0) (L "k")) (L "j"))) (L "x")
+               (C "tgt_for" (L "j") (ADD (L "x") (I 1)) (L "k")))))
+   (FN "inj_r1" ["j" "k"] "i64"
+       (IF (EQ (L "j") (L "k")) (I -1)
+           (LET ["x" (IF (C "is_term" (L "j")) (C "tgt_for" (L "j") (I 0) (L "k")) (I -1))]
+                (IF (AND (NOT (EQ (L "x") (I -1))) (isF (C "code_v" (C "r1_code" (L "x") (L "k")))))
+                    (L "x")
+                    (C "inj_r1" (ADD (L "j") (I 1)) (L "k"))))))
+   (FN "inj_r2" ["i" "k"] "i64"
+       (IF (EQ (L "i") (L "k")) (I -1)
+           (IF (EQ (C "r2_code" (L "i") (L "k")) (I 25))
+               (C "first_kind_op" (I 6) (op (L "i")) (I 0)
+                  (C "first_att" (ADD (att (L "i")) (I 1)) (I 0) (L "k")))
+               (C "inj_r2" (ADD (L "i") (I 1)) (L "k")))))
+   (FN "inj_r3" ["i" "k"] "i64"
+       (IF (EQ (L "i") (L "k")) (I -1)
+           (IF (EQ (C "r3_code" (L "i") (L "k")) (I 36))
+               (C "first_kind_att" (I 8) (att (L "i")) (I 0) (L "k"))
+               (C "inj_r3" (ADD (L "i") (I 1)) (L "k")))))
+   (FN "inj_at" ["r" "k"] "i64"
+       (IF (EQ (L "r") (I 1)) (C "inj_r1" (I 0) (L "k"))
+           (IF (EQ (L "r") (I 2)) (C "inj_r2" (I 0) (L "k"))
+               (IF (EQ (L "r") (I 3)) (C "inj_r3" (I 0) (L "k"))
+                   (IF (isF (C "rv" (I 1) (L "k"))) (C "inj_at" (I 1) (L "k"))
+                       (IF (isF (C "rv" (I 2) (L "k"))) (C "inj_at" (I 2) (L "k"))
+                           (IF (isF (C "rv" (I 3) (L "k"))) (C "inj_at" (I 3) (L "k")) (I -1))))))))
+   (FN "det_inj" ["r" "nn"] "i64"
+       (LET ["o" (C "det_obs" (L "r") (L "nn"))]
+            (IF (EQ (L "o") (I -1)) (I -1) (C "inj_at" (L "r") (ADD (L "o") (I 1))))))
+   ;; latency = ts(obs) - ts(inj); -1 = unknown (absent event or obs before inj)
+   (FN "det_latency" ["r" "nn"] "i64"
+       (LET ["o" (C "det_obs" (L "r") (L "nn")) "j" (C "det_inj" (L "r") (L "nn"))]
+            (IF (OR (EQ (L "o") (I -1)) (EQ (L "j") (I -1))) (I -1)
+                (IF (EQ (C "cmp_le" (ts (L "j")) (ts (L "o"))) (I 1))
+                    (SUB (ts (L "o")) (ts (L "j"))) (I -1)))))])
+
+(def exports ["gate" "rv" "inst_code" "inst_verdict" "det_obs" "det_inj" "det_latency"
+              "cmp_le" "cfg_next_attempt_mode" "cfg_lock_match_mode" "cmp_block" "cmp_blocks"])
+
+(defn module-doc []
+  {"@context" "https://mithril.fund/context/module/v1" "@type" "Module"
+   "name" "c0.m0_auth_d1.rules" "functions" (functions) "exports" exports})
+
+(defn- canonical [v]
+  (cond (map? v) (into (sorted-map) (map (fn [[k x]] [k (canonical x)]) v))
+        (vector? v) (mapv canonical v)
+        :else v))
+
+(defn module-json
+  "Canonical JSON text of the rule module (sorted keys, 1-space indent, LF)."
+  []
+  (str (js/JSON.stringify (clj->js (canonical (module-doc))) nil 1) "\n"))

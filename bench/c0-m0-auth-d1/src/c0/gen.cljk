@@ -1,0 +1,4 @@
+(ns c0.gen
+  "Write rules.module.json from c0.rules (authoring step; not used by the evaluator)."
+  (:require [c0.rules :as rules] ["node:fs" :as fs]))
+(fs/writeFileSync (first *command-line-args*) (rules/module-json))

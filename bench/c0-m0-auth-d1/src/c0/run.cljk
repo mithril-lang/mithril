@@ -1,0 +1,232 @@
+(ns c0.run
+  "C0 arm of M0-RR-auth-d1: verify frozen inputs, run the checked rule module
+  over each fixture, write one receipt per fixture plus summary.md.
+
+  Usage: node .test-engine/cli.js --classpath src:vendor/src:resources:bench/c0-m0-auth-d1/src \\
+           bench/c0-m0-auth-d1/src/c0/run.cljk <qa-folder> <out-dir>"
+  (:require [clojure.string :as str]
+            [c0.trace :as t]
+            ["node:fs" :as fs]
+            ["node:path" :as path]
+            ["node:child_process" :as cp]))
+
+(def bench "bench/c0-m0-auth-d1")
+
+;; Frozen document hashes (v1 + A1 + I1 + I2 + I3 baseline). Mismatch stops the run.
+(def docs
+  [["v1" "M0-RR-auth-d1-2026-11-29.md" "1ef9723d30da89588ed672a3f686585a43f910030bdf938210952dac47466317"]
+   ["A1" "M0-RR-auth-d1-2026-11-29-a1.md" "33695606a3a142e484b8f590a2b6b0ceb6e701f2d0c5db75b789555c03fb3c3e"]
+   ["I1" "M0-RR-auth-d1-2026-11-29-i1.md" "6f7ee4a0e1635fdf55eb54822f4d49de2a4cad05102f837be59231700a4ddd1c"]
+   ["I2" "M0-RR-auth-d1-2026-11-29-i2.md" "0b4ed3e0851a294e56e061ba633a8c0749677ccb2c71a7e4d5f8f1d65b7bd6a1"]
+   ["I3" "M0-RR-auth-d1-2026-11-29-i3.md" "291f08313466fe962cf7ac7db3f73e3b4be8d1379acf05444bf67cdf79fb615f"]])
+
+;; v1 section 7 sha256 table (also checked against FIXTURE-SHA256.txt).
+(def fixture-sha
+  {"S0" "9fea7a9178334147424e0d3830816a68f41b01b21f3bcea4a8d816d33a85758c"
+   "S1" "bf823112df8666d8bacdef0c62ab1ce74ea03a988686fd213f03843c2631fbe6"
+   "S2" "9c713ddb7a9ebba035ea2a1479fad05fff246325c64607487e37e74e982e7969"
+   "S3" "0a0ea14b2d303cae81f9cecc5f10cd89fbb415cd05e88297294c9fbfb14e5ac8"
+   "S4" "fdfdc0d3068866c5aaa45027255e8b3f2ff09ede7cc1c60ea2704a19942175c6"
+   "S5" "f0c2d7ff039be640027ac58953b558021dea00b5002e1a7ee67ea140526c46fc"
+   "S6" "08e4b527811d81a8fa834036102ace9cf2877edc0f41ab763f096d69a6ea70ef"
+   "S7" "ce318fde73a435fbf507b5b9e2dc53344b0dd32de7366b0c800c0c887cb246b1"
+   "S8" "e8b3d507d795a92c1949a2e9b58bba4a928cf6f4de7ca5e2e640d6371f69cbf7"
+   "S9" "26a561eb38acaafce0fbd3e8ca4088982cc11f518c389244ed2fcf2093d5bdb4"
+   "S10" "5735b1007e7725fc54838943207488c6494d8c17dc54e7b5f0183e00b60d4299"})
+(def scenarios ["S0" "S1" "S2" "S3" "S4" "S5" "S6" "S7" "S8" "S9" "S10"])
+
+;; v1 section 7 expected labels. Read ONLY after every verdict is computed, to
+;; score; the evaluator never sees them.
+(def expected
+  {"S0" ["pass" "not-applicable" "not-applicable" "pass"]
+   "S1" ["fail" "not-applicable" "not-applicable" "fail"]
+   "S2" ["fail" "not-applicable" "not-applicable" "fail"]
+   "S3" ["pass" "fail" "not-applicable" "fail"]
+   "S4" ["pass" "pass" "not-applicable" "pass"]
+   "S5" ["fail" "not-applicable" "not-applicable" "fail"]
+   "S6" ["pass" "not-applicable" "not-applicable" "pass"]
+   "S7" ["pass" "not-applicable" "pass" "pass"]
+   "S8" ["not-applicable" "not-applicable" "fail" "fail"]
+   "S9" ["pass" "unknown" "not-applicable" "unknown"]
+   "S10" ["unknown" "unknown" "unknown" "unknown"]})
+
+(def evaluator-files ["src/c0/eval.cljk" "src/c0/trace.cljk" "src/c0/run.cljk"])
+
+(def interpretations
+  {:ordering "File order is the order (I1 section 1). The 0-based array index is used as the internal sequence number; no seq field exists or is added; nothing is sorted. 'Before' in R2 and 'first' anywhere means lower file index."
+   :monotonicity "M0 section 5 / I1 / I2: per source, stream=sut ts_ms must be non-decreasing in file order, else every rule and the scenario are unknown. Decided in checked mith (gate), not by admission; non-monotone traces are admitted (I2: S10 is not refused)."
+   :scenario_combination "v1 section 4 / I2: unknown > fail > pass > not-applicable."
+   :r1 "Terminal = first stream=sut call_finished/still_open with the same operation_id (file order). deadline_ms taken from the call_scheduled event; inclusive (elapsed_ms <= deadline_ms). call_finished within deadline whose outcome is not ok/controlled_error is not frozen in v1 -> unknown (v2 candidate)."
+   :r2 "I1 section 3: fail only for unreleased lock_held + next sign-in blocked. 'Next attempt is scheduled' = some event with attempt a+1 exists (cfg_next_attempt_mode=0). 'Corresponding lock_held' = lock_held whose operation_id equals the failed D1 call's (cfg_lock_match_mode=0); lock_held/lock_released counted only before the first event of attempt a+1. No cause codes."
+   :r3 "Instances = analytics_fault/analytics_failed events, evaluated per attempt. A D1/provider failure in the attempt makes the instance not-applicable before the sign-in check; combinations outside the frozen cases are unknown."
+   :detection "I1 section 2: observation = first file-order event whose prefix makes the rule (or scenario) fail, reported only when the whole-trace verdict is fail; injection = the violating call's call_scheduled (R1), the unreleased lock_held (R2), the attempt's analytics_fault (R3); scenario uses the first failing rule (R1, R2, R3 order) at the observation prefix. latency = ts(observation) - ts(injection); unknown when either is absent or observation precedes injection. Never 0 by default."})
+
+(def claim-ceiling
+  ["Single synthetic trace set (P0, 11 fixtures, <= 14 events each); single clock, epsilon = 0, no cross-source clock correction (v1 section 5)."
+   "Checked mith has no collection or record type. The trace reaches checked mith only through read-only i64 accessor functions over v1 fields plus the file-order index (option B, interim boundary; option A = record + bounded vector types is a recorded language gap, not an M0 change)."
+   "File order is used as seq (I1 implementation reading)."
+   "R2 is the narrow synthetic pattern (unreleased lock_held + next sign-in blocked). It does not prove that a sign-in failed because of leftover state, nor that the shim's labelling of causes is correct (I1 section 3, I2)."
+   "S6 write_hidden is collected and never counted as a detection (A1 section 5 item 7)."
+   "Checked-module success (mithril.module/check-document) is a build check and is reported separately from the runtime verdicts."
+   "Execution ran on the C0 reference evaluator for checked-v1 IR, not on Amu native code: the local Amu compilers refuse the :sum type spelling emitted by module-lower (gap G2)."])
+
+(def gaps
+  [{:id "G1" :kind "language" :where "src/mithril/module.cljk type!/check-expression"
+    :missing "No collection (vector/list) or record type in the checked tier; a rule cannot take the trace as a value."
+    :effect "Option B: the host generates literal-table accessor functions per fixture (trace_len, ev_ts, ev_stream, ev_source, ev_kind, ev_op, ev_attempt, ev_deadline, ev_elapsed, ev_outcome). No verdict was degraded."
+    :minimal_extension "Record types and a bounded vector type (len, nth, fold) with emitter support (option A, M2)."}
+   {:id "G2" :kind "runtime" :where "module-lower amu-source-v1 -> Amu compiler"
+    :missing "Amu public CLI and seed/bootstrap amu-full-root (amu checkout 87ec570) refuse '[:sum Verdict ...]' (seed E2105 unsupported type '['); lower-native-text refuses sums by design (:mithril.module/amu-native-type). The checked tier also has no host-import construct, so declared host imports cannot be bound on that path."
+    :effect "The checked IR is executed by bench/c0-m0-auth-d1/src/c0/eval.cljk (generic, fuel/depth bounded, refuses inexact i64). Its integer kernel (cmp_le) is differentially checked against Amu native code (see amu-differential.json when present)."
+    :minimal_extension "Amu frontend support for the module-lower sum spelling (variant-new / variant-tag), or a module-lower native profile encoding sums as i64 tags; plus a checked declaration form for read-only i64 host imports."}
+   {:id "G3" :kind "language" :where "src/mithril/module.cljk intrinsic-signatures"
+    :missing "No ordering intrinsic (lt/le) on i64 and no specified overflow behaviour for add/sub/mul."
+    :effect "Order is decided by exact equality search (cmp_le) over |b-a| <= 65535 (3-level search, nesting depth <= 128); outside that bound the comparison is unknown and the dependent verdict becomes unknown (never pass). All P0 comparisons are within the bound (max |delta| 5000)."
+    :minimal_extension "An 'lt'/'le' intrinsic {:params [:i64 :i64] :returns :bool} and a stated overflow rule (trap or wrap)."}
+   {:id "G4" :kind "runtime" :where "module budgets (4096 nodes per module)"
+    :missing "The node budget is shared by rule code and accessor tables; accessor tables grow linearly with events."
+    :effect "None for P0 (<= 14 events). Larger traces would need chunked evaluation or option A."
+    :minimal_extension "Option A, or a per-import data channel outside the expression budget."}
+   {:id "G5" :kind "surface" :where "src/mithril/form.cljk"
+    :missing "Form text has no spelling for SumType / EnumCase / VariantMatch."
+    :effect "The rule module is committed as its JSON module document (rules.module.json), generated by src/c0/rules.cljk."
+    :minimal_extension "Form tags for mithril/sum-type, mithril/enum-case, mithril/variant-match."}])
+
+(def v2-candidates
+  [{:passage "v1 section 5 R1: 'call_finished で、outcome が ok または controlled_error、かつ elapsed_ms <= deadline_ms なら...満たす' / 'elapsed_ms > deadline_ms なら違反'"
+    :gap "call_finished within the deadline with outcome hung/blocked/absent is neither satisfying nor violating."
+    :readings ["unknown (chosen; never pass)" "violation"] :affects_p0 false}
+   {:passage "v1 section 5 R2: '失敗があった試行の次の試行がスケジュールに無いなら、R2 は not-applicable'"
+    :gap "No attempt-scheduling event kind exists; 'scheduled' is not directly observable."
+    :readings ["any event with attempt a+1 (chosen, cfg_next_attempt_mode=0)" "a shim call_scheduled with attempt a+1 (mode 1; would make S3 R2 not-applicable)"] :affects_p0 true}
+   {:passage "v1 section 5 R2: '対応する lock_held があり、同じ operation_id の lock_released が無い'"
+    :gap "'Corresponding' is not defined."
+    :readings ["lock_held with the failed D1 call's operation_id (chosen, cfg_lock_match_mode=0)" "any lock_held (mode 1)"] :affects_p0 false}
+   {:passage "v1 section 5 R2 (outcome cases)"
+    :gap "Next sign-in outcome controlled_error/hung/absent is not covered."
+    :readings ["unknown (chosen)"] :affects_p0 false}
+   {:passage "v1 section 5 R3"
+    :gap "analytics_fault + sign-in ok without analytics_failed, and analytics_failed + blocked without analytics_fault, are not covered."
+    :readings ["unknown (chosen; never pass)" "pass for the first combination"] :affects_p0 false}
+   {:passage "v1 section 5 R2: 'シナリオに D1 の失敗が無いなら、R2 は not-applicable'"
+    :gap "When a D1 call's R1 instance is unknown (no terminal), whether a D1 failure exists cannot be decided."
+    :readings ["R2 unknown (chosen; v1 section 4: an event needed for the decision is missing)" "R2 not-applicable"] :affects_p0 false}
+   {:passage "I1 section 2: '最初に、適用される規則の判定が fail で確定するイベント'"
+    :gap "Under v1's unknown-over-fail combination a prefix fail can still become unknown on a longer trace; 'definite' is read as 'prefix verdict fail and whole-trace verdict fail'."
+    :readings ["first prefix fail given whole-trace fail (chosen)"] :affects_p0 false}
+   {:passage "v1 section 9 detection_latency_ms for the scenario"
+    :gap "Scenario-level injection when several rules fail is not specified."
+    :readings ["first failing rule at the observation prefix in R1, R2, R3 order (chosen)"] :affects_p0 false}])
+
+(defn- sh [cmd args]
+  (let [r (cp/spawnSync cmd (clj->js args) #js {:encoding "utf8"})]
+    (str/trim (or (.-stdout r) ""))))
+
+(defn- die [msg]
+  (js/console.error (str "C0 STOP: " msg))
+  (js/process.exit 2))
+
+(defn- json [v] (str (js/JSON.stringify (clj->js v) nil 2) "\n"))
+
+(defn- ratio [a b] (str a "/" b))
+
+(defn -main [qa out]
+  (let [t-start (js/Date.now)
+        doc-hashes (into {} (map (fn [[k f h]]
+                                   (let [a (t/sha256-hex (fs/readFileSync (path/join qa f)))]
+                                     (when-not (= a h) (die (str k " " f " sha256 " a " != " h)))
+                                     [k {:file f :sha256 a}])) docs))
+        listed (into {} (keep (fn [line] (let [[s h] (str/split line #"\s+")] (when h [s h])))
+                              (str/split-lines (str (fs/readFileSync (path/join qa "FIXTURE-SHA256.txt") "utf8")))))
+        _ (doseq [s scenarios]
+            (when-not (= (get listed s) (fixture-sha s)) (die (str s " FIXTURE-SHA256.txt differs from v1 table"))))
+        rules-bytes (fs/readFileSync (path/join bench "rules.module.json"))
+        rules-doc (js->clj (js/JSON.parse (.toString rules-bytes "utf8")))
+        rule-names (set (map #(get % "name") (get rules-doc "functions")))
+        eval-src (into {} (map (fn [f] [f (t/sha256-hex (fs/readFileSync (path/join bench f)))]) evaluator-files))
+        head (sh "git" ["rev-parse" "HEAD"])
+        dirty (sh "git" ["status" "--porcelain" "--" (path/join bench "src") (path/join bench "rules.module.json")])
+        engine (sh "git" ["-C" ".test-engine" "rev-parse" "HEAD"])
+        evaluator {:git_head head
+                   :evaluator_sources_clean (str/blank? dirty)
+                   :evaluator_source_sha256 eval-src
+                   :rule_module {:file (path/join bench "rules.module.json")
+                                 :sha256 (t/sha256-hex rules-bytes)
+                                 :module_name (get rules-doc "name")}
+                   :runtime {:node js/process.version :nbb_engine "kotoba-lang/org-babashka-nbb"
+                             :nbb_engine_commit engine
+                             :executor "c0.eval reference evaluator for mithril.module checked-v1 IR"}}
+        results
+        (vec (for [s scenarios]
+               (let [bytes (fs/readFileSync (path/join qa "fixtures" (str s ".json")))
+                     sha (t/sha256-hex bytes)
+                     _ (when-not (= sha (fixture-sha s)) (die (str s " fixture sha256 " sha " != " (fixture-sha s))))
+                     t0 (js/Date.now)
+                     adm (t/admit bytes s)
+                     base {:fixture (str s ".json") :scenario s :input_sha256 sha :dataset_cid (str "sha256:" sha)
+                           :frozen_documents doc-hashes
+                           :baseline "v1 + A1 + I1 + I2 + I3"
+                           :evaluator evaluator :llm_used false :arm "C0"
+                           :environment "offline replay of the frozen file; no staging, no production"}]
+                 (if-not (:admitted adm)
+                   (assoc base :admission adm
+                          :rules (mapv (fn [r] {:rule r :verdict "unknown" :reason (str "admission refused: " (:reason adm))}) ["R1" "R2" "R3"])
+                          :scenario_verdict "unknown" :scenario_reason (str "admission refused: " (:reason adm)))
+                   (let [res (try (t/evaluate rules-doc (:events adm))
+                                  (catch :default e
+                                    (die (str s " evaluation refused: " (or (:c0.eval/error (ex-data e)) (.-message e))
+                                              " (no verdict is reported for a refused evaluation)"))))
+                         cids (:definition-cids (:checked res))
+                         wall (- (js/Date.now) t0)]
+                     (assoc base
+                            :admission {:admitted true :observations (:observations adm)
+                                        :note "Time order is not an admission ground (I2); the checked gate decides monotonicity."}
+                            :build_check {:checker "mithril.module/check-document" :result "admitted"
+                                          :note "build/type check only; not a runtime verdict"}
+                            :rule_definition_cids (vec (filter #(rule-names (:name %)) cids))
+                            :accessor_definition_cids (vec (remove #(rule-names (:name %)) cids))
+                            :import_list (mapv #(select-keys % [:name :params :returns :meaning]) t/import-list)
+                            :implementation_interpretations interpretations
+                            :gate (:gate res)
+                            :rules (:rules res)
+                            :scenario_verdict (get-in res [:scenario :verdict])
+                            :scenario_detection (get-in res [:scenario :detection])
+                            :eval_steps (:eval_steps res)
+                            :ci_wall_ms wall
+                            :claim_ceiling claim-ceiling))))))
+        rule-cid-sets (set (map :rule_definition_cids results))
+        _ (when-not (= 1 (count rule-cid-sets)) (die "rule Definition CIDs differ between fixtures"))
+        rows (mapv (fn [r]
+                     (let [got (conj (mapv :verdict (:rules r)) (:scenario_verdict r))
+                           exp (expected (:scenario r))]
+                       {:s (:scenario r) :got got :exp exp
+                        :lat (get-in r [:scenario_detection :detection_latency_ms] "unknown")
+                        :wall (:ci_wall_ms r)}))
+                   results)
+        sc (fn [pred] (count (filter (fn [{:keys [got exp]}] (pred (peek exp) (peek got))) rows)))
+        detection (sc #(and (= %1 "fail") (= %2 "fail")))
+        metrics {:detection_count detection
+                 :false_positive_count (sc #(and (= %1 "pass") (= %2 "fail")))
+                 :incomplete_as_pass (sc #(and (= %1 "unknown") (= %2 "pass")))
+                 :healthy_unknown (sc #(and (= %1 "pass") (= %2 "unknown")))
+                 :miss_unknown (sc #(and (= %1 "fail") (= %2 "unknown")))
+                 :detection_per_9 (ratio detection 9)
+                 :detection_per_11 (ratio detection 11)
+                 :diagnostic_detection_per_arm_non_unknown
+                 (ratio detection (count (remove #(= "unknown" (peek (:got %))) rows)))
+                 :authoring_minutes "·"}
+        mismatches (vec (for [{:keys [s got exp]} rows
+                              [i label] (map-indexed vector ["R1" "R2" "R3" "scenario"])
+                              :when (not= (got i) (exp i))]
+                          {:scenario s :column label :expected (exp i) :c0 (got i)}))]
+    (fs/mkdirSync out #js {:recursive true})
+    (doseq [r results] (fs/writeFileSync (path/join out (str (:scenario r) ".receipt.json")) (json r)))
+    (fs/writeFileSync (path/join out "scores.json")
+                      (json {:baseline "v1 + A1 + I1 + I2 + I3" :frozen_documents doc-hashes
+                             :evaluator evaluator :metrics metrics :mismatches mismatches
+                             :rows rows :gaps gaps :v2_candidates v2-candidates
+                             :total_wall_ms (- (js/Date.now) t-start)}))
+    (println (json {:metrics metrics :mismatches mismatches
+                    :scenario_verdicts (into (sorted-map) (map (juxt :s #(peek (:got %))) rows))}))))
+
+(apply -main *command-line-args*)

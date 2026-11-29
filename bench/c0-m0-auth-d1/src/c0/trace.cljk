@@ -1,0 +1,216 @@
+(ns c0.trace
+  "Host side of C0: load + hash, admit, and serve the frozen trace to checked
+  mith as read-only i64 accessor functions (option B). No rule semantics here:
+  every verdict, instance code, detection index and latency is computed by the
+  checked rule module and only read back and labelled by this namespace."
+  (:require [clojure.string :as str]
+            [mithril.module :as module]
+            [c0.eval :as ev]
+            ["node:crypto" :as crypto]))
+
+(defn sha256-hex [bytes]
+  (-> (crypto/createHash "sha256") (.update bytes) (.digest "hex")))
+
+;; ---------------------------------------------------------------- vocabulary (M0 section 10)
+(def stream-codes {"shim" 1 "sut" 2})
+(def source-codes {"d1" 1 "provider" 2 "sign_in" 3 "analytics" 4 "adapter" 5})
+(def kind-codes {"call_scheduled" 1 "call_started" 2 "call_finished" 3 "still_open" 4
+                 "sign_in_attempt_finished" 5 "lock_held" 6 "lock_released" 7
+                 "analytics_fault" 8 "analytics_failed" 9 "write_hidden" 10})
+(def outcome-codes {"ok" 1 "controlled_error" 2 "hung" 3 "blocked" 4})
+(def op-codes {"op-d1" 1 "op-d2" 2 "op-p1" 3 "op-p2" 4 "op-a1" 5 "signin-1" 6 "signin-2" 7})
+(def top-keys #{"anchor" "version" "scenario" "events"})
+(def event-keys #{"stream" "source" "kind" "operation_id" "attempt" "ts_ms" "deadline_ms"
+                  "elapsed_ms" "outcome"})
+(def required-event-keys #{"stream" "source" "kind" "operation_id" "ts_ms"})
+
+(defn- canonical-json [v]
+  (cond (map? v) (str "{" (str/join "," (map (fn [k] (str (js/JSON.stringify k) ":" (canonical-json (get v k))))
+                                             (sort (keys v)))) "}")
+        (vector? v) (str "[" (str/join "," (map canonical-json v)) "]")
+        :else (js/JSON.stringify (clj->js v))))
+
+(defn- nonneg-int? [x] (and (number? x) (js/Number.isSafeInteger x) (>= x 0)))
+
+(defn admit
+  "Admit fixture bytes. Returns {:admitted true :events [...] :observations {...}}
+  or {:admitted false :reason ...}. Refusal follows M0 section 10 (vocabulary /
+  key allowlist): the run's verdict is then unknown and no rule executes.
+  Time order is deliberately NOT a refusal ground: M0 section 5 and I1 section 1
+  make a per-source non-monotone sut trace an `unknown` scenario, which the
+  checked rule module decides (gate)."
+  [bytes scenario]
+  (let [text (.toString bytes "utf8")
+        doc (try (js->clj (js/JSON.parse text)) (catch :default _ ::bad))
+        refuse (fn [r] {:admitted false :reason r})]
+    (cond
+      (= doc ::bad) (refuse "not JSON")
+      (not (map? doc)) (refuse "top level is not an object")
+      (not= (set (keys doc)) top-keys) (refuse "top-level keys differ from {anchor,version,scenario,events}")
+      (not= "P0" (get doc "anchor")) (refuse "anchor is not P0")
+      (not= "M0-RR-auth-d1-2026-11-29" (get doc "version")) (refuse "version mismatch")
+      (not= scenario (get doc "scenario")) (refuse "scenario field does not match file name")
+      (not (vector? (get doc "events"))) (refuse "events is not an array")
+      :else
+      (let [events (get doc "events")
+            bad (some (fn [[i e]]
+                        (cond
+                          (not (map? e)) (str "event " i " is not an object")
+                          (seq (remove event-keys (keys e))) (str "event " i " has a key outside the M0 allowlist")
+                          (seq (remove (set (keys e)) required-event-keys)) (str "event " i " lacks a required key")
+                          (not (contains? stream-codes (get e "stream"))) (str "event " i " stream outside vocabulary")
+                          (not (contains? source-codes (get e "source"))) (str "event " i " source outside vocabulary")
+                          (not (contains? kind-codes (get e "kind"))) (str "event " i " kind outside vocabulary")
+                          (not (contains? op-codes (get e "operation_id"))) (str "event " i " operation_id outside P0 set")
+                          (and (contains? e "outcome") (not (contains? outcome-codes (get e "outcome")))) (str "event " i " outcome outside vocabulary")
+                          (some #(and (contains? e %) (not (nonneg-int? (get e %)))) ["ts_ms" "deadline_ms" "elapsed_ms" "attempt"])
+                          (str "event " i " has a non-integer or negative integer field")))
+                      (map-indexed vector events))]
+        (if bad
+          (refuse bad)
+          {:admitted true
+           :events events
+           :observations
+           {:canonical_bytes (= text (str (canonical-json doc) "\n"))
+            :event_count (count events)
+            :global_file_order_ts_nondecreasing
+            (every? (fn [[a b]] (<= (get a "ts_ms") (get b "ts_ms"))) (partition 2 1 events))}})))))
+
+;; ---------------------------------------------------------------- accessors (option B)
+(defn- field-codes [e]
+  {"ev_ts" (get e "ts_ms")
+   "ev_stream" (stream-codes (get e "stream"))
+   "ev_source" (source-codes (get e "source"))
+   "ev_kind" (kind-codes (get e "kind"))
+   "ev_op" (op-codes (get e "operation_id"))
+   "ev_attempt" (get e "attempt" -1)
+   "ev_deadline" (get e "deadline_ms" -1)
+   "ev_elapsed" (get e "elapsed_ms" -1)
+   "ev_outcome" (get outcome-codes (get e "outcome") 0)})
+
+(def import-list
+  [{:name "trace_len" :params [] :returns "i64" :meaning "number of events"}
+   {:name "ev_ts" :params ["i"] :returns "i64" :meaning "ts_ms of event i (file index)"}
+   {:name "ev_stream" :params ["i"] :returns "i64" :meaning "shim=1 sut=2"}
+   {:name "ev_source" :params ["i"] :returns "i64" :meaning "d1=1 provider=2 sign_in=3 analytics=4 adapter=5"}
+   {:name "ev_kind" :params ["i"] :returns "i64" :meaning "call_scheduled=1 call_started=2 call_finished=3 still_open=4 sign_in_attempt_finished=5 lock_held=6 lock_released=7 analytics_fault=8 analytics_failed=9 write_hidden=10"}
+   {:name "ev_op" :params ["i"] :returns "i64" :meaning "op-d1=1 op-d2=2 op-p1=3 op-p2=4 op-a1=5 signin-1=6 signin-2=7"}
+   {:name "ev_attempt" :params ["i"] :returns "i64" :meaning "attempt, absent=-1"}
+   {:name "ev_deadline" :params ["i"] :returns "i64" :meaning "deadline_ms, absent=-1"}
+   {:name "ev_elapsed" :params ["i"] :returns "i64" :meaning "elapsed_ms, absent=-1"}
+   {:name "ev_outcome" :params ["i"] :returns "i64" :meaning "ok=1 controlled_error=2 hung=3 blocked=4, absent=0"}])
+
+(defn- lit [v] {"@type" "Literal" "datatype" "i64" "value" (str v)})
+
+(defn accessor-functions
+  "Literal-table checked functions serving the admitted events read-only.
+  Index outside [0, n) yields 0 (rules never read outside the prefix)."
+  [events]
+  (let [rows (mapv field-codes events)
+        table (fn [fname]
+                {"@type" "Function" "name" fname
+                 "params" [{"name" "i" "datatype" "i64"}] "returns" "i64"
+                 "body" (reduce (fn [acc [idx row]]
+                                  {"@type" "If"
+                                   "condition" {"@type" "Call" "name" "eq"
+                                                "args" [{"@type" "Local" "name" "i"} (lit idx)]}
+                                   "then" (lit (get row fname)) "else" acc})
+                                (lit 0) (reverse (map-indexed vector rows)))})]
+    (into [{"@type" "Function" "name" "trace_len" "params" [] "returns" "i64"
+            "body" (lit (count events))}]
+          (map table (rest (map :name import-list))))))
+
+(defn assemble [rules-doc events]
+  (-> rules-doc
+      (update "functions" into (accessor-functions events))
+      (update "exports" conj "trace_len")))
+
+;; ---------------------------------------------------------------- labelling
+(def reason-text
+  {0 "not an instance of this rule"
+   10 "R1 satisfied: call_finished with ok/controlled_error and elapsed_ms <= deadline_ms"
+   11 "R1 unknown: neither call_finished nor still_open for this operation_id"
+   12 "R1 violated: terminal is still_open"
+   13 "R1 unknown: deadline_ms (call_scheduled) or elapsed_ms (call_finished) absent"
+   14 "R1 unknown: |elapsed_ms - deadline_ms| beyond the bounded order (65536)"
+   15 "R1 violated: call_finished elapsed_ms > deadline_ms"
+   16 "R1 unknown: finished within deadline but outcome is not ok/controlled_error (case not frozen in M0 R1)"
+   21 "R2 unknown: whether this D1 call failed cannot be decided (its R1 instance is unknown)"
+   22 "R2 unknown: failing D1 event has no attempt"
+   23 "R2 not-applicable: the attempt after the D1 failure is not in the trace"
+   24 "R2 unknown: next attempt has no sign_in_attempt_finished"
+   25 "R2 fail: unreleased lock_held before the next attempt and next sign-in blocked"
+   26 "R2 pass: no unreleased lock_held and next sign-in ok"
+   27 "R2 unknown: next sign-in blocked without an unreleased lock_held (not attributed to leftover lock)"
+   28 "R2 pass: unreleased lock_held but next sign-in ok (no observed failure)"
+   29 "R2 unknown: next sign-in outcome is neither ok nor blocked (case not frozen in M0 R2)"
+   31 "R3 unknown: analytics event has no attempt"
+   32 "R3 unknown: D1/provider failure status in the attempt cannot be decided"
+   33 "R3 not-applicable: D1 or provider failure in the same attempt (mixed causes)"
+   34 "R3 unknown: no sign-in terminal for the attempt"
+   35 "R3 pass: analytics_failed and the same attempt's sign-in ok"
+   36 "R3 fail: analytics_fault, sign-in blocked, no D1/provider failure in the attempt"
+   37 "R3 unknown: analytics/sign-in combination outside the frozen R3 cases"})
+
+(def gate-text {1 "per-source stream=sut ts_ms non-decreasing in file order"
+                0 "M0 section 5: a source's stream=sut ts_ms decreases in file order -> whole scenario unknown"
+                2 "monotonicity undecidable within the bounded order -> unknown"})
+
+(defn- verdict-name [v]
+  (when-not (and (map? v) (= "Verdict" (:sum v)))
+    (throw (ex-info "rule module returned a non-Verdict" {:value v})))
+  (str/replace (:case v) "_" "-"))
+
+(defn- ev-summary [events i]
+  (when (and (some? i) (>= i 0))
+    (let [e (nth events i)]
+      (cond-> {:index i :ts_ms (get e "ts_ms") :stream (get e "stream") :source (get e "source")
+               :kind (get e "kind") :operation_id (get e "operation_id")}
+        (contains? e "attempt") (assoc :attempt (get e "attempt"))
+        (contains? e "outcome") (assoc :outcome (get e "outcome"))))))
+
+(defn- detection [ctx events r n verdict]
+  (let [o (ev/invoke ctx "det_obs" [r n])
+        j (ev/invoke ctx "det_inj" [r n])
+        lat (ev/invoke ctx "det_latency" [r n])]
+    {:observation (ev-summary events (when (>= o 0) o))
+     :injection (ev-summary events (when (>= j 0) j))
+     :detection_time_ms (if (>= o 0) (get (nth events o) "ts_ms") "unknown")
+     :detection_latency_ms (if (>= lat 0) lat "unknown")
+     :detection_latency_reason
+     (cond (not= verdict "fail") "verdict is not fail: no violation observation (I1 section 2)"
+           (< o 0) "no prefix with a definite fail"
+           (< j 0) "no introducing shim event found"
+           (< lat 0) "observation ts_ms precedes injection ts_ms or order undecidable"
+           :else "ts_ms(observation) - ts_ms(injection); observation = first file-order event whose prefix makes the rule fail")}))
+
+(defn evaluate
+  "Run the checked rule module over admitted events. Returns the verdict block."
+  [rules-doc events]
+  (let [doc (assemble rules-doc events)
+        checked (module/check-document doc)
+        ctx (ev/make checked)
+        n (ev/invoke ctx "trace_len" [])
+        gate (ev/invoke ctx "gate" [n])
+        rule (fn [r label]
+               (let [v (verdict-name (ev/invoke ctx "rv" [r n]))
+                     insts (vec (keep (fn [i]
+                                        (let [c (ev/invoke ctx "inst_code" [r i n])]
+                                          (when-not (zero? c)
+                                            {:event (ev-summary events i) :code c
+                                             :verdict (verdict-name (ev/invoke ctx "inst_verdict" [r i n]))
+                                             :reason (reason-text c)})))
+                                      (range n)))]
+                 {:rule label :verdict v
+                  :reason (cond (not= gate 1) (gate-text gate)
+                                (empty? insts) (str label " not-applicable: no instance in the trace")
+                                :else "combination of instance verdicts (M0 section 4 order)")
+                  :instances insts
+                  :detection (detection ctx events r n v)}))
+        r1 (rule 1 "R1") r2 (rule 2 "R2") r3 (rule 3 "R3")
+        sv (verdict-name (ev/invoke ctx "rv" [0 n]))]
+    {:checked checked
+     :gate {:code gate :meaning (gate-text gate)}
+     :rules [r1 r2 r3]
+     :scenario {:verdict sv :detection (detection ctx events 0 n sv)}
+     :eval_steps (ev/steps ctx)}))

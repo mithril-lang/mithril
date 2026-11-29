@@ -1,0 +1,5 @@
+(ns c0.run-tests
+  (:require [cljs.test :as t] [c0.c0-test]))
+(defmethod t/report [::t/default :end-run-tests] [m]
+  (when (pos? (+ (:fail m) (:error m))) (js/process.exit 1)))
+(t/run-tests 'c0.c0-test)
