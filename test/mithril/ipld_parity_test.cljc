@@ -13,7 +13,8 @@
             [ipld.core :as ipld]
             [nquads.core :as nq]
             [mithril.ipld-identity :as id]
-            #?(:cljs [mithril.module :as module])))
+            #?(:cljs [mithril.module :as module])
+            #?(:cljs [mithril.transpiler-ipld :as tier-a])))
 
 (def ^:private hex-digits "0123456789abcdef")
 
@@ -190,6 +191,39 @@
   #(let [ir (get checked-ir k)]
      (assoc (node-outcome (id/definition-node ir)) :definition-cid (id/definition-cid ir))))
 
+(def ^:private tier-a-i64-decimals
+  "#180 (`mithril.transpiler-ipld`) i64 literal cases."
+  {:tier-a/i64-zero "0"
+   :tier-a/i64-one "1"
+   :tier-a/i64-minus-one "-1"
+   :tier-a/i64-pow53-minus-1 "9007199254740991"
+   :tier-a/i64-minus-pow53 "-9007199254740992"
+   :tier-a/i64-pow53-plus-1 "9007199254740993"
+   :tier-a/i64-minus-pow53-minus-1 "-9007199254740993"
+   :tier-a/i64-max "9223372036854775807"
+   :tier-a/i64-min "-9223372036854775808"
+   :tier-a/i64-max-plus-1 "9223372036854775808"})
+
+(defn- tier-a-i64-module-text [decimal]
+  (str "(mithril/module :name \"t.i64\" :exports [\"main\"] :functions [(mithril/function :name \"main\" :params [] :returns \"i64\" :body (mithril/literal :datatype \"i64\" :value \"" decimal "\"))])"))
+
+(defn- tier-a-i64-node
+  "The #180 Tier A IR node for `tier-a-i64-module-text`, built host-neutrally
+  (mithril.transpiler-ipld needs the :cljs checker; `tier-a-output-is-the-
+  parity-node` checks on :cljs that the transpiler produces exactly this)."
+  [decimal]
+  {"format" "mithril.transpiler-ipld/ir-v1"
+   "name" "t.i64"
+   "exports" ["main"]
+   "functions" [{"name" "main" "params" [] "returns" "i64"
+                 "body" {"op" "literal" "type" "i64" "value" (id/i64->ipld decimal)}}]
+   "call-graph" {"main" []}})
+
+(defn- tier-a-i64 [decimal]
+  #(let [{:keys [hex] :as outcome} (node-outcome (tier-a-i64-node decimal))
+         decoded (ipld/decode (unhex hex))]
+     (assoc outcome :decoded (str (get-in decoded ["functions" 0 "body" "value"])))))
+
 (def alice
   (str "_:b0 <http://xmlns.com/foaf/0.1/age> \"42\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"
        "<https://ex.org/alice> <http://xmlns.com/foaf/0.1/name> \"Alice\"@en .\n"
@@ -266,6 +300,17 @@
     :def/i64-pow53-plus-1 (definition :def/i64-pow53-plus-1)
     :def/i64-neg-pow53-minus-1 (definition :def/i64-neg-pow53-minus-1)
     :def/variant-match (definition :def/variant-match)
+    ;; #180 Tier A IR node with i64 literals (IPLD int, not decimal strings)
+    :tier-a/i64-zero (tier-a-i64 "0")
+    :tier-a/i64-one (tier-a-i64 "1")
+    :tier-a/i64-minus-one (tier-a-i64 "-1")
+    :tier-a/i64-pow53-minus-1 (tier-a-i64 "9007199254740991")
+    :tier-a/i64-minus-pow53 (tier-a-i64 "-9007199254740992")
+    :tier-a/i64-pow53-plus-1 (tier-a-i64 "9007199254740993")
+    :tier-a/i64-minus-pow53-minus-1 (tier-a-i64 "-9007199254740993")
+    :tier-a/i64-max (tier-a-i64 "9223372036854775807")
+    :tier-a/i64-min (tier-a-i64 "-9223372036854775808")
+    :tier-a/i64-max-plus-1 (tier-a-i64 "9223372036854775808")
     ;; §5 data tier
     :dataset/alice #(select-keys (id/dataset-identity (nq/parse alice)) [:graph-digest :dataset-cid])))
 
@@ -339,6 +384,16 @@
    :def/i64-pow53-plus-1 {:hex "a4626f70666c616d62646164626f6479a3626f70676c69746572616c6474797065636936346576616c75651b002000000000000166706172616d73806772657475726e7363693634", :cid "bafyreif2r6lcwjqu7u7ittkmjr6kvlujya7pgsqdvika65oebv2nwuxk2u", :definition-cid "bafyreif2r6lcwjqu7u7ittkmjr6kvlujya7pgsqdvika65oebv2nwuxk2u"}
    :def/i64-neg-pow53-minus-1 {:hex "a4626f70666c616d62646164626f6479a3626f70676c69746572616c6474797065636936346576616c75653b002000000000000066706172616d73806772657475726e7363693634", :cid "bafyreia3ez7cmqbps3pj3kvlh4gr4wxpldvqpmkpe2nuxa2rguzqypi6gi", :definition-cid "bafyreia3ez7cmqbps3pj3kvlh4gr4wxpldvqpmkpe2nuxa2rguzqypi6gi"}
    :def/variant-match {:hex "a4626f70666c616d62646164626f6479a5626f706d76617269616e742d6d6174636864747970656369363465636173657382a264626f6479a5626f7066696e766f6b65646172677381a3626f70676c69746572616c6474797065636936346576616c7565016474797065636936346866756e6374696f6ea4626f70666c616d62646164626f6479a3626f70656c6f63616c64747970656369363465696e6465780066706172616d7381a16474797065636936346772657475726e73636936346d66756e6374696f6e2d74797065a162666e828163693634636936346463617365626f6ba264626f6479a5626f7066696e766f6b65646172677381a3626f70676c69746572616c6474797065636936346576616c7565016474797065636936346866756e6374696f6ea4626f70666c616d62646164626f6479a3626f70656c6f63616c64747970656369363465696e6465780166706172616d7381a16474797065636936346772657475726e73636936346d66756e6374696f6e2d74797065a162666e828163693634636936346463617365636572726764656661756c74f6697363727574696e6565a4626f7069656e756d2d636173656373756da16373756d82674f7574636f6d6582626f6b636572726463617365626f6b6474797065a16373756d82674f7574636f6d6582626f6b6365727266706172616d73806772657475726e7363693634", :cid "bafyreiamedpwoqtkwx5pmfgybxy5fa4rkvaplq7tpjczukkl5sucqwvnui", :definition-cid "bafyreiamedpwoqtkwx5pmfgybxy5fa4rkvaplq7tpjczukkl5sucqwvnui"}
+   :tier-a/i64-zero {:hex "a5646e616d6565742e69363466666f726d6174781d6d69746872696c2e7472616e7370696c65722d69706c642f69722d7631676578706f72747381646d61696e6966756e6374696f6e7381a464626f6479a3626f70676c69746572616c6474797065636936346576616c756500646e616d65646d61696e66706172616d73806772657475726e73636936346a63616c6c2d6772617068a1646d61696e80", :cid "bafyreihxr746fvjanrcs76wcbb5bo7ztesq7bfzaio7d2pyln5rz3zoani", :decoded "0"}
+   :tier-a/i64-one {:hex "a5646e616d6565742e69363466666f726d6174781d6d69746872696c2e7472616e7370696c65722d69706c642f69722d7631676578706f72747381646d61696e6966756e6374696f6e7381a464626f6479a3626f70676c69746572616c6474797065636936346576616c756501646e616d65646d61696e66706172616d73806772657475726e73636936346a63616c6c2d6772617068a1646d61696e80", :cid "bafyreif5smxy4rquktlsjzapun2uv2gvxen6l4glw2xmcib2swtu3kr3ba", :decoded "1"}
+   :tier-a/i64-minus-one {:hex "a5646e616d6565742e69363466666f726d6174781d6d69746872696c2e7472616e7370696c65722d69706c642f69722d7631676578706f72747381646d61696e6966756e6374696f6e7381a464626f6479a3626f70676c69746572616c6474797065636936346576616c756520646e616d65646d61696e66706172616d73806772657475726e73636936346a63616c6c2d6772617068a1646d61696e80", :cid "bafyreieplyym42p4jjusnbcu3qq54bqrjo2tvlqdg3wygkzwes5ptmf25e", :decoded "-1"}
+   :tier-a/i64-pow53-minus-1 {:hex "a5646e616d6565742e69363466666f726d6174781d6d69746872696c2e7472616e7370696c65722d69706c642f69722d7631676578706f72747381646d61696e6966756e6374696f6e7381a464626f6479a3626f70676c69746572616c6474797065636936346576616c75651b001fffffffffffff646e616d65646d61696e66706172616d73806772657475726e73636936346a63616c6c2d6772617068a1646d61696e80", :cid "bafyreidvrfkiw754pkz24u2flh3q5jymzxmghx2vo6vkhawremrrmitcmq", :decoded "9007199254740991"}
+   :tier-a/i64-minus-pow53 {:hex "a5646e616d6565742e69363466666f726d6174781d6d69746872696c2e7472616e7370696c65722d69706c642f69722d7631676578706f72747381646d61696e6966756e6374696f6e7381a464626f6479a3626f70676c69746572616c6474797065636936346576616c75653b001fffffffffffff646e616d65646d61696e66706172616d73806772657475726e73636936346a63616c6c2d6772617068a1646d61696e80", :cid "bafyreihirycy34evmd2dtt2u3mqvkm63veeqewher44rbjoqiemh4hfnm4", :decoded "-9007199254740992"}
+   :tier-a/i64-pow53-plus-1 {:hex "a5646e616d6565742e69363466666f726d6174781d6d69746872696c2e7472616e7370696c65722d69706c642f69722d7631676578706f72747381646d61696e6966756e6374696f6e7381a464626f6479a3626f70676c69746572616c6474797065636936346576616c75651b0020000000000001646e616d65646d61696e66706172616d73806772657475726e73636936346a63616c6c2d6772617068a1646d61696e80", :cid "bafyreicjjdt6esrwcoqhfu72nrzv36jobzqhjpof5jonearzllvysp4xsa", :decoded "9007199254740993"}
+   :tier-a/i64-minus-pow53-minus-1 {:hex "a5646e616d6565742e69363466666f726d6174781d6d69746872696c2e7472616e7370696c65722d69706c642f69722d7631676578706f72747381646d61696e6966756e6374696f6e7381a464626f6479a3626f70676c69746572616c6474797065636936346576616c75653b0020000000000000646e616d65646d61696e66706172616d73806772657475726e73636936346a63616c6c2d6772617068a1646d61696e80", :cid "bafyreiczntwk5mqjapilfeiixgmxwzdcyqbby5g7u4vocyxeotyckabtr4", :decoded "-9007199254740993"}
+   :tier-a/i64-max {:hex "a5646e616d6565742e69363466666f726d6174781d6d69746872696c2e7472616e7370696c65722d69706c642f69722d7631676578706f72747381646d61696e6966756e6374696f6e7381a464626f6479a3626f70676c69746572616c6474797065636936346576616c75651b7fffffffffffffff646e616d65646d61696e66706172616d73806772657475726e73636936346a63616c6c2d6772617068a1646d61696e80", :cid "bafyreiciuhnze6aa7rx2g2enoszeeo42x7vw74sirlgsqddefavmnxbaey", :decoded "9223372036854775807"}
+   :tier-a/i64-min {:hex "a5646e616d6565742e69363466666f726d6174781d6d69746872696c2e7472616e7370696c65722d69706c642f69722d7631676578706f72747381646d61696e6966756e6374696f6e7381a464626f6479a3626f70676c69746572616c6474797065636936346576616c75653b7fffffffffffffff646e616d65646d61696e66706172616d73806772657475726e73636936346a63616c6c2d6772617068a1646d61696e80", :cid "bafyreihg3smxee4sjjumpa5iwupzl5rgqy2rsiucxfm4rtlyjelrjsiawi", :decoded "-9223372036854775808"}
+   :tier-a/i64-max-plus-1 {:error :mithril.ipld/invalid-ir}
    :dataset/alice {:graph-digest "sha256:52d3e14a3b6b7f010a9f5d438320ce3af5fa101cf378151b1a03c15de04fe812", :dataset-cid "bafyreihnkx2ecdgkwpmd5ajq7ockkagd2xnkikhc53kwyrs3z6gzyywvoi"}})
 
 (deftest every-case-has-one-golden-outcome
@@ -348,6 +403,16 @@
   (let [actual (results)]
     (doseq [k (keys cases)]
       (is (= (get golden k) (get actual k)) (str k)))))
+
+#?(:cljs
+   (deftest tier-a-output-is-the-parity-node
+     ;; mithril.transpiler-ipld (#180) emits exactly the host-neutral node above,
+     ;; so its i64 literals carry the golden bytes and CIDs on both hosts.
+     (doseq [[k decimal] tier-a-i64-decimals
+             :when (contains? (get golden k) :cid)]
+       (let [result (tier-a/transpile-text (tier-a-i64-module-text decimal))]
+         (is (= (tier-a-i64-node decimal) (:node result)) (str k))
+         (is (= (get-in golden [k :cid]) (:cid result)) (str k))))))
 
 (deftest definition-cids-are-the-checker-cids
   (doseq [[k {:keys [cid]}] pinned]
