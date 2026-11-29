@@ -20,9 +20,14 @@
       regardless of Clojure map iteration order, so builder order is irrelevant.
       Verified via `ipld.core/decode` round-trip (decode refuses non-canonical
       bytes, so node equality + CID stability are checked together).
-    * `:i64` literals keep the checker's canonical decimal string (the checker
-      already normalizes via `i64!`); DAG-CBOR ints are bounded differently, so
-      the string is stored as Data Model string, losslessly, for all i64.
+    * `:i64` literals are IPLD ints (docs/language/spec/ipld-identity.md §3/§7:
+      \"Decimal strings are not used for integers\"). The checker keeps the
+      canonical decimal string (`i64!`); `i64->ipld` turns it into a Number
+      inside ±(2^53 - 1) and a js/BigInt outside it, and the vendored DAG-CBOR
+      codec writes either as major type 0/1 in shortest form, exactly, across
+      the full signed 64-bit range (vendor/PROVENANCE.md, local modifications).
+      Decoding returns a Number inside the safe range and a js/BigInt beyond
+      it, so decode(bytes) == node for every i64.
     * Types are strings (Data Model has no keywords): e.g. \"i64\", \"bool\",
       \"string\", \"js-value\", or a function-type map
       `{\"fn\": [[param-type ...] return-type]}` (1-element map keeps the shape).
@@ -46,6 +51,12 @@
   Those lowerers keep their current behavior; this module adds a new, opt-in
   Tier A entry point alongside them (no monkey-patching, no behavior change to
   existing callers).
+
+  Naming limitation (docs/language/spec/targets.md §6): this module lowers
+  checked *program modules*. Under the spec that is Tier B input — the shared
+  IR layer (D11) built early — not Tier A data output (HTML, JSON-LD, … from
+  the RDF dataset). Its CIDs are not Definition CIDs (ipld-identity.md §6.1)
+  and are not published.
 
   Public API:
     (transpile-text text)        -> {:node node :cid cid :bytes bytes}
@@ -96,17 +107,39 @@
 ;;   {:op :sequence  :expressions [<e> ...] :type <t>}
 ;;   {:op :if        :condition <e> :then <e> :else <e> :type <t>}
 
+(defn i64->ipld
+  "A checked i64 literal (canonical decimal string) as an IPLD int: a Number
+  inside ±(2^53 - 1), a js/BigInt outside it. Same contract as
+  `mithril.ipld-identity/i64->ipld` (PR #188, the Definition CID reference);
+  kept local until that namespace is on main."
+  [decimal]
+  (when-not (and (string? decimal) (re-matches #"(?:0|-?[1-9][0-9]{0,18})" decimal))
+    (refuse! :mithril.transpiler-ipld/literal
+             (str "i64 literal is not a canonical decimal: " (pr-str decimal))))
+  (let [n (js/BigInt decimal)]
+    (when-not (= n (js/BigInt.asIntN 64 n))
+      (refuse! :mithril.transpiler-ipld/literal
+               (str "i64 literal is outside signed bounds: " decimal)))
+    (if (<= (js/BigInt (- js/Number.MAX_SAFE_INTEGER)) n (js/BigInt js/Number.MAX_SAFE_INTEGER))
+      (js/Number n)
+      n)))
+
 (defn- expr-node [expr]
   (case (:op expr)
     :literal
-    (let [value (:value expr)]
-      ;; Checked literal values are Data Model scalars already:
-      ;; i64 -> canonical decimal string, bool -> boolean, string -> string.
+    (let [type (:type expr)
+          value (:value expr)]
+      ;; i64 -> IPLD int (spec §7); bool -> boolean; string -> string.
       ;; Anything else is a checker bug or non-Data-Model future literal kind.
-      (when-not (or (string? value) (boolean? value))
+      (when-not (case type
+                  :i64 (string? value)
+                  :bool (boolean? value)
+                  :string (string? value)
+                  false)
         (refuse! :mithril.transpiler-ipld/literal
                  (str "Literal value is not Data Model data: " (pr-str value))))
-      {"op" "literal" "type" (type-node (:type expr)) "value" value})
+      {"op" "literal" "type" (type-node type)
+       "value" (if (= :i64 type) (i64->ipld value) value)})
 
     :local
     {"op" "local" "name" (:name expr) "type" (type-node (:type expr))}

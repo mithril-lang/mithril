@@ -231,10 +231,9 @@ corpus. It waits for the owner's go-ahead.
 
 ## 11. Open points
 
-1. Integer literals as IPLD int (§3, §7) versus #180's decimal strings. The
-   spec chooses int, because DAG-CBOR holds the full i64 range exactly. The
-   decimal string was a workaround for JS `Number` in the host. Moving #180 to
-   int changes its CIDs. #180 is unmerged, so no published CID would move.
+1. Resolved: integer literals are IPLD int (§3, §7). DAG-CBOR holds the full
+   i64 range exactly. #180 was moved from decimal strings to int before merge
+   (owner decision, Item 467); its CIDs changed and none had been published.
 2. SCC member ties (§6.2, step 5): accept name order, or refuse.
 3. A block-size limit and chunking for large datasets (a single block above
    1 MiB is a transfer hazard). A prolly-tree split is a candidate for v2.
