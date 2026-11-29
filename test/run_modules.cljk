@@ -16,7 +16,7 @@
             [mithril.sform-s7-test]
             [mithril.ipld-identity-test]))
 (defmethod t/report [::t/default :end-run-tests] [m]
-  (when (or (not= 125 (:test m)) (not= 781 (:pass m))
+  (when (or (not= 125 (:test m)) (not= 782 (:pass m))
             (pos? (+ (:fail m) (:error m))))
     (js/process.exit 1)))
 (t/run-tests 'mithril.module-test 'mithril.module-lower-test 'mithril.form-test
