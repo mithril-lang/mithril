@@ -7,6 +7,14 @@ It has no build-time JavaScript, remote assets, or runtime dependencies.
 reader-shape grammar. Keep both aligned with `docs/language/README.md` and the
 implementation in `src/mithril/form.cljc` and `src/mithril/compiler.cljc`.
 
+`ja/overview/index.html` is the Japanese technical overview, adapted from the
+[public Enterprise page](https://app.mithril.fund/enterprise/ja/). It is not a
+copy of the Enterprise sales material, and the language specification remains
+the technical reference. The overview's canonical URL is
+`https://lang.mithril.fund/ja/overview/`. The English reference at `/` is a
+related resource, not a translation. Reserve `/en/overview/` for an equivalent
+English overview; add reciprocal `hreflang` annotations only when both exist.
+
 `CNAME` binds the custom hostname. It is copied to the Pages publishing branch
 only by the gated cutover step in `.github/workflows/dataset.yml`
 (`publish_language_site=true`), and the host is enabled through the Pages API.

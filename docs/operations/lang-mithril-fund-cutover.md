@@ -38,9 +38,9 @@ branch is generated, not hand-maintained as a whole:
   published it.
 
 After this change the `publish` job keeps publishing `dataset/` unconditionally,
-and writes the language site (`index.html`, `styles.css`, `grammar.ebnf`) plus
-`CNAME` to the branch root **only** when dispatched with
-`publish_language_site=true`. The retired TodoMVC files are removed in the same
+and writes the language site (`index.html`, `styles.css`, `grammar.ebnf`,
+`ja/overview/index.html`) plus `CNAME` to the branch root **only** when
+dispatched with `publish_language_site=true`. The retired TodoMVC files are removed in the same
 commit. Branch history keeps the old tree for rollback.
 
 ## Files changed by this PR
@@ -51,6 +51,7 @@ commit. Branch history keeps the old tree for rollback.
 | `spec/v0.1/bundle.schema.json` | `$id` → `https://lang.mithril.fund/dataset/spec/v0.1/bundle.schema.json`, with `$comment` recording the old URI |
 | `spec/governance.md` | Schema-`$id` relocation rule and changelog entry |
 | `site/lang.mithril.fund/CNAME` | `lang.mithril.fund` (published only by the gated cutover run) |
+| `site/lang.mithril.fund/ja/overview/index.html` | Japanese technical overview (published only by the gated cutover run) |
 | `site/lang.mithril.fund/README.md` | Documents who writes `CNAME` |
 | `docs/language/README.md` | Points at this runbook; host is not live until it runs |
 | `.circleci/config.yml` | Verifies `CNAME` and the canonical link; accepts the pre- and post-rename repository names |
@@ -201,12 +202,16 @@ gh api --method PUT repos/mithril-lang/mithril/pages \
 ### 4. Verify the new host before renaming
 
 ```sh
-for path in / /grammar.ebnf /dataset/ /dataset/spec/v0.1/specification.html \
+for path in / /ja/overview/ /grammar.ebnf /dataset/ /dataset/spec/v0.1/specification.html \
             /dataset/spec/v0.1/bundle.schema.json /dataset/v0.1/vectors/README.html; do
   curl -sS -o /dev/null -w "%{http_code} %{url_effective}\n" "https://lang.mithril.fund$path"
 done
 curl -sS https://lang.mithril.fund/dataset/spec/v0.1/bundle.schema.json | jq -r '."$id"'
 ```
+
+Read back `/ja/overview/` over HTTPS: require HTTP 200, Japanese HTML with a
+self-canonical `https://lang.mithril.fund/ja/overview/`, and working stylesheet
+and grammar links. Record this alongside the exact-source verification receipt.
 
 Expected: `200` for every path; the last command prints
 `https://lang.mithril.fund/dataset/spec/v0.1/bundle.schema.json`.
@@ -251,7 +256,7 @@ this document from `repos/mithril-lang/mithril/...` to
 ### 6. Post-rename verification
 
 ```sh
-for path in / /grammar.ebnf /dataset/ /dataset/spec/v0.1/specification.html \
+for path in / /ja/overview/ /grammar.ebnf /dataset/ /dataset/spec/v0.1/specification.html \
             /dataset/spec/v0.1/bundle.schema.json /dataset/v0.1/vectors/README.html; do
   curl -sS -o /dev/null -w "%{http_code} %{url_effective}\n" "https://lang.mithril.fund$path"
 done
@@ -275,6 +280,7 @@ curl -sSI https://mithril-lang.github.io/mithril-lang/dataset/ | sed -n '1p;/^[L
 | Check | URL | Status | `Location` | Verdict |
 | --- | --- | --- | --- | --- |
 | Language root | `https://lang.mithril.fund/` |  |  |  |
+| Japanese overview | `https://lang.mithril.fund/ja/overview/` |  |  |  |
 | Dataset root | `https://lang.mithril.fund/dataset/` |  |  |  |
 | Dataset spec | `https://lang.mithril.fund/dataset/spec/v0.1/specification.html` |  |  |  |
 | Schema | `https://lang.mithril.fund/dataset/spec/v0.1/bundle.schema.json` |  |  |  |
