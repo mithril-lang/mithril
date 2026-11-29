@@ -67,9 +67,10 @@
         ;; js-value closure round-trip proves :fn is not silently dropped.
         fn-text "(mithril/module :name \"t.fn\" :exports [\"keep\"] :functions [(mithril/function :name \"id\" :params [(rdf/node :name \"v\" :datatype \"js-value\")] :returns \"js-value\" :body (mithril/local :name \"v\")) (mithril/function :name \"keep\" :params [(rdf/node :name \"v\" :datatype \"js-value\")] :returns \"js-value\" :body (mithril/let :bindings [(rdf/node :name \"f\" :value (mithril/lambda :params [] :returns \"js-value\" :body (mithril/local :name \"v\")))] :body (mithril/invoke :function (mithril/local :name \"f\") :args [])))])"
         fn-result (tier-a/transpile-text fn-text)
-        ;; 2^63-1 stays an exact decimal string, not a lossy host number.
+        ;; 2^63-1 is an exact IPLD int (js/BigInt here), not a lossy Number.
         literal-value (get-in (:node big-result) ["functions" 0 "body" "value"])]
-    (is (= "9223372036854775807" literal-value))
+    (is (not (string? literal-value)))
+    (is (= "9223372036854775807" (str literal-value)))
     (is (= "i64" (get-in (:node big-result) ["functions" 0 "body" "type"])))
     (let [{:keys [decoded cid]} (round-trip big-result)]
       (is (= (:node big-result) decoded))
@@ -175,6 +176,8 @@
       (is (= expected-bytes (mapv #(bit-and % 0xff) (ipld/encode value)))
           (str decimal " encodes as a shortest-form DAG-CBOR int"))
       (is (= decimal (str (literal-of decoded))) (str decimal " decodes exactly"))
+      (is (str/includes? (tier-a/display-string (:node result)) (str "\"value\":" decimal "}"))
+          (str decimal " displays as a dag-json number, not a string"))
       (is (= (vec (:bytes result)) (vec (:bytes reblocked)))
           (str decimal " re-encodes to identical bytes"))
       (is (= (:cid result) (:cid reblocked)) (str decimal " CID is stable across decode/encode"))

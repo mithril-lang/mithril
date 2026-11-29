@@ -117,18 +117,22 @@ against this document:
 | What "Tier A" means | Checked **program modules** (`mithril/module` functions) lowered to an IPLD IR node | Tier A means **data** outputs (HTML, JSON-LD, schemas, …) from the RDF dataset. Checked modules are Tier B inputs. | **Naming differs.** #180 implements the shared IR foundation (D11): checked IR → IPLD → DAG-CBOR → CIDv1. Under this spec that is the Tier B IR layer, built early. #180 adds no Tier A data emitter (HTML and the others). |
 | Codec and identity | `ipld.core/node->block`: CIDv1, dag-cbor 0x71, sha2-256. A decode round trip is tested. | Same (ipld-identity.md §4) | Matches. |
 | JSON | `display-string` = dag-json, documented as never identity | Same (§2.2) | Matches. |
-| i64 literals | Decimal strings | IPLD int (ipld-identity.md §3, §7) | Differs. Open point 1 in ipld-identity.md. |
+| i64 literals | IPLD int (major type 0/1, shortest form, exact over the whole i64 range; `js/BigInt` beyond ±(2^53 − 1)) | IPLD int (ipld-identity.md §3, §7) | Matches. #180 first used decimal strings and was aligned before merge; this changed its CIDs, none of which was published. |
 | Type encoding | `"i64"` / `"bool"` / `"string"` / `"js-value"`, and `{"fn": [[params] ret]}` | Adopted as is (ipld-identity.md §7) | Matches. |
 | Format tag | `"format": "mithril.transpiler-ipld/ir-v1"` | `mithril.ir/v1` | The names need to converge before M1 closes. |
 | Granularity | One block per module. Names (function names and locals) are in the block. `call-graph` is keyed by name. | One block per definition, or per SCC. α-normalized. Names in a names block. Callees are links. | Differs: no α-normalization, no Merkle links. A later change (P-CID) can be layered on without changing the node vocabulary. |
 | Rust | Stub: `lower` throws `:mithril.transpiler-rust/tier-b`. No fallback. | D9 borrow-elaboration in M2. A refusal before then is correct. | Consistent. The code name differs from `:mithril/backend/…`. |
 | `js-value` | Kept in types | Allowed for the JS target; refused for Rust and the Amu guest | Consistent: per-target refusal happens at emit time, not at IR time. |
 
-Summary: #180 complies with D11 for its codec and display rules. It differs
-from this spec in the meaning of "Tier A", in how i64 is encoded, and in not
-having α-normalization or per-definition identity. None of these needs #180 to
-be reverted. The renaming and the i64 change are cheapest to make before #180
-merges.
+Summary: #180 complies with D11 for its codec, display and i64 rules. It
+differs from this spec in the meaning of "Tier A" and in not having
+α-normalization or per-definition identity. None of these needs #180 to be
+reverted.
+
+**Limitation of #180, stated plainly.** #180 lowers checked *program modules*.
+Under this spec that is Tier B input (the shared IR layer, built early), not
+Tier A data output. Its `transpile-*` result is not a Tier A artifact and is
+not a Definition CID (ipld-identity.md §6.1); its CIDs are not published.
 
 ## 7. Implementation status (2026-11-26)
 
