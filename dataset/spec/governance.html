@@ -10,6 +10,10 @@ body and claims no endorsement from Apache Arrow or Apache Iceberg.</p>
   frozen when published. Incompatible fields/meaning require a new profile ID.</li>
 <li>Interchange profile: <code>mithril.arrow-quads/reference-v1</code>.</li>
 <li>Python SDK: <code>0.1.0</code>; SDK API versions are independent from stored format IDs.</li>
+<li>Schema <code>$id</code>: the canonical URI of the published schema document. Moving the
+  document to a new host is editorial, not a semantic change: it requires a
+  changelog entry here, the previous URI must keep resolving (redirect), and the
+  publication/profile identifiers do not change.</li>
 </ul>
 <p>Unsupported formats/features MUST cause explicit refusal. Recompression may
 change physical identity without changing tuple identity. Current stored files
@@ -38,6 +42,10 @@ require object-storage range I/O and catalog/crash/retention conformance.</p>
 independent second reader. Dates or download counts do not satisfy these gates.</p>
 <h2>Changelog</h2>
 <ul>
+<li>0.1 / 2026-11-27: schema <code>$id</code> relocated to
+  <code>https://lang.mithril.fund/dataset/spec/v0.1/bundle.schema.json</code>; the previous
+  <code>https://mithril-lang.github.io/mithril/dataset/...</code> URI redirects. Editorial
+  host move only: publication 0.1, storage profile and vectors unchanged.</li>
 <li>0.1 / 2026-10-09: draft reference storage specification; JSON Schema; vectors;
   Python SDK with Arrow and Parquet interchange; proposed lake/Iceberg contract;
   public Quickstart, announcement, status and staged roadmap.</li>
