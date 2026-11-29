@@ -9,22 +9,22 @@
   <link rel="stylesheet" href="../../styles.css">
 </head>
 <body>
-  <main>
+  <main class="language-overview">
     <h1>Mithril の技術概説</h1>
-    <p>Mithril は、構文と意味を分けて扱います。ここでは、ソースがどうデータに変換され、実行の許可をどこで確認するかを紹介します。</p>
+    <p>Mithril は、構文と意味を分けて扱います。ここでは、ソースがどう RDF データに変換され、実行の許可をどこで確認するかを紹介します。</p>
 
     <h2>ソースから RDF データセットへ</h2>
-    <p>Mithril Form は型付き S 式で記述するソース形式です。対応する JSON-LD と Mithril Form は、同じ意味を表す場合、同じ正規化された RDF データセットに変換できます。</p>
-    <p>OWL は語彙と概念の関係を記述するため、SHACL はグラフが制約を満たすか検査するため、SPARQL はグラフを問い合わせるために使います。</p>
+    <p>Mithril Form は、タグ付き S 式で書くソース表現です。JSON-LD 1.1 とは別の表現で、固定したコンテキストの下で双方向に変換できます。同じグラフを表す場合、両者からは同一の正規化 RDF データセットが得られます。</p>
+    <p>OWL は語彙と概念の関係を記述し、SHACL はグラフが制約を満たすかを検査し、SPARQL はグラフを問い合わせます。</p>
 
     <h2>意味と実行の境界</h2>
-    <p>RDF データセットが意味を表すことと、外部への作用を許可することは別です。Kotoba はソースを処理し、Amu は実行時の境界を扱います。OaK は作業環境で、利用できる機能はホストから明示的に与えられる権限に従います。</p>
+    <p>RDF データセットが意味を表すことと、外部への作用を実行してよいことは別です。型付き action は、検査済みの interface を通じて Kotoba と Amu の実行基盤へ渡されます。OaK では、ホストから明示的に与えられた capability の範囲だけを利用できます。</p>
 
     <h2>関連資料</h2>
     <ul>
       <li><a href="../../" lang="en">Mithril Language Reference</a>（英語）</li>
       <li><a href="../../grammar.ebnf">文法定義（EBNF）</a></li>
-      <li><a href="https://app.mithril.fund/enterprise/ja/">法人向けの用途とお問い合わせ</a></li>
+      <li><a href="https://app.mithril.fund/enterprise/ja/">法人向け案内とお問い合わせ</a></li>
     </ul>
   </main>
 </body>

@@ -40,8 +40,9 @@ branch is generated, not hand-maintained as a whole:
 After this change the `publish` job keeps publishing `dataset/` unconditionally,
 and writes the language site (`index.html`, `styles.css`, `grammar.ebnf`,
 `ja/overview/index.html`) plus `CNAME` to the branch root **only** when
-dispatched with `publish_language_site=true`. The retired TodoMVC files are removed in the same
-commit. Branch history keeps the old tree for rollback.
+dispatched with `publish_language_site=true`. The retired TodoMVC
+files are removed in the same commit. Branch history keeps the old tree for
+rollback.
 
 ## Files changed by this PR
 

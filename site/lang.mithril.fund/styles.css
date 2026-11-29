@@ -130,6 +130,13 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 
 
 :focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; border-radius: 3px; }
 
+.language-overview {
+  max-width: 46rem;
+  padding-block: clamp(2rem, 6vw, 5rem);
+}
+.language-overview h1 { letter-spacing: normal; }
+.language-overview a { color: var(--cyan); text-decoration: underline; }
+
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; gap: 34px; padding-top: 67px; }
   .code-card { max-width: 700px; }
