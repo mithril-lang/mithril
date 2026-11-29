@@ -162,7 +162,9 @@
 ;; Division/mod are safe up to Number.MAX_SAFE_INTEGER (2^53), far more than
 ;; this profile's practical range (timestamps, counters, seq numbers).
 (defn- byte-at [n s]
-  #?(:clj (bit-and (unsigned-bit-shift-right (long n) s) 0xff)
+  ;; unchecked-long keeps the low 64 bits of an argument in [2^63, 2^64), the
+  ;; unsigned range that a long cannot hold (see write-int).
+  #?(:clj (bit-and (unsigned-bit-shift-right (unchecked-long n) s) 0xff)
      :cljs (mod (js/Math.floor (/ n (js/Math.pow 2 s))) 256)))
 
 ;; ── encode ────────────────────────────────────────────────────────────────────
@@ -214,12 +216,50 @@
   #?(:clj (bytes? x)
      :cljs (or (instance? js/Uint8Array x) (instance? js/Int8Array x))))
 
+#?(:cljs
+   (defn- bigint? [x] (identical? js/BigInt (type x))))
+
+;; Integers beyond Number.MAX_SAFE_INTEGER arrive on :cljs as js/BigInt (an
+;; i64 needs 64 bits; a Number holds 53). A BigInt inside the safe range is
+;; written as the Number it equals, so the shortest-form rule still holds; one
+;; outside it needs the 8-byte argument (info 27) by definition. Local mithril
+;; modification (vendor/PROVENANCE.md, "Local modifications").
+#?(:cljs
+   (defn- write-bigint [o x]
+     (let [negative? (< x (js/BigInt 0))
+           major (if negative? 1 0)
+           arg (if negative? (- (js/BigInt -1) x) x)]
+       (when (> arg (js/BigInt "18446744073709551615"))
+         (throw (ex-info "cbor: integer exceeds 64 bits" {:value (str x)})))
+       (if (<= arg (js/BigInt js/Number.MAX_SAFE_INTEGER))
+         (write-head o major (js/Number arg))
+         (let [buffer (js/ArrayBuffer. 8)]
+           (.setBigUint64 (js/DataView. buffer) 0 arg false)
+           (write-byte! o (bit-or (bit-shift-left major 5) 27))
+           (write-bytes! o (js/Uint8Array. buffer)))))))
+
+;; On :clj an integer is a long or, beyond it, a BigInt / BigInteger. The CBOR
+;; argument of a negative integer is -1 - x, computed with -' so it never
+;; overflows: for Long/MIN_VALUE it is Long/MAX_VALUE, where the former
+;; (- (- x) 1) threw "long overflow". The argument may reach 2^64 - 1, which
+;; write-head writes from its low 64 bits. Local mithril modification
+;; (vendor/PROVENANCE.md, "Local modifications").
+#?(:clj
+   (defn- write-int [o x]
+     (let [negative? (neg? x)
+           arg (if negative? (-' -1 x) x)]
+       (when (> arg 18446744073709551615N)
+         (throw (ex-info "cbor: integer exceeds 64 bits" {:value (str x)})))
+       (write-head o (if negative? 1 0) (if (<= arg Long/MAX_VALUE) (long arg) arg)))))
+
 (defn- encode-into [o x]
   (cond
     (nil? x)            (write-byte! o 0xf6)
+    #?@(:cljs [(bigint? x) (write-bigint o x)])
     (true? x)           (write-byte! o 0xf5)
     (false? x)          (write-byte! o 0xf4)
-    (integer? x)        (if (neg? x) (write-head o 1 (- (- x) 1)) (write-head o 0 x))
+    (integer? x)        #?(:clj (write-int o x)
+                           :cljs (if (neg? x) (write-head o 1 (- (- x) 1)) (write-head o 0 x)))
     (number? x)         (if (finite-number? x)
                           (do (write-byte! o 0xfb)
                               (write-bytes! o (float64-bytes x)))
@@ -253,15 +293,26 @@
 ;; 2^32 well before the loop finishes). Arithmetic is exact up to 2^53 on
 ;; both platforms and identical to the bitwise version for non-negative
 ;; accumulation.
+;; On :clj, +' and *' promote an 8-byte argument at or above 2^63 to a BigInt
+;; instead of throwing "long overflow"; below it the result stays a long.
 (defn- read-n [in cnt]
-  (loop [i 0 acc 0] (if (< i cnt) (recur (inc i) (+ (* acc 256) (read-byte! in))) acc)))
+  (loop [i 0 acc 0]
+    (if (< i cnt)
+      (recur (inc i) #?(:clj (+' (*' acc 256) (read-byte! in))
+                        :cljs (+ (* acc 256) (read-byte! in))))
+      acc)))
 
 (defn- read-arg [in info]
   (cond (< info 24) info
         (= info 24) (read-byte! in)
         (= info 25) (read-n in 2)
         (= info 26) (read-n in 4)
-        (= info 27) (read-n in 8)
+        (= info 27) #?(:clj (read-n in 8)
+                       ;; Above 2^53 a Number would round; return the exact
+                       ;; BigInt instead (see write-bigint).
+                       :cljs (let [b (read-bytes! in 8)
+                                   n (.getBigUint64 (js/DataView. (.-buffer b) (.-byteOffset b) 8) 0 false)]
+                               (if (<= n (js/BigInt js/Number.MAX_SAFE_INTEGER)) (js/Number n) n)))
         :else (throw (ex-info "cbor: indefinite/reserved length unsupported" {:info info}))))
 
 (declare decode-from)
@@ -272,7 +323,9 @@
     (let [major (bit-shift-right ib 5) info (bit-and ib 0x1f)]
       (case (int major)
         0 (read-arg in info)
-        1 (- (- (read-arg in info)) 1)
+        1 (let [arg (read-arg in info)]
+            #?(:clj (-' -1 arg)
+               :cljs (if (bigint? arg) (- (js/BigInt -1) arg) (- (- arg) 1))))
         2 (read-bytes! in (read-arg in info))
         3 (bytes->str (read-bytes! in (read-arg in info)))
         4 (vec (repeatedly (read-arg in info) #(decode-from in)))
