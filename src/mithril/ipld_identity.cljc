@@ -212,8 +212,10 @@
 (defn i64->ipld
   "An i64 literal (the checked IR keeps the canonical decimal string) as an
   IPLD int (§3; open point 1 chooses int over #180's decimal string). On
-  :cljs a value outside ±(2^53 − 1) becomes a js/BigInt, which the vendored
-  codec writes exactly (vendor/PROVENANCE.md, local modifications)."
+  :cljs a value outside ±(2^53 − 1) becomes a js/BigInt, on :clj a long; the
+  vendored codec writes both exactly over the whole signed 64-bit range
+  (vendor/PROVENANCE.md, local modifications). Both hosts refuse a
+  non-canonical or out-of-range decimal with `:mithril.ipld/invalid-ir`."
   [decimal]
   (when-not (and (string? decimal) (re-matches #"(?:0|-?[1-9][0-9]{0,18})" decimal))
     (refuse! :mithril.ipld/invalid-ir "i64 literal is not a canonical decimal" {:value decimal}))
@@ -223,7 +225,10 @@
              (if (<= (js/BigInt (- js/Number.MAX_SAFE_INTEGER)) n (js/BigInt js/Number.MAX_SAFE_INTEGER))
                (js/Number n)
                n))
-     :clj (Long/parseLong decimal)))
+     :clj (let [n (BigInteger. ^String decimal)]
+            (when-not (<= Long/MIN_VALUE n Long/MAX_VALUE)
+              (refuse! :mithril.ipld/invalid-ir "i64 literal is outside signed bounds" {:value decimal}))
+            (.longValue n))))
 
 (defn- bind
   "Introduce one local binder: the next positional index in pre-order."

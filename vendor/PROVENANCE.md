@@ -160,7 +160,7 @@ snapshot table above still lists upstream sizes.
 
 | file | change | why |
 |---|---|---|
-| `vendor/src/cbor/core.cljc` | On `:cljs`, `encode` writes a `js/BigInt` as a CBOR integer (shortest form when it fits 2^53, else the 8-byte argument), and `decode` returns a `js/BigInt` for an 8-byte integer above 2^53 instead of a rounded Number. `:clj` is unchanged. | Mithril i64 literals are IPLD ints in identity blocks (`docs/language/spec/ipld-identity.md` §3); a JS Number cannot hold the i64 range, so ±2^63 boundaries rounded or were unencodable. |
+| `vendor/src/cbor/core.cljc` | On `:cljs`, `encode` writes a `js/BigInt` as a CBOR integer (shortest form when it fits 2^53, else the 8-byte argument), and `decode` returns a `js/BigInt` for an 8-byte integer above 2^53 instead of a rounded Number. On `:clj`, `encode` computes a negative integer's argument as `-1 - x` with `-'` (no overflow at `Long/MIN_VALUE`) and writes arguments up to 2^64 − 1 from their low 64 bits, refusing larger ones with the same `cbor: integer exceeds 64 bits` error as `:cljs`; `decode` reads an 8-byte argument at or above 2^63 as a BigInt (`+'` / `*'`) instead of throwing. | Mithril i64 literals are IPLD ints in identity blocks (`docs/language/spec/ipld-identity.md` §3); a JS Number cannot hold the i64 range, so ±2^63 boundaries rounded or were unencodable, and on `:clj` `-9223372036854775808` threw `long overflow`. `test/mithril/ipld_parity_test.cljc` pins both hosts to the same bytes. |
 | `vendor/src/ipld/data_model.cljc` | `kind` reports a `js/BigInt` as `:int`. | Same; without it `validate!` refused the value as host-only data. |
 
 ## Resolution of overlapping classpath paths
