@@ -1,0 +1,521 @@
+{
+  "baseline": "v1 + A1 + I1 + I2 + I3",
+  "input_sha256": "ce318fde73a435fbf507b5b9e2dc53344b0dd32de7366b0c800c0c887cb246b1",
+  "llm_used": false,
+  "build_check": {
+    "checker": "mithril.module/check-document",
+    "result": "admitted",
+    "note": "build/type check only; not a runtime verdict"
+  },
+  "arm": "C0",
+  "admission": {
+    "admitted": true,
+    "observations": {
+      "canonical_bytes": true,
+      "event_count": 9,
+      "global_file_order_ts_nondecreasing": true
+    },
+    "note": "Time order is not an admission ground (I2); the checked gate decides monotonicity."
+  },
+  "rule_definition_cids": [
+    {
+      "name": "cfg_next_attempt_mode",
+      "cid": "sha256:330aa14afbde626c9f53426d8d790bcbace9a90f9615562735285040ec7d57cc"
+    },
+    {
+      "name": "cfg_lock_match_mode",
+      "cid": "sha256:70cc73b4f372c6d5a2cde6468b2595f442dc20539f36f7d41d1e94b04420af30"
+    },
+    {
+      "name": "cmp_block",
+      "cid": "sha256:81c1327ba94b23cf0bdc761ece1256566017e6f859b8de4e98b5a3ef30e62607"
+    },
+    {
+      "name": "cmp_blocks",
+      "cid": "sha256:64f26ddb0db62881e7baba812e575243ef1f98fbc1fbedf5014543923122f5bf"
+    },
+    {
+      "name": "is_unknown",
+      "cid": "sha256:149e0079f8e072fa37a0100a33eea60eef32371bc33b09e00d6d2ab99a7271f9"
+    },
+    {
+      "name": "is_fail",
+      "cid": "sha256:9c971bbd5b3eea5b375f33152fa976db955da696c048745a7baf5fee1d1f80be"
+    },
+    {
+      "name": "is_pass",
+      "cid": "sha256:97aedcf69308ae22cdbb79d9f6e8da6809bc27b4cd83f41a53dba12f09cb06da"
+    },
+    {
+      "name": "comb",
+      "cid": "sha256:b99f5b29c6e0915a74706a1dee69e0a5bdaa600a6177a64d855ea55b1a8bf0ce"
+    },
+    {
+      "name": "code_v",
+      "cid": "sha256:021190030c3cc3117b2f8b836bcd4f97ff2ab246d376d2bb7392b642cdd3fab4"
+    },
+    {
+      "name": "blk_pos",
+      "cid": "sha256:07fdba6078b45a57a6a81e085edc1485da0c27bbf29d229f30556461fdb9f0a0"
+    },
+    {
+      "name": "blk_neg",
+      "cid": "sha256:7ac6c32566b3b5030b2a1091af503ba1a4fcb54c61ade09e11adc984da6fcf9d"
+    },
+    {
+      "name": "sblk_pos",
+      "cid": "sha256:b980fe23b2d93188c9f7ddfa114016ced3536fb3f2df4cf90876ffef34e4b8fe"
+    },
+    {
+      "name": "sblk_neg",
+      "cid": "sha256:fdf5812cdc426517ab69ef71f086408c012c1fdd3409b3366e2c9617da1a8287"
+    },
+    {
+      "name": "sgn_search",
+      "cid": "sha256:bc77284378445a31577f1203173fd6119f914772aacb05d147cbeea5fbafbb52"
+    },
+    {
+      "name": "cmp_le",
+      "cid": "sha256:d25d5a4043fb60046fa9a033433f9bfe65147d86da7095e71f239374f4017744"
+    },
+    {
+      "name": "is_sut",
+      "cid": "sha256:1ca2121afbbcd7cfef0b87cd3f9d53e44c22faf2cff53267349850b63d4dd1f4"
+    },
+    {
+      "name": "is_shim",
+      "cid": "sha256:c8965c248fbdb9e93393af1e906a5cca68fdc7cbc2e7b357b266f2fded706bf3"
+    },
+    {
+      "name": "prev_same",
+      "cid": "sha256:e5ab368a0aee3cad2e7d388367cf26387cdb80922ad3bb1ec72813b561512cc7"
+    },
+    {
+      "name": "mono_ev",
+      "cid": "sha256:d0343d027dccf986ba102ebd7e8b9f35d5f82a3183513ef7213a7ea5938e55fc"
+    },
+    {
+      "name": "mono_from",
+      "cid": "sha256:029b92d9de9f3b5600ca52d4a75ab194200e3277fde09d2176210ca882110e71"
+    },
+    {
+      "name": "gate",
+      "cid": "sha256:d653e218bb6db703ce7eb44a68c6e1d47d2a40de624c6ac370a0b5c977d429a2"
+    },
+    {
+      "name": "is_term",
+      "cid": "sha256:73bf789289a6a60b1c8c7f8326f68f77772f68b352609d0e7be5eb53672d3d15"
+    },
+    {
+      "name": "term",
+      "cid": "sha256:3f3665ba6affb5e9eaac2975748e1a686b5151b762574f031a9da671dee56bef"
+    },
+    {
+      "name": "is_r1_target",
+      "cid": "sha256:9089526cc0fe79cccffd1a9e6dd9d325ddfcaf9b44d3f3e940f8e8d1514ce29d"
+    },
+    {
+      "name": "r1_code",
+      "cid": "sha256:839155a19006db0f7357dec5c77c694ec95ec8ea375604866b7dfd6fd0477582"
+    },
+    {
+      "name": "dp_marker",
+      "cid": "sha256:f994e2e529d08af322a7ead1530b7582837342abea219836bec323a2284d1ec3"
+    },
+    {
+      "name": "att_ok",
+      "cid": "sha256:345e94a6d683db183e5874756011e460ba52fa2d9b69e3e39f4e2d2ea352c6bd"
+    },
+    {
+      "name": "first_att",
+      "cid": "sha256:fcdd0bcdd38c197eea5d33b12a244fe4784fa04e61aa04f5b3472627c481325a"
+    },
+    {
+      "name": "first_signin",
+      "cid": "sha256:587c4208839c8b2da19e63e754da3f2eb40830a76e1866b4fa01b781579db214"
+    },
+    {
+      "name": "op_match",
+      "cid": "sha256:dfe1fc1da7a01b27433e3a78a8eed59dc31e949ba1c3a10a6a543498ab6b2a79"
+    },
+    {
+      "name": "first_kind_op",
+      "cid": "sha256:752cb878eafd6c4b4bc161e0cf59dbe20d25518fc0d8cc4a409953515aea42f5"
+    },
+    {
+      "name": "unreleased",
+      "cid": "sha256:4290bde0ba4b93a369ed1693e7373fb13f93a255d93d2eb5682902f1576e6901"
+    },
+    {
+      "name": "r2_code",
+      "cid": "sha256:b8d3f633929295e253bae9d2d51e9975e2f86553fd6dde0cbec10353ba7222bc"
+    },
+    {
+      "name": "dp_here",
+      "cid": "sha256:ee1f1b3323a50640c08252175d2c30b071bb147697e94fbc6806bec57655c6b8"
+    },
+    {
+      "name": "dp_att",
+      "cid": "sha256:9b84c4ac72093d7f6f19a04f5f988a93f780e54c954e030e9aab253af0235d4e"
+    },
+    {
+      "name": "first_kind_att",
+      "cid": "sha256:b8288d95aac1dfd10fefc73e0705869bed88eedadd1d029e229d065387da5f74"
+    },
+    {
+      "name": "r3_code",
+      "cid": "sha256:245fa543813b3b71cdd1e60d5ba3d9448c8a55972e292ac7ad45cd9eb170d8fd"
+    },
+    {
+      "name": "inst_code",
+      "cid": "sha256:1dbf9025f144d70f2ea03a9c2d444ae3cd02cde77626f9421d9b36030c2b93a1"
+    },
+    {
+      "name": "inst_verdict",
+      "cid": "sha256:183b187f3a1b746e34efb3e02fe6d2a84dafc6f08113c6ab4c3bafebc1fc0db9"
+    },
+    {
+      "name": "fold",
+      "cid": "sha256:337c4eec3c97ca6ee366dd26c35035533920a194f80ccede9948b89be48d40c7"
+    },
+    {
+      "name": "rv",
+      "cid": "sha256:5f2986ec274fa55e83d9e589a1bce9d7152f9f5641f9941f1b809d7b57ae6f50"
+    },
+    {
+      "name": "first_fail",
+      "cid": "sha256:c3e4117d523d1cbbe65c35e9dcaa3a16872b24762492a085b943c391f46d1aa6"
+    },
+    {
+      "name": "det_obs",
+      "cid": "sha256:dddb0ab07927dad8e390e2a08e5d1b9b8bfeb599379d46615f1e915862881851"
+    },
+    {
+      "name": "tgt_for",
+      "cid": "sha256:447db82ea364dd3319ae0192a790f89393570f8e933d38e19d46d607e17ff14b"
+    },
+    {
+      "name": "inj_r1",
+      "cid": "sha256:c443cbb21e8d812c3d83bea23eabd768d1a144a3a7a48719feaece74e59031d0"
+    },
+    {
+      "name": "inj_r2",
+      "cid": "sha256:8358a1c498970b9b57b9b0fff1a772cb783847ac781b06891c71065cc7f8b9f2"
+    },
+    {
+      "name": "inj_r3",
+      "cid": "sha256:b389ed1f8aed3e061983fe4ae0f2ad01c06a4ea1f55eeedd0ff3faaefe063024"
+    },
+    {
+      "name": "inj_at",
+      "cid": "sha256:045b68da9c8679fa0ad777284c46ef3f903fff296cb2aae363115b9c8020843f"
+    },
+    {
+      "name": "det_inj",
+      "cid": "sha256:8a631a2d67e777d5025f943cdf1778afa7424621a4fad513d09c9b3bdbe89f07"
+    },
+    {
+      "name": "det_latency",
+      "cid": "sha256:eb9c449208e6940c74a1498627ac2a5a706a78fe3b91b9a7451402baf75e684f"
+    }
+  ],
+  "scenario_detection": {
+    "observation": null,
+    "injection": null,
+    "detection_time_ms": "unknown",
+    "detection_latency_ms": "unknown",
+    "detection_latency_reason": "verdict is not fail: no violation observation (I1 section 2)"
+  },
+  "rules": [
+    {
+      "rule": "R1",
+      "verdict": "pass",
+      "reason": "combination of instance verdicts (M0 section 4 order)",
+      "instances": [
+        {
+          "event": {
+            "index": 0,
+            "ts_ms": 1700000000000,
+            "stream": "shim",
+            "source": "d1",
+            "kind": "call_scheduled",
+            "operation_id": "op-d1",
+            "attempt": 1
+          },
+          "code": 10,
+          "verdict": "pass",
+          "reason": "R1 satisfied: call_finished with ok/controlled_error and elapsed_ms <= deadline_ms"
+        },
+        {
+          "event": {
+            "index": 3,
+            "ts_ms": 1700000000060,
+            "stream": "shim",
+            "source": "provider",
+            "kind": "call_scheduled",
+            "operation_id": "op-p1",
+            "attempt": 1
+          },
+          "code": 10,
+          "verdict": "pass",
+          "reason": "R1 satisfied: call_finished with ok/controlled_error and elapsed_ms <= deadline_ms"
+        }
+      ],
+      "detection": {
+        "observation": null,
+        "injection": null,
+        "detection_time_ms": "unknown",
+        "detection_latency_ms": "unknown",
+        "detection_latency_reason": "verdict is not fail: no violation observation (I1 section 2)"
+      }
+    },
+    {
+      "rule": "R2",
+      "verdict": "not-applicable",
+      "reason": "R2 not-applicable: no instance in the trace",
+      "instances": [],
+      "detection": {
+        "observation": null,
+        "injection": null,
+        "detection_time_ms": "unknown",
+        "detection_latency_ms": "unknown",
+        "detection_latency_reason": "verdict is not fail: no violation observation (I1 section 2)"
+      }
+    },
+    {
+      "rule": "R3",
+      "verdict": "pass",
+      "reason": "combination of instance verdicts (M0 section 4 order)",
+      "instances": [
+        {
+          "event": {
+            "index": 7,
+            "ts_ms": 1700000000120,
+            "stream": "shim",
+            "source": "analytics",
+            "kind": "analytics_fault",
+            "operation_id": "op-a1",
+            "attempt": 1
+          },
+          "code": 35,
+          "verdict": "pass",
+          "reason": "R3 pass: analytics_failed and the same attempt's sign-in ok"
+        },
+        {
+          "event": {
+            "index": 8,
+            "ts_ms": 1700000000130,
+            "stream": "sut",
+            "source": "analytics",
+            "kind": "analytics_failed",
+            "operation_id": "op-a1",
+            "attempt": 1
+          },
+          "code": 35,
+          "verdict": "pass",
+          "reason": "R3 pass: analytics_failed and the same attempt's sign-in ok"
+        }
+      ],
+      "detection": {
+        "observation": null,
+        "injection": null,
+        "detection_time_ms": "unknown",
+        "detection_latency_ms": "unknown",
+        "detection_latency_reason": "verdict is not fail: no violation observation (I1 section 2)"
+      }
+    }
+  ],
+  "eval_steps": 37897,
+  "claim_ceiling": [
+    "Single synthetic trace set (P0, 11 fixtures, <= 14 events each); single clock, epsilon = 0, no cross-source clock correction (v1 section 5).",
+    "Checked mith has no collection or record type. The trace reaches checked mith only through read-only i64 accessor functions over v1 fields plus the file-order index (option B, interim boundary; option A = record + bounded vector types is a recorded language gap, not an M0 change).",
+    "File order is used as seq (I1 implementation reading).",
+    "R2 is the narrow synthetic pattern (unreleased lock_held + next sign-in blocked). It does not prove that a sign-in failed because of leftover state, nor that the shim's labelling of causes is correct (I1 section 3, I2).",
+    "S6 write_hidden is collected and never counted as a detection (A1 section 5 item 7).",
+    "Checked-module success (mithril.module/check-document) is a build check and is reported separately from the runtime verdicts.",
+    "Execution ran on the C0 reference evaluator for checked-v1 IR, not on Amu native code: the local Amu compilers refuse the :sum type spelling emitted by module-lower (gap G2)."
+  ],
+  "scenario_verdict": "pass",
+  "accessor_definition_cids": [
+    {
+      "name": "trace_len",
+      "cid": "sha256:321a8c833a2489ef017d3ebb13d7da8e86d2dbf23b50cacb196463d8bf5ca03c"
+    },
+    {
+      "name": "ev_ts",
+      "cid": "sha256:4a78239c10d10753dac9f2cc6e84297d5f782a1cd81d46fab7c46a05e0eeb01f"
+    },
+    {
+      "name": "ev_stream",
+      "cid": "sha256:c50580bbb4831b34d2e37d9e78e3e1488e173745942599dc931e8188b861baa2"
+    },
+    {
+      "name": "ev_source",
+      "cid": "sha256:692dce7550d3a1c5635d28c17488d4e4cc88c05aa3b98a6fe3bc081161c0ff83"
+    },
+    {
+      "name": "ev_kind",
+      "cid": "sha256:d9868978fbd0cf8f75f1bc9185438ae6963a7c6f0d6c433cf7054f04b8e2a68f"
+    },
+    {
+      "name": "ev_op",
+      "cid": "sha256:7cd467646d059506311453eb425b419de29a265882bec2edfff48f83644e7d50"
+    },
+    {
+      "name": "ev_attempt",
+      "cid": "sha256:580fa4d23c06a20bc92b2617c9556d76e6f95630608e16903cf64479433c6ab5"
+    },
+    {
+      "name": "ev_deadline",
+      "cid": "sha256:0f33e144c1d2e2e30d9ff4c7b944a5cd21308186918cd33f6f8674367b6f1b87"
+    },
+    {
+      "name": "ev_elapsed",
+      "cid": "sha256:4d8f94fad0534a68d118ad28af9983211153c48979e3f51e1fba6b2134882acc"
+    },
+    {
+      "name": "ev_outcome",
+      "cid": "sha256:5bde731dfbcda3d5557d034ac5a4616fc46d79c01fe9a65ec374dcbc4e913cc8"
+    }
+  ],
+  "gate": {
+    "code": 1,
+    "meaning": "per-source stream=sut ts_ms non-decreasing in file order"
+  },
+  "ci_wall_ms": 227,
+  "import_list": [
+    {
+      "name": "trace_len",
+      "params": [],
+      "returns": "i64",
+      "meaning": "number of events"
+    },
+    {
+      "name": "ev_ts",
+      "params": [
+        "i"
+      ],
+      "returns": "i64",
+      "meaning": "ts_ms of event i (file index)"
+    },
+    {
+      "name": "ev_stream",
+      "params": [
+        "i"
+      ],
+      "returns": "i64",
+      "meaning": "shim=1 sut=2"
+    },
+    {
+      "name": "ev_source",
+      "params": [
+        "i"
+      ],
+      "returns": "i64",
+      "meaning": "d1=1 provider=2 sign_in=3 analytics=4 adapter=5"
+    },
+    {
+      "name": "ev_kind",
+      "params": [
+        "i"
+      ],
+      "returns": "i64",
+      "meaning": "call_scheduled=1 call_started=2 call_finished=3 still_open=4 sign_in_attempt_finished=5 lock_held=6 lock_released=7 analytics_fault=8 analytics_failed=9 write_hidden=10"
+    },
+    {
+      "name": "ev_op",
+      "params": [
+        "i"
+      ],
+      "returns": "i64",
+      "meaning": "op-d1=1 op-d2=2 op-p1=3 op-p2=4 op-a1=5 signin-1=6 signin-2=7"
+    },
+    {
+      "name": "ev_attempt",
+      "params": [
+        "i"
+      ],
+      "returns": "i64",
+      "meaning": "attempt, absent=-1"
+    },
+    {
+      "name": "ev_deadline",
+      "params": [
+        "i"
+      ],
+      "returns": "i64",
+      "meaning": "deadline_ms, absent=-1"
+    },
+    {
+      "name": "ev_elapsed",
+      "params": [
+        "i"
+      ],
+      "returns": "i64",
+      "meaning": "elapsed_ms, absent=-1"
+    },
+    {
+      "name": "ev_outcome",
+      "params": [
+        "i"
+      ],
+      "returns": "i64",
+      "meaning": "ok=1 controlled_error=2 hung=3 blocked=4, absent=0"
+    }
+  ],
+  "dataset_cid": "sha256:ce318fde73a435fbf507b5b9e2dc53344b0dd32de7366b0c800c0c887cb246b1",
+  "environment": "offline replay of the frozen file; no staging, no production",
+  "fixture": "S7.json",
+  "frozen_documents": {
+    "v1": {
+      "file": "M0-RR-auth-d1-2026-11-29.md",
+      "sha256": "1ef9723d30da89588ed672a3f686585a43f910030bdf938210952dac47466317"
+    },
+    "A1": {
+      "file": "M0-RR-auth-d1-2026-11-29-a1.md",
+      "sha256": "33695606a3a142e484b8f590a2b6b0ceb6e701f2d0c5db75b789555c03fb3c3e"
+    },
+    "I1": {
+      "file": "M0-RR-auth-d1-2026-11-29-i1.md",
+      "sha256": "6f7ee4a0e1635fdf55eb54822f4d49de2a4cad05102f837be59231700a4ddd1c"
+    },
+    "I2": {
+      "file": "M0-RR-auth-d1-2026-11-29-i2.md",
+      "sha256": "0b4ed3e0851a294e56e061ba633a8c0749677ccb2c71a7e4d5f8f1d65b7bd6a1"
+    },
+    "I3": {
+      "file": "M0-RR-auth-d1-2026-11-29-i3.md",
+      "sha256": "291f08313466fe962cf7ac7db3f73e3b4be8d1379acf05444bf67cdf79fb615f"
+    }
+  },
+  "scenario": "S7",
+  "implementation_interpretations": {
+    "ordering": "File order is the order (I1 section 1). The 0-based array index is used as the internal sequence number; no seq field exists or is added; nothing is sorted. 'Before' in R2 and 'first' anywhere means lower file index.",
+    "monotonicity": "M0 section 5 / I1 / I2: per source, stream=sut ts_ms must be non-decreasing in file order, else every rule and the scenario are unknown. Decided in checked mith (gate), not by admission; non-monotone traces are admitted (I2: S10 is not refused).",
+    "scenario_combination": "v1 section 4 / I2: unknown > fail > pass > not-applicable.",
+    "r1": "Terminal = first stream=sut call_finished/still_open with the same operation_id (file order). deadline_ms taken from the call_scheduled event; inclusive (elapsed_ms <= deadline_ms). call_finished within deadline whose outcome is not ok/controlled_error is not frozen in v1 -> unknown (v2 candidate).",
+    "r2": "I1 section 3: fail only for unreleased lock_held + next sign-in blocked. 'Next attempt is scheduled' = some event with attempt a+1 exists (cfg_next_attempt_mode=0). 'Corresponding lock_held' = lock_held whose operation_id equals the failed D1 call's (cfg_lock_match_mode=0); lock_held/lock_released counted only before the first event of attempt a+1. No cause codes.",
+    "r3": "Instances = analytics_fault/analytics_failed events, evaluated per attempt. A D1/provider failure in the attempt makes the instance not-applicable before the sign-in check; combinations outside the frozen cases are unknown.",
+    "detection": "I1 section 2: observation = first file-order event whose prefix makes the rule (or scenario) fail, reported only when the whole-trace verdict is fail; injection = the violating call's call_scheduled (R1), the unreleased lock_held (R2), the attempt's analytics_fault (R3); scenario uses the first failing rule (R1, R2, R3 order) at the observation prefix. latency = ts(observation) - ts(injection); unknown when either is absent or observation precedes injection. Never 0 by default."
+  },
+  "evaluator": {
+    "git_head": "4b922f2ebd914442a0c35174726dbdf00e9d0ace",
+    "evaluator_sources_clean": true,
+    "evaluator_source_sha256": {
+      "src/c0/eval.cljk": "0d3a82fe97717ae5ec6d6253174c293810aedeba2ed812a894e544f58beb8f80",
+      "src/c0/trace.cljk": "971cd819955f5eedbe92ae41db5debc0561dd6cf36311c33254e7be9b3e1adbf",
+      "src/c0/run.cljk": "55698e017b348fc05de500b1ec33cab163b35d5c57176875d56e22c9470b4f02"
+    },
+    "rule_module": {
+      "file": "bench/c0-m0-auth-d1/rules.module.json",
+      "sha256": "50720efa402f17fdd923fe7a1b6a1f6cb7e54b2aac2b7379c3473a03d04bc92a",
+      "module_name": "c0.m0_auth_d1.rules"
+    },
+    "runtime": {
+      "node": "v26.11.1",
+      "nbb_engine": "kotoba-lang/org-babashka-nbb",
+      "nbb_engine_commit": "829f0ba11016e925001d80e51f12848c4ad58112",
+      "executor": "c0.eval reference evaluator for mithril.module checked-v1 IR"
+    }
+  }
+}

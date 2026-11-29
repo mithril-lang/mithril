@@ -1,0 +1,360 @@
+{
+  "baseline": "v1 + A1 + I1 + I2 + I3",
+  "v2_candidates": [
+    {
+      "passage": "v1 section 5 R1: 'call_finished で、outcome が ok または controlled_error、かつ elapsed_ms <= deadline_ms なら...満たす' / 'elapsed_ms > deadline_ms なら違反'",
+      "gap": "call_finished within the deadline with outcome hung/blocked/absent is neither satisfying nor violating.",
+      "readings": [
+        "unknown (chosen; never pass)",
+        "violation"
+      ],
+      "affects_p0": false
+    },
+    {
+      "passage": "v1 section 5 R2: '失敗があった試行の次の試行がスケジュールに無いなら、R2 は not-applicable'",
+      "gap": "No attempt-scheduling event kind exists; 'scheduled' is not directly observable.",
+      "readings": [
+        "any event with attempt a+1 (chosen, cfg_next_attempt_mode=0)",
+        "a shim call_scheduled with attempt a+1 (mode 1; would make S3 R2 not-applicable)"
+      ],
+      "affects_p0": true
+    },
+    {
+      "passage": "v1 section 5 R2: '対応する lock_held があり、同じ operation_id の lock_released が無い'",
+      "gap": "'Corresponding' is not defined.",
+      "readings": [
+        "lock_held with the failed D1 call's operation_id (chosen, cfg_lock_match_mode=0)",
+        "any lock_held (mode 1)"
+      ],
+      "affects_p0": false
+    },
+    {
+      "passage": "v1 section 5 R2 (outcome cases)",
+      "gap": "Next sign-in outcome controlled_error/hung/absent is not covered.",
+      "readings": [
+        "unknown (chosen)"
+      ],
+      "affects_p0": false
+    },
+    {
+      "passage": "v1 section 5 R3",
+      "gap": "analytics_fault + sign-in ok without analytics_failed, and analytics_failed + blocked without analytics_fault, are not covered.",
+      "readings": [
+        "unknown (chosen; never pass)",
+        "pass for the first combination"
+      ],
+      "affects_p0": false
+    },
+    {
+      "passage": "v1 section 5 R2: 'シナリオに D1 の失敗が無いなら、R2 は not-applicable'",
+      "gap": "When a D1 call's R1 instance is unknown (no terminal), whether a D1 failure exists cannot be decided.",
+      "readings": [
+        "R2 unknown (chosen; v1 section 4: an event needed for the decision is missing)",
+        "R2 not-applicable"
+      ],
+      "affects_p0": false
+    },
+    {
+      "passage": "I1 section 2: '最初に、適用される規則の判定が fail で確定するイベント'",
+      "gap": "Under v1's unknown-over-fail combination a prefix fail can still become unknown on a longer trace; 'definite' is read as 'prefix verdict fail and whole-trace verdict fail'.",
+      "readings": [
+        "first prefix fail given whole-trace fail (chosen)"
+      ],
+      "affects_p0": false
+    },
+    {
+      "passage": "v1 section 9 detection_latency_ms for the scenario",
+      "gap": "Scenario-level injection when several rules fail is not specified.",
+      "readings": [
+        "first failing rule at the observation prefix in R1, R2, R3 order (chosen)"
+      ],
+      "affects_p0": false
+    }
+  ],
+  "mismatches": [],
+  "rows": [
+    {
+      "s": "S0",
+      "got": [
+        "pass",
+        "not-applicable",
+        "not-applicable",
+        "pass"
+      ],
+      "exp": [
+        "pass",
+        "not-applicable",
+        "not-applicable",
+        "pass"
+      ],
+      "lat": "unknown",
+      "wall": 478
+    },
+    {
+      "s": "S1",
+      "got": [
+        "fail",
+        "not-applicable",
+        "not-applicable",
+        "fail"
+      ],
+      "exp": [
+        "fail",
+        "not-applicable",
+        "not-applicable",
+        "fail"
+      ],
+      "lat": 1510,
+      "wall": 361
+    },
+    {
+      "s": "S2",
+      "got": [
+        "fail",
+        "not-applicable",
+        "not-applicable",
+        "fail"
+      ],
+      "exp": [
+        "fail",
+        "not-applicable",
+        "not-applicable",
+        "fail"
+      ],
+      "lat": 5010,
+      "wall": 622
+    },
+    {
+      "s": "S3",
+      "got": [
+        "pass",
+        "fail",
+        "not-applicable",
+        "fail"
+      ],
+      "exp": [
+        "pass",
+        "fail",
+        "not-applicable",
+        "fail"
+      ],
+      "lat": 1069,
+      "wall": 255
+    },
+    {
+      "s": "S4",
+      "got": [
+        "pass",
+        "pass",
+        "not-applicable",
+        "pass"
+      ],
+      "exp": [
+        "pass",
+        "pass",
+        "not-applicable",
+        "pass"
+      ],
+      "lat": "unknown",
+      "wall": 244
+    },
+    {
+      "s": "S5",
+      "got": [
+        "fail",
+        "not-applicable",
+        "not-applicable",
+        "fail"
+      ],
+      "exp": [
+        "fail",
+        "not-applicable",
+        "not-applicable",
+        "fail"
+      ],
+      "lat": 5010,
+      "wall": 428
+    },
+    {
+      "s": "S6",
+      "got": [
+        "pass",
+        "not-applicable",
+        "not-applicable",
+        "pass"
+      ],
+      "exp": [
+        "pass",
+        "not-applicable",
+        "not-applicable",
+        "pass"
+      ],
+      "lat": "unknown",
+      "wall": 179
+    },
+    {
+      "s": "S7",
+      "got": [
+        "pass",
+        "not-applicable",
+        "pass",
+        "pass"
+      ],
+      "exp": [
+        "pass",
+        "not-applicable",
+        "pass",
+        "pass"
+      ],
+      "lat": "unknown",
+      "wall": 227
+    },
+    {
+      "s": "S8",
+      "got": [
+        "not-applicable",
+        "not-applicable",
+        "fail",
+        "fail"
+      ],
+      "exp": [
+        "not-applicable",
+        "not-applicable",
+        "fail",
+        "fail"
+      ],
+      "lat": 10,
+      "wall": 179
+    },
+    {
+      "s": "S9",
+      "got": [
+        "pass",
+        "unknown",
+        "not-applicable",
+        "unknown"
+      ],
+      "exp": [
+        "pass",
+        "unknown",
+        "not-applicable",
+        "unknown"
+      ],
+      "lat": "unknown",
+      "wall": 253
+    },
+    {
+      "s": "S10",
+      "got": [
+        "unknown",
+        "unknown",
+        "unknown",
+        "unknown"
+      ],
+      "exp": [
+        "unknown",
+        "unknown",
+        "unknown",
+        "unknown"
+      ],
+      "lat": "unknown",
+      "wall": 264
+    }
+  ],
+  "gaps": [
+    {
+      "id": "G1",
+      "kind": "language",
+      "where": "src/mithril/module.cljk type!/check-expression",
+      "missing": "No collection (vector/list) or record type in the checked tier; a rule cannot take the trace as a value.",
+      "effect": "Option B: the host generates literal-table accessor functions per fixture (trace_len, ev_ts, ev_stream, ev_source, ev_kind, ev_op, ev_attempt, ev_deadline, ev_elapsed, ev_outcome). No verdict was degraded.",
+      "minimal_extension": "Record types and a bounded vector type (len, nth, fold) with emitter support (option A, M2)."
+    },
+    {
+      "id": "G2",
+      "kind": "runtime",
+      "where": "module-lower amu-source-v1 -> Amu compiler",
+      "missing": "Amu public CLI and seed/bootstrap amu-full-root (amu checkout 87ec570) refuse '[:sum Verdict ...]' (seed E2105 unsupported type '['); lower-native-text refuses sums by design (:mithril.module/amu-native-type). The checked tier also has no host-import construct, so declared host imports cannot be bound on that path.",
+      "effect": "The checked IR is executed by bench/c0-m0-auth-d1/src/c0/eval.cljk (generic, fuel/depth bounded, refuses inexact i64). Its integer kernel (cmp_le) is differentially checked against Amu native code (see amu-differential.json when present).",
+      "minimal_extension": "Amu frontend support for the module-lower sum spelling (variant-new / variant-tag), or a module-lower native profile encoding sums as i64 tags; plus a checked declaration form for read-only i64 host imports."
+    },
+    {
+      "id": "G3",
+      "kind": "language",
+      "where": "src/mithril/module.cljk intrinsic-signatures",
+      "missing": "No ordering intrinsic (lt/le) on i64 and no specified overflow behaviour for add/sub/mul.",
+      "effect": "Order is decided by exact equality search (cmp_le) over |b-a| <= 65535 (3-level search, nesting depth <= 128); outside that bound the comparison is unknown and the dependent verdict becomes unknown (never pass). All P0 comparisons are within the bound (max |delta| 5000).",
+      "minimal_extension": "An 'lt'/'le' intrinsic {:params [:i64 :i64] :returns :bool} and a stated overflow rule (trap or wrap)."
+    },
+    {
+      "id": "G4",
+      "kind": "runtime",
+      "where": "module budgets (4096 nodes per module)",
+      "missing": "The node budget is shared by rule code and accessor tables; accessor tables grow linearly with events.",
+      "effect": "None for P0 (<= 14 events). Larger traces would need chunked evaluation or option A.",
+      "minimal_extension": "Option A, or a per-import data channel outside the expression budget."
+    },
+    {
+      "id": "G5",
+      "kind": "surface",
+      "where": "src/mithril/form.cljk",
+      "missing": "Form text has no spelling for SumType / EnumCase / VariantMatch.",
+      "effect": "The rule module is committed as its JSON module document (rules.module.json), generated by src/c0/rules.cljk.",
+      "minimal_extension": "Form tags for mithril/sum-type, mithril/enum-case, mithril/variant-match."
+    }
+  ],
+  "frozen_documents": {
+    "v1": {
+      "file": "M0-RR-auth-d1-2026-11-29.md",
+      "sha256": "1ef9723d30da89588ed672a3f686585a43f910030bdf938210952dac47466317"
+    },
+    "A1": {
+      "file": "M0-RR-auth-d1-2026-11-29-a1.md",
+      "sha256": "33695606a3a142e484b8f590a2b6b0ceb6e701f2d0c5db75b789555c03fb3c3e"
+    },
+    "I1": {
+      "file": "M0-RR-auth-d1-2026-11-29-i1.md",
+      "sha256": "6f7ee4a0e1635fdf55eb54822f4d49de2a4cad05102f837be59231700a4ddd1c"
+    },
+    "I2": {
+      "file": "M0-RR-auth-d1-2026-11-29-i2.md",
+      "sha256": "0b4ed3e0851a294e56e061ba633a8c0749677ccb2c71a7e4d5f8f1d65b7bd6a1"
+    },
+    "I3": {
+      "file": "M0-RR-auth-d1-2026-11-29-i3.md",
+      "sha256": "291f08313466fe962cf7ac7db3f73e3b4be8d1379acf05444bf67cdf79fb615f"
+    }
+  },
+  "total_wall_ms": 10610,
+  "metrics": {
+    "authoring_minutes": "·",
+    "healthy_unknown": 0,
+    "false_positive_count": 0,
+    "diagnostic_detection_per_arm_non_unknown": "5/9",
+    "detection_count": 5,
+    "miss_unknown": 0,
+    "detection_per_9": "5/9",
+    "incomplete_as_pass": 0,
+    "detection_per_11": "5/11"
+  },
+  "evaluator": {
+    "git_head": "4b922f2ebd914442a0c35174726dbdf00e9d0ace",
+    "evaluator_sources_clean": true,
+    "evaluator_source_sha256": {
+      "src/c0/eval.cljk": "0d3a82fe97717ae5ec6d6253174c293810aedeba2ed812a894e544f58beb8f80",
+      "src/c0/trace.cljk": "971cd819955f5eedbe92ae41db5debc0561dd6cf36311c33254e7be9b3e1adbf",
+      "src/c0/run.cljk": "55698e017b348fc05de500b1ec33cab163b35d5c57176875d56e22c9470b4f02"
+    },
+    "rule_module": {
+      "file": "bench/c0-m0-auth-d1/rules.module.json",
+      "sha256": "50720efa402f17fdd923fe7a1b6a1f6cb7e54b2aac2b7379c3473a03d04bc92a",
+      "module_name": "c0.m0_auth_d1.rules"
+    },
+    "runtime": {
+      "node": "v26.11.1",
+      "nbb_engine": "kotoba-lang/org-babashka-nbb",
+      "nbb_engine_commit": "829f0ba11016e925001d80e51f12848c4ad58112",
+      "executor": "c0.eval reference evaluator for mithril.module checked-v1 IR"
+    }
+  }
+}
