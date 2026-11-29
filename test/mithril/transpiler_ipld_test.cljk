@@ -136,3 +136,52 @@
     (is (= :mithril.transpiler-rust/tier-b (:mithril/error error)))
     (is (= :mithril.transpiler-rust/tier-b (:mithril/error error2)))
     (is (= :B (:tier error)) "error explicitly marks Tier B, not a Tier A artifact")))
+
+;;; i64 literals are IPLD ints (docs/language/spec/ipld-identity.md §3 and §7:
+;;; "Integer literals use IPLD int (§3). Decimal strings are not used for
+;;; integers."). DAG-CBOR major type 0/1, shortest form, exact over the full
+;;; signed 64-bit range. Expected bytes are the RFC 8949 encodings.
+
+(def ^:private i64-cases
+  [["0" [0x00]]
+   ["1" [0x01]]
+   ["-1" [0x20]]
+   ["23" [0x17]]
+   ["24" [0x18 0x18]]
+   ["-25" [0x38 0x18]]
+   ["256" [0x19 0x01 0x00]]
+   ["9007199254740991" [0x1b 0x00 0x1f 0xff 0xff 0xff 0xff 0xff 0xff]]    ; 2^53-1
+   ["9007199254740992" [0x1b 0x00 0x20 0x00 0x00 0x00 0x00 0x00 0x00]]    ; 2^53
+   ["9007199254740993" [0x1b 0x00 0x20 0x00 0x00 0x00 0x00 0x00 0x01]]    ; 2^53+1
+   ["-9007199254740991" [0x3b 0x00 0x1f 0xff 0xff 0xff 0xff 0xff 0xfe]]   ; -(2^53-1)
+   ["-9007199254740992" [0x3b 0x00 0x1f 0xff 0xff 0xff 0xff 0xff 0xff]]   ; -2^53
+   ["-9007199254740993" [0x3b 0x00 0x20 0x00 0x00 0x00 0x00 0x00 0x00]]   ; -(2^53+1)
+   ["9223372036854775807" [0x1b 0x7f 0xff 0xff 0xff 0xff 0xff 0xff 0xff]] ; i64 max
+   ["-9223372036854775808" [0x3b 0x7f 0xff 0xff 0xff 0xff 0xff 0xff 0xff]]]) ; i64 min
+
+(defn- i64-literal-text [decimal]
+  (str "(mithril/module :name \"t.i64\" :exports [\"main\"] :functions [(mithril/function :name \"main\" :params [] :returns \"i64\" :body (mithril/literal :datatype \"i64\" :value \"" decimal "\"))])"))
+
+(defn- literal-of [node] (get-in node ["functions" 0 "body" "value"]))
+
+(deftest tier-a-i64-literals-are-ipld-ints-not-decimal-strings
+  (doseq [[decimal expected-bytes] i64-cases]
+    (let [result (tier-a/transpile-text (i64-literal-text decimal))
+          value (literal-of (:node result))
+          decoded (ipld/decode (:bytes result))
+          reblocked (ipld/node->block decoded)]
+      (is (not (string? value)) (str decimal " must not be a decimal string (spec §7)"))
+      (is (= decimal (str value)) (str decimal " is exact in the node"))
+      (is (= expected-bytes (mapv #(bit-and % 0xff) (ipld/encode value)))
+          (str decimal " encodes as a shortest-form DAG-CBOR int"))
+      (is (= decimal (str (literal-of decoded))) (str decimal " decodes exactly"))
+      (is (= (vec (:bytes result)) (vec (:bytes reblocked)))
+          (str decimal " re-encodes to identical bytes"))
+      (is (= (:cid result) (:cid reblocked)) (str decimal " CID is stable across decode/encode"))
+      (is (= (:cid result) (:cid (tier-a/transpile-text (i64-literal-text decimal))))
+          (str decimal " CID is deterministic")))))
+
+(deftest tier-a-i64-distinct-values-have-distinct-cids
+  ;; Neighbours across the 2^53 and i64 boundaries must not collide (no rounding).
+  (let [cids (mapv (comp :cid tier-a/transpile-text i64-literal-text first) i64-cases)]
+    (is (= (count cids) (count (set cids))))))
