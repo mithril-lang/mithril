@@ -11,8 +11,8 @@
      :write   (fn [model opts] text)     ; canonical → format
      :read    (fn [text opts] model)}    ; format → canonical (fail closed)
 
-  `opts` carries `:prefixes` (subject namespace table). To add a format
-  (MITHRIL-2897), implement these three functions and `register` it; the
+  `opts` carries `:prefixes` (subject namespace table). To add a format,
+  implement these three functions and `register` it; the
   round-trip suite (test/ofb/roundtrip_test.cljk) runs every registered
   converter over every gold subject."
   (:require [ofb.sform :as sf]
@@ -23,7 +23,15 @@
             [ofb.turtle :as ttl]
             [ofb.ofn :as ofn]
             [ofb.jsonld :as jsonld]
-            [ofb.datalog :as dl]))
+            [ofb.datalog :as dl]
+            [ofb.nquads :as nq]
+            [ofb.rdfxml :as rdfxml]
+            [ofb.edn :as edn]
+            [ofb.manchester :as man]
+            [ofb.markdown :as md]
+            [ofb.obo :as obo]
+            [ofb.linkml :as linkml]
+            [ofb.clif :as clif]))
 
 (defn- whole [m] {:model (model/normalize m) :out-of-scope []})
 
@@ -88,10 +96,99 @@
    :write (fn [m opts] (mv2/write-document m {:sugar? true :prefixes (:prefixes opts)}))
    :read (fn [text opts] (mv2/read-document text {:sugar? true :prefixes (:prefixes opts)}))})
 
+(defn- declarations [axioms]
+  (reduce (fn [m ax] (if (= 'Declaration (sf/head ax))
+                       (update m (owl/entity-iri (second ax)) (fnil conj #{}) (first (second ax))) m))
+          {} axioms))
+
+(defn- fragment-scope
+  "Scope of a format that expresses a fragment of the ontology: `normalize`
+  rewrites an axiom into the axioms the format states for it, `ok?` takes
+  an axiom and the declaration map. Residual RDF is kept only if `residual?`."
+  [normalize ok? residual?]
+  (fn [m]
+    (let [n (model/normalize m)
+          decls (declarations (:axioms n))
+          parts (map (fn [ax] [ax (map owl/canonical-expr (normalize ax))]) (:axioms n))
+          in (sf/sort-dedup (filter #(ok? % decls) (mapcat second parts)))
+          out (sf/sort-dedup (map first (filter (fn [[_ ns]] (not-every? #(ok? % decls) ns)) parts)))]
+      {:model (model/make (:iri n) in (if residual? (:residual n) []))
+       :out-of-scope (into (mapv (fn [a] {:kind :axiom :axiom (sf/print-term a)}) out)
+                           (when-not residual?
+                             (map (fn [l] {:kind :residual-quad :nquad l}) (model/residual-lines n))))})))
+
+(def n-quads
+  {:id "nquads"
+   :scope whole
+   :write (fn [m _] (nq/write (model/rdf-view m)))
+   :read (fn [text _] (model/from-rdf (nq/parse text)))})
+
+(def rdf-xml
+  {:id "rdfxml"
+   :scope whole
+   :write (fn [m opts] (rdfxml/write (model/rdf-view m) opts))
+   :read (fn [text _] (model/from-rdf (rdfxml/parse text)))})
+
+(def plain-edn
+  {:id "edn"
+   :scope whole
+   :write (fn [m opts] (edn/write (model/normalize m) opts))
+   :read (fn [text _] (let [{:keys [iri axioms triples]} (edn/parse text)]
+                        (model/from-rdf (into (owl/->rdf {:iri iri :axioms axioms}) triples))))})
+
+(def manchester
+  {:id "manchester"
+   :scope (fragment-scope vector man/expressible? false)
+   :write (fn [m opts] (man/write (model/normalize m) opts))
+   :read (fn [text _] (let [{:keys [iri axioms]} (man/parse text)]
+                        (model/from-rdf (owl/->rdf {:iri iri :axioms axioms}))))})
+
+(def markdown
+  {:id "markdown"
+   :scope (fragment-scope vector man/expressible? true)
+   :write (fn [m opts] (let [n (model/normalize m)]
+                         (md/write n (when (seq (:residual n)) (ttl/write (:residual n) opts)) opts)))
+   :read (fn [text _] (let [{:keys [manchester turtle]} (md/parse text)
+                            {:keys [iri axioms]} (man/parse manchester)]
+                        (model/from-rdf (into (owl/->rdf {:iri iri :axioms axioms})
+                                              (when turtle (ttl/parse turtle))))))})
+
+(def obo-format
+  {:id "obo"
+   :scope (fragment-scope obo/normalize obo/expressible? false)
+   :write (fn [m opts] (obo/write (model/normalize m) opts))
+   :read (fn [text _] (let [{:keys [iri axioms]} (obo/parse text)] (model/make iri axioms [])))})
+
+(def link-ml
+  {:id "linkml"
+   :scope (fn [m]
+            (let [n (model/normalize m)
+                  {:keys [in out]} (linkml/scope (:axioms n))]
+              {:model (model/make (:iri n) in [])
+               :out-of-scope (into (mapv (fn [a] {:kind :axiom :axiom (sf/print-term a)}) out)
+                                   (map (fn [l] {:kind :residual-quad :nquad l}) (model/residual-lines n)))}))
+   :write (fn [m opts] (linkml/write (model/normalize m) opts))
+   :read (fn [text _] (let [{:keys [iri axioms]} (linkml/parse text)] (model/make iri axioms [])))})
+
+(def common-logic
+  {:id "clif"
+   :scope (fn [m]
+            (let [n (model/normalize m)
+                  {:keys [in out]} (clif/scope (:axioms n))]
+              {:model (model/make (:iri n) in [])
+               :out-of-scope (into (mapv (fn [a] {:kind :axiom :axiom (sf/print-term a)}) out)
+                                   (map (fn [l] {:kind :residual-quad :nquad l}) (model/residual-lines n)))}))
+   :write (fn [m opts] (clif/write (model/normalize m) opts))
+   :read (fn [text _] (let [{:keys [iri axioms]} (clif/parse text)] (model/make iri axioms [])))})
+
 (def registry
-  (atom (into {} (map (juxt :id identity)) [turtle owl-functional json-ld datalog m-v1 m-v2c m-v2s])))
+  (atom (into {} (map (juxt :id identity))
+              [turtle owl-functional json-ld datalog m-v1 m-v2c m-v2s
+               manchester rdf-xml n-quads common-logic obo-format link-ml plain-edn markdown])))
 
 (def phase-1-ids ["turtle" "owl-functional" "jsonld" "datalog" "m-v1" "m-v2c" "m-v2s"])
+(def phase-2-ids ["manchester" "rdfxml" "nquads" "clif" "obo" "linkml" "edn" "markdown"])
+(def all-ids (into phase-1-ids phase-2-ids))
 
 (defn register [converter] (swap! registry assoc (:id converter) converter))
 (defn converter [id] (or (get @registry id) (sf/refuse! :ofb.formats/unknown-condition (str "No converter " id) {})))

@@ -27,15 +27,19 @@
    "jev-decision-v2" {"owl-functional" {:residual-quads 74}
                       "datalog" {:residual-quads 74 :axioms []}}})
 
-(deftest phase-1-registry
-  (is (= (set formats/phase-1-ids) (set (keys @formats/registry)))))
+(deftest registry
+  (is (= (set formats/all-ids) (set (keys @formats/registry))))
+  (is (= 15 (count formats/all-ids))))
 
 (deftest roundtrips
   (doseq [{:keys [subject opts]} u/subjects
-          id formats/phase-1-ids]
+          id formats/all-ids]
     (testing (str subject " × " id)
       (let [g (u/gold subject)
             {:keys [ok? diff out-of-scope]} (formats/roundtrip id g opts)
+            _ (println "OOS" subject id (count (filter #(= :residual-quad (:kind %)) out-of-scope))
+                       (pr-str (sort (map #(str (sf/head (first (sf/read-terms (:axiom %)))))
+                                          (filter #(= :axiom (:kind %)) out-of-scope)))))
             expected-out (get-in declared-out-of-scope [subject id] {:residual-quads 0 :axioms []})]
         (is ok? (pr-str diff))
         (is (= (:residual-quads expected-out 0) (count (filter #(= :residual-quad (:kind %)) out-of-scope))))
@@ -46,7 +50,7 @@
 (deftest gold-is-format-independent
   (testing "every condition's rendering of the gold reads back to the same identity"
     (doseq [{:keys [subject opts]} u/subjects
-            id ["turtle" "jsonld" "m-v1" "m-v2c" "m-v2s"]]
+            id ["turtle" "jsonld" "m-v1" "m-v2c" "m-v2s" "rdfxml" "nquads" "edn" "markdown"]]
       (let [g (u/gold subject)
             {:keys [actual]} (formats/roundtrip id g opts)]
         (is (= (model/identity-of g) (model/identity-of actual)) (str subject " " id))))))

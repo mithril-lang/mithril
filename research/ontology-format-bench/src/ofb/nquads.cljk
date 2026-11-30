@@ -1,0 +1,16 @@
+(ns ofb.nquads
+  "N-Quads 1.1 condition: the vendored `nquads.core` reader and the
+  canonical N-Quads serialization (RDFC-1.0 labels, code point order), the
+  same text `graph-digest` hashes. Same shape as M-v2c's `(quad …)` list.
+  The ontology must sit in the default graph (ofb.owl/from-rdf)."
+  (:require [ofb.sform :as sf]
+            [ofb.rdf :as r]))
+
+(defn parse [text]
+  (try (r/parse-nquads text)
+       (catch :default e
+         (if (sf/error-code e) (throw e)
+             (sf/refuse! :ofb.nquads/syntax (str "N-Quads syntax error: " (ex-message e))
+                         {:cause (pr-str (ex-data e))})))))
+
+(defn write [qs] (r/nquads qs))

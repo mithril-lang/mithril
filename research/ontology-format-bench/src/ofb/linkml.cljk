@@ -1,0 +1,313 @@
+(ns ofb.linkml
+  "LinkML schema condition (YAML), with a bench-owned LinkML → OWL mapping
+  close to `gen-owl`:
+
+      id: https://…/pizza-slice
+      name: pizza-slice
+      prefixes: {pizza: http://…#, linkml: https://w3id.org/linkml/}
+      imports: [linkml:types]
+      classes:
+        Margherita:                       Declaration(Class pizza:Margherita)
+          class_uri: pizza:Margherita
+          title: Margherita               rdfs:label (xsd:string)
+          is_a: NamedPizza                SubClassOf(named named)
+          mixins: [Other]                 further named superclasses
+          disjoint_with: [X]              DisjointClasses
+      slots:
+        hasTopping:                       Declaration(ObjectProperty) when the
+          slot_uri: pizza:hasTopping      range is a class, DataProperty when
+          domain: Pizza                   it is a LinkML type
+          range: PizzaTopping             (string, integer, boolean, decimal,
+          is_a: hasIngredient              float, double, date, datetime)
+          inverse: isToppingOf
+          transitive: true                (symmetric, asymmetric, reflexive, irreflexive)
+          multivalued: false              Functional (bench mapping)
+
+  `range: Any` marks an object property with no range axiom; a slot with no
+  `range` is a data property with no range axiom (LinkML's `default_range`
+  is string). LinkML has no
+  individuals, restrictions, equivalences, unions, property chains or
+  language tags, and a slot has one domain and one range, so those axioms
+  are out of scope (`expressible?`). The YAML layer reads the block / flow
+  subset this mapping needs; other YAML is refused (`:ofb.linkml/yaml`).
+  Mapping errors: `:ofb.linkml/unsupported`, `:ofb.linkml/unknown-element`."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]))
+
+(def rdfs-label (str r/rdfs "label"))
+
+(def types
+  {"string" (str r/xsd "string") "integer" (str r/xsd "integer") "boolean" (str r/xsd "boolean")
+   "decimal" (str r/xsd "decimal") "float" (str r/xsd "float") "double" (str r/xsd "double")
+   "date" (str r/xsd "date") "datetime" (str r/xsd "dateTime")})
+(def type-names (into {} (map (fn [[k v]] [v k])) types))
+
+(def characteristic-keys
+  {'TransitiveObjectProperty "transitive" 'SymmetricObjectProperty "symmetric"
+   'AsymmetricObjectProperty "asymmetric" 'ReflexiveObjectProperty "reflexive"
+   'IrreflexiveObjectProperty "irreflexive"})
+
+;; ── YAML subset ──────────────────────────────────────────────────────────────
+
+(defn- yaml! [msg] (sf/refuse! :ofb.linkml/yaml msg))
+
+(defn- scalar [s]
+  (let [s (str/trim s)]
+    (cond
+      (re-matches #"\"(?:[^\"\\\\]|\\\\.)*\"" s) (js/JSON.parse s)
+      (re-matches #"'(?:[^']|'')*'" s) (str/replace (subs s 1 (dec (count s))) "''" "'")
+      (= s "true") true
+      (= s "false") false
+      (re-matches #"-?[0-9]+" s) (js/parseInt s 10)
+      (re-find #"^[\[{&*!|>%@`]" s) (yaml! (str "Unsupported YAML scalar: " s))
+      :else s)))
+
+(defn- flow-list [s]
+  (let [inner (str/trim (subs s 1 (dec (count s))))]
+    (if (str/blank? inner) [] (mapv scalar (str/split inner #"\s*,\s*")))))
+
+(defn- flow-map [s]
+  (let [inner (str/trim (subs s 1 (dec (count s))))]
+    (if (str/blank? inner) {}
+        (into {} (map (fn [kv] (let [i (str/index-of kv ": ")]
+                                 (when-not i (yaml! (str "Bad flow map entry: " kv)))
+                                 [(str/trim (subs kv 0 i)) (scalar (subs kv (+ i 2)))]))
+                      (str/split inner #"\s*,\s*"))))))
+
+(defn- value-of [s]
+  (let [s (str/trim s)]
+    (cond (and (str/starts-with? s "[") (str/ends-with? s "]")) (flow-list s)
+          (and (str/starts-with? s "{") (str/ends-with? s "}")) (flow-map s)
+          :else (scalar s))))
+
+(defn parse-yaml
+  "The block-map / block-list / flow-list / scalar subset of YAML 1.2."
+  [text]
+  (let [lines (->> (str/split-lines (str text))
+                   (map #(str/replace % #"\s+#.*$" ""))
+                   (remove #(or (str/blank? %) (str/starts-with? (str/trim %) "#") (= (str/trim %) "---")))
+                   (mapv (fn [l]
+                           (when (re-find #"^\s*\t" l) (yaml! "Tabs are not YAML indentation"))
+                           [(count (re-find #"^ *" l)) (str/trim l)])))
+        n (count lines)]
+    (letfn [(block [i indent]
+              ;; returns [value next-i]
+              (let [[ind t] (lines i)]
+                (if (str/starts-with? t "- ")
+                  (loop [i i out []]
+                    (if (and (< i n) (= indent (first (lines i))) (str/starts-with? (second (lines i)) "- "))
+                      (recur (inc i) (conj out (value-of (subs (second (lines i)) 2))))
+                      [out i]))
+                  (loop [i i out {}]
+                    (if (and (< i n) (= indent (first (lines i))))
+                      (let [t (second (lines i))
+                            j (or (str/index-of t ": ") (when (str/ends-with? t ":") (dec (count t))))
+                            _ (when-not j (yaml! (str "Expected key: value, got " t)))
+                            k (str (scalar (subs t 0 j))) v (str/trim (subs t (inc j)))]
+                        (when (contains? out k) (yaml! (str "Duplicate key " k)))
+                        (if (str/blank? v)
+                          (if (and (< (inc i) n) (or (> (first (lines (inc i))) indent)
+                                                     (and (= indent (first (lines (inc i))))
+                                                          (str/starts-with? (second (lines (inc i))) "- "))))
+                            (let [[val nxt] (block (inc i) (first (lines (inc i))))] (recur nxt (assoc out k val)))
+                            (recur (inc i) (assoc out k nil)))
+                          (recur (inc i) (assoc out k (value-of v)))))
+                      (do (when (and (< i n) (> (first (lines i)) indent)) (yaml! (str "Bad indentation at: " (second (lines i)))))
+                          [out i]))))))]
+      (if (zero? n) {}
+          (let [[v i] (block 0 (first (lines 0)))]
+            (when (< i n) (yaml! (str "Unparsed YAML from: " (second (lines i)))))
+            v)))))
+
+(defn- yaml-scalar [v]
+  (cond
+    (boolean? v) (str v)
+    (number? v) (str v)
+    (or (re-find #"^[\s\[\]{}&*!|>%@`'\"#,?:-]|:\s|\s#|\s$" v) (#{"true" "false" "null" "~" ""} v)
+        (re-matches #"-?[0-9.]+" v))
+    (js/JSON.stringify v)
+    :else v))
+
+;; ── scope ────────────────────────────────────────────────────────────────────
+
+(defn- declared [axioms]
+  (reduce (fn [m ax] (if (= 'Declaration (sf/head ax))
+                       (update m (owl/entity-iri (second ax)) (fnil conj #{}) (first (second ax))) m))
+          {} axioms))
+
+(defn expressible?
+  "Context-free part of the scope; `scope` adds the one-domain / one-range /
+  one-label limits."
+  [ax decls]
+  (let [h (sf/head ax) a (vec (rest ax))
+        d? (fn [t kind] (and (= kind (sf/head t)) (contains? (get decls (owl/entity-iri t)) kind)))
+        cls? #(and (= 'Class (sf/head %)) (not= (str r/owl "Thing") (owl/entity-iri %)))]
+    (case h
+      Declaration (#{'Class 'ObjectProperty 'DataProperty} (first (a 0)))
+      SubClassOf (and (d? (a 0) 'Class) (cls? (a 1)))
+      DisjointClasses (and (= 2 (count a)) (d? (a 0) 'Class) (cls? (a 1)))
+      SubObjectPropertyOf (and (d? (a 0) 'ObjectProperty) (d? (a 1) 'ObjectProperty))
+      SubDataPropertyOf (and (d? (a 0) 'DataProperty) (d? (a 1) 'DataProperty))
+      InverseObjectProperties (and (d? (a 0) 'ObjectProperty) (d? (a 1) 'ObjectProperty))
+      ObjectPropertyDomain (and (d? (a 0) 'ObjectProperty) (cls? (a 1)) (d? (a 1) 'Class))
+      DataPropertyDomain (and (d? (a 0) 'DataProperty) (cls? (a 1)) (d? (a 1) 'Class))
+      ObjectPropertyRange (and (d? (a 0) 'ObjectProperty) (cls? (a 1)) (d? (a 1) 'Class))
+      DataPropertyRange (and (d? (a 0) 'DataProperty) (contains? type-names (owl/entity-iri (a 1))))
+      (TransitiveObjectProperty SymmetricObjectProperty AsymmetricObjectProperty ReflexiveObjectProperty
+       IrreflexiveObjectProperty FunctionalObjectProperty) (d? (a 0) 'ObjectProperty)
+      FunctionalDataProperty (d? (a 0) 'DataProperty)
+      AnnotationAssertion (and (= rdfs-label (owl/entity-iri (a 0)))
+                               (seq (filter #{'Class 'ObjectProperty 'DataProperty} (get decls (sf/iri-value (a 1)))))
+                               (= 'lit (sf/head (a 2))) (sf/iri? (nth (a 2) 2)) (= r/xsd-string (sf/iri-value (nth (a 2) 2))))
+      false)))
+
+(defn scope
+  "`{:in [axiom…] :out [axiom…]}`."
+  [axioms]
+  (let [axioms (sf/sort-dedup (map owl/canonical-expr axioms))
+        decls (declared axioms)
+        candidates (filter #(expressible? % decls) axioms)
+        ;; one domain, one range and one title per element: keep the first in §2.3 order
+        slot-key (fn [ax] (case (sf/head ax)
+                            (ObjectPropertyDomain DataPropertyDomain) [:domain (owl/entity-iri (second ax))]
+                            (ObjectPropertyRange DataPropertyRange) [:range (owl/entity-iri (second ax))]
+                            AnnotationAssertion [:title (sf/iri-value (nth ax 2))]
+                            nil))
+        in (reduce (fn [[acc seen] ax]
+                     (let [k (slot-key ax)]
+                       (if (and k (contains? seen k)) [acc seen] [(conj acc ax) (if k (conj seen k) seen)])))
+                   [[] #{}] candidates)
+        in (first in)
+        in-set (set (map sf/print-term in))]
+    {:in in :out (vec (remove #(contains? in-set (sf/print-term %)) axioms))}))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(defn write
+  "`{:iri :axioms}` (in scope) → LinkML YAML. Element names are the IRIs'
+  local names; a clash is inexpressible (`:ofb.linkml/name-clash`)."
+  [{:keys [iri axioms]} {:keys [prefixes]}]
+  (let [axioms (sf/sort-dedup (map owl/canonical-expr axioms))
+        decls (declared axioms)
+        local (fn [s] (second (re-find #"([A-Za-z_][A-Za-z0-9_\-]*)$" s)))
+        names (reduce (fn [m [s _]] (let [nm (or (local s) (sf/refuse! :ofb.linkml/name-clash (str "No local name in " s) {}))]
+                                      (when (some #(= nm %) (vals m)) (sf/refuse! :ofb.linkml/name-clash (str "Two elements named " nm) {}))
+                                      (assoc m s nm)))
+                      {} (sort decls))
+        nm (fn [t] (names (owl/entity-iri t)))
+        curie (fn [s] (or (r/short-iri prefixes s) s))
+        about (fn [s] (filter (fn [ax] (let [a (second ax)]
+                                         (if (sf/iri? a) (= s (sf/iri-value a))
+                                             (and (seq? a) (sf/iri? (second a)) (= s (owl/entity-iri a))))))
+                              axioms))
+        label (fn [s] (some (fn [ax] (when (and (= 'AnnotationAssertion (sf/head ax)) (= s (sf/iri-value (nth ax 2))))
+                                       (second (nth ax 3))))
+                            axioms))
+        cls-entries
+        (for [s (sort (keep (fn [[s ks]] (when (contains? ks 'Class) s)) decls))]
+          (let [as (about s)
+                supers (map #(nm (nth % 2)) (filter #(= 'SubClassOf (sf/head %)) as))
+                disj (map #(nm (nth % 2)) (filter #(= 'DisjointClasses (sf/head %)) as))
+                title (label s)]
+            (str "  " (names s) ":\n    class_uri: " (yaml-scalar (curie s))
+                 (when title (str "\n    title: " (yaml-scalar title)))
+                 (when (seq supers) (str "\n    is_a: " (yaml-scalar (first supers))))
+                 (when (next supers) (str "\n    mixins: [" (str/join ", " (map yaml-scalar (rest supers))) "]"))
+                 (when (seq disj) (str "\n    disjoint_with: [" (str/join ", " (map yaml-scalar disj)) "]")))))
+        slot-entries
+        (for [s (sort (keep (fn [[s ks]] (when (or (contains? ks 'ObjectProperty) (contains? ks 'DataProperty)) s)) decls))]
+          (let [as (about s)
+                data? (contains? (get decls s) 'DataProperty)
+                find1 (fn [hs] (first (filter #(contains? hs (sf/head %)) as)))
+                dom (find1 #{'ObjectPropertyDomain 'DataPropertyDomain})
+                rng (find1 #{'ObjectPropertyRange 'DataPropertyRange})
+                sup (find1 #{'SubObjectPropertyOf 'SubDataPropertyOf})
+                inv (find1 #{'InverseObjectProperties})
+                fun (find1 #{'FunctionalObjectProperty 'FunctionalDataProperty})
+                title (label s)]
+            (str "  " (names s) ":\n    slot_uri: " (yaml-scalar (curie s))
+                 (when title (str "\n    title: " (yaml-scalar title)))
+                 (when dom (str "\n    domain: " (yaml-scalar (nm (nth dom 2)))))
+                 (cond
+                   rng (str "\n    range: " (yaml-scalar (if data? (type-names (owl/entity-iri (nth rng 2))) (nm (nth rng 2)))))
+                   data? ""
+                   :else "\n    range: Any")
+                 (when sup (str "\n    is_a: " (yaml-scalar (nm (nth sup 2)))))
+                 (when inv (str "\n    inverse: " (yaml-scalar (nm (nth inv 2)))))
+                 (str/join "" (for [[h k] (sort-by val characteristic-keys)
+                                    :when (find1 #{h})]
+                                (str "\n    " k ": true")))
+                 (when fun "\n    multivalued: false"))))]
+    (str "id: " (yaml-scalar (or iri "https://mithril.fund/research/ontology-format-bench/unnamed"))
+         "\nname: bench_schema"
+         "\nprefixes:\n  linkml: https://w3id.org/linkml/"
+         (str/join "" (for [[p ns] (sort prefixes)] (str "\n  " p ": " (yaml-scalar ns))))
+         "\nimports:\n  - linkml:types"
+         "\nclasses:\n  Any:\n    class_uri: linkml:Any"
+         (when (seq cls-entries) (str "\n" (str/join "\n" cls-entries)))
+         (when (seq slot-entries) (str "\nslots:\n" (str/join "\n" slot-entries)))
+         "\n")))
+
+;; ── reader ───────────────────────────────────────────────────────────────────
+
+(defn- unsupported! [msg] (sf/refuse! :ofb.linkml/unsupported msg {}))
+
+(defn parse
+  "LinkML YAML → `{:iri … :axioms […]}`."
+  [text]
+  (let [doc (parse-yaml text)
+        _ (when-not (map? doc) (unsupported! "A schema is a YAML map"))
+        _ (when-let [bad (seq (remove #{"id" "name" "prefixes" "imports" "classes" "slots" "default_prefix"
+                                        "default_range" "title" "description" "types" "enums"} (keys doc)))]
+            (unsupported! (str "Schema keys outside the bench mapping: " (str/join ", " bad))))
+        _ (when (seq (get doc "enums")) (unsupported! "Enums are outside the bench mapping"))
+        _ (when (seq (get doc "types")) (unsupported! "Custom types are outside the bench mapping"))
+        prefixes (or (get doc "prefixes") {})
+        expand (fn [c] (let [i (str/index-of (str c) ":")
+                             p (when i (subs c 0 i))]
+                         (cond (and p (contains? prefixes p)) (str (prefixes p) (subs c (inc i)))
+                               (and i (re-find #"^[A-Za-z][A-Za-z0-9+.\-]*://" c)) c
+                               :else (unsupported! (str "Cannot expand " c)))))
+        classes (or (get doc "classes") {})
+        slots (or (get doc "slots") {})
+        class-iri (into {} (keep (fn [[k v]] (when-not (= k "Any")
+                                               [k (expand (or (get v "class_uri") (unsupported! (str "Class " k " needs class_uri"))))]))
+                                 classes))
+        slot-iri (into {} (map (fn [[k v]] [k (expand (or (get v "slot_uri") (unsupported! (str "Slot " k " needs slot_uri"))))]) slots))
+        c (fn [n] (owl/entity 'Class (or (class-iri n) (sf/refuse! :ofb.linkml/unknown-element (str "Unknown class " n) {:name n}))))
+        data-slot? (fn [n] (let [rng (get-in slots [n "range"])] (or (nil? rng) (contains? types rng))))
+        sl (fn [n] (owl/entity (if (data-slot? n) 'DataProperty 'ObjectProperty)
+                               (or (slot-iri n) (sf/refuse! :ofb.linkml/unknown-element (str "Unknown slot " n) {:name n}))))
+        label (fn [s t] (list 'AnnotationAssertion (owl/entity 'AnnotationProperty rdfs-label) (sf/iri s) (list 'lit (str t) (sf/iri r/xsd-string))))
+        as-list (fn [v] (cond (nil? v) [] (sequential? v) v :else [v]))
+        axioms (concat
+                (mapcat (fn [[k v]]
+                          (when-not (= k "Any")
+                            (when-let [bad (seq (remove #{"class_uri" "title" "is_a" "mixins" "disjoint_with" "description"} (keys v)))]
+                              (unsupported! (str "Class keys outside the bench mapping: " (str/join ", " bad))))
+                            (let [e (c k)]
+                              (concat [(list 'Declaration e)]
+                                      (when-let [t (get v "title")] [(label (class-iri k) t)])
+                                      (map #(list 'SubClassOf e (c %)) (concat (as-list (get v "is_a")) (as-list (get v "mixins"))))
+                                      (map #(list 'DisjointClasses e (c %)) (as-list (get v "disjoint_with")))))))
+                        classes)
+                (mapcat (fn [[k v]]
+                          (when-let [bad (seq (remove #{"slot_uri" "title" "domain" "range" "is_a" "inverse" "multivalued"
+                                                        "transitive" "symmetric" "asymmetric" "reflexive" "irreflexive" "description"} (keys v)))]
+                            (unsupported! (str "Slot keys outside the bench mapping: " (str/join ", " bad))))
+                          (let [e (sl k) data? (= 'DataProperty (sf/head e)) rng (get v "range")]
+                            (concat [(list 'Declaration e)]
+                                    (when-let [t (get v "title")] [(label (slot-iri k) t)])
+                                    (when-let [d (get v "domain")] [(list (if data? 'DataPropertyDomain 'ObjectPropertyDomain) e (c d))])
+                                    (cond
+                                      (or (nil? rng) (= rng "Any")) nil
+                                      data? [(list 'DataPropertyRange e (owl/entity 'Datatype (types rng)))]
+                                      :else [(list 'ObjectPropertyRange e (c rng))])
+                                    (when-let [s (get v "is_a")] [(list (if data? 'SubDataPropertyOf 'SubObjectPropertyOf) e (sl s))])
+                                    (when-let [i (get v "inverse")] [(list 'InverseObjectProperties e (sl i))])
+                                    (keep (fn [[h kk]] (when (true? (get v kk)) (list h e))) characteristic-keys)
+                                    (when (false? (get v "multivalued")) [(list (if data? 'FunctionalDataProperty 'FunctionalObjectProperty) e)]))))
+                        slots))]
+    {:iri (get doc "id") :axioms (vec (sf/sort-dedup (map owl/canonical-expr axioms)))}))

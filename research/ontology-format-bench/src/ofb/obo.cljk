@@ -1,0 +1,228 @@
+(ns ofb.obo
+  "OBO Flat File Format 1.4 reader and writer, with the OBO→OWL mapping of
+  the OBO 1.4 specification (§5) for the tags below.
+
+      format-version: 1.4
+      ontology: https://…/pizza-slice        (the ontology IRI; README note)
+      idspace: pizza http://…#
+
+      [Term]                     Declaration(Class)
+      id: pizza:Margherita
+      name: Margherita           rdfs:label (xsd:string only)
+      is_a: pizza:NamedPizza     SubClassOf(named named)
+      relationship: pizza:hasTopping pizza:MozzarellaTopping
+                                 SubClassOf(C ObjectSomeValuesFrom(R D))
+      intersection_of: …         EquivalentClasses(C ObjectIntersectionOf(…)),
+                                 genus = named class, differentia = R D (some)
+      union_of: …                EquivalentClasses(C ObjectUnionOf(named…))
+      equivalent_to: X           EquivalentClasses(C X)
+      disjoint_from: X           DisjointClasses(C X)
+
+      [Typedef]                  Declaration(ObjectProperty)
+      domain / range / is_a / inverse_of / holds_over_chain: R1 R2
+      is_transitive / is_symmetric / is_asymmetric / is_reflexive /
+      is_functional / is_inverse_functional: true
+
+      [Instance]                 Declaration(NamedIndividual)
+      instance_of: C             ClassAssertion
+      relationship: R j          ObjectPropertyAssertion
+
+  OBO has no data properties (`property_value` maps to annotations), no
+  universal or cardinality restrictions, no complements and no language-tagged
+  labels, so those axioms are out of scope (`expressible?`). n-ary
+  DisjointClasses are normalized to the pairwise `disjoint_from` they mean.
+  Errors: `:ofb.obo/syntax`, `:ofb.obo/unknown-idspace`, `:ofb.obo/unsupported`."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]))
+
+(def rdfs-label (str r/rdfs "label"))
+
+(defn- cls? [t] (= 'Class (sf/head t)))
+(defn- op? [t] (= 'ObjectProperty (sf/head t)))
+(defn- some-named? [t] (and (= 'ObjectSomeValuesFrom (sf/head t)) (op? (second t)) (cls? (nth t 2))))
+
+(defn normalize
+  "Axiom → axioms OBO can state one per tag."
+  [ax]
+  (if (and (= 'DisjointClasses (sf/head ax)) (> (count ax) 3))
+    (let [a (vec (rest ax))]
+      (for [[i x] (map-indexed vector a) y (drop (inc i) a)] (owl/canonical-expr (list 'DisjointClasses x y))))
+    [ax]))
+
+(defn- declared [axioms]
+  (reduce (fn [m ax] (if (= 'Declaration (sf/head ax))
+                       (update m (owl/entity-iri (second ax)) (fnil conj #{}) (first (second ax))) m))
+          {} axioms))
+
+(defn expressible? [ax decls]
+  (let [h (sf/head ax) a (vec (rest ax))
+        d? (fn [t kind] (and (= kind (sf/head t)) (contains? (get decls (owl/entity-iri t)) kind)))]
+    (case h
+      Declaration (#{'Class 'ObjectProperty 'NamedIndividual} (first (a 0)))
+      SubClassOf (and (d? (a 0) 'Class) (or (cls? (a 1)) (some-named? (a 1))))
+      EquivalentClasses (and (= 2 (count a))
+                             (some (fn [[x y]] (and (d? x 'Class)
+                                                    (or (cls? y)
+                                                        (and (= 'ObjectIntersectionOf (sf/head y))
+                                                             (= 1 (count (filter cls? (rest y))))
+                                                             (every? #(or (cls? %) (some-named? %)) (rest y)))
+                                                        (and (= 'ObjectUnionOf (sf/head y)) (every? cls? (rest y))))))
+                                   [[(a 0) (a 1)] [(a 1) (a 0)]]))
+      DisjointClasses (and (= 2 (count a)) (d? (a 0) 'Class) (cls? (a 1)))
+      SubObjectPropertyOf (and (op? (a 1))
+                               (or (d? (a 0) 'ObjectProperty)
+                                   (and (= 'ObjectPropertyChain (sf/head (a 0))) (= 3 (count (a 0)))
+                                        (every? op? (rest (a 0))) (d? (a 1) 'ObjectProperty))))
+      InverseObjectProperties (and (d? (a 0) 'ObjectProperty) (op? (a 1)))
+      (ObjectPropertyDomain ObjectPropertyRange) (and (d? (a 0) 'ObjectProperty) (cls? (a 1)))
+      (TransitiveObjectProperty SymmetricObjectProperty AsymmetricObjectProperty ReflexiveObjectProperty
+       FunctionalObjectProperty InverseFunctionalObjectProperty) (d? (a 0) 'ObjectProperty)
+      ClassAssertion (and (cls? (a 0)) (d? (a 1) 'NamedIndividual))
+      ObjectPropertyAssertion (and (op? (a 0)) (d? (a 1) 'NamedIndividual) (= 'NamedIndividual (sf/head (a 2))))
+      AnnotationAssertion (and (= rdfs-label (owl/entity-iri (a 0)))
+                               (seq (filter #{'Class 'ObjectProperty 'NamedIndividual} (get decls (sf/iri-value (a 1)))))
+                               (= 'lit (sf/head (a 2))) (sf/iri? (nth (a 2) 2)) (= r/xsd-string (sf/iri-value (nth (a 2) 2))))
+      false)))
+
+(def characteristic-tags
+  {'TransitiveObjectProperty "is_transitive" 'SymmetricObjectProperty "is_symmetric"
+   'AsymmetricObjectProperty "is_asymmetric" 'ReflexiveObjectProperty "is_reflexive"
+   'FunctionalObjectProperty "is_functional" 'InverseFunctionalObjectProperty "is_inverse_functional"})
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(defn write
+  "`{:iri :axioms}` (already in scope) → OBO text. `opts` `:prefixes` become idspaces."
+  [{:keys [iri axioms]} {:keys [prefixes]}]
+  (let [axioms (sf/sort-dedup (map owl/canonical-expr axioms))
+        decls (declared axioms)
+        id (fn [iri*] (or (r/short-iri prefixes iri*)
+                          (sf/refuse! :ofb.obo/unknown-idspace (str "No idspace covers " iri*) {:iri iri*})))
+        e (fn [t] (id (owl/entity-iri t)))
+        kind-of (fn [s] (first (filter (get decls s #{}) ['Class 'ObjectProperty 'NamedIndividual])))
+        tags (fn [s kind]
+               (keep (fn [ax]
+                       (let [h (sf/head ax) a (vec (rest ax))
+                             mine? (fn [t] (and (seq? t) (sf/iri? (second t)) (= s (owl/entity-iri t))))]
+                         (case h
+                           SubClassOf (when (mine? (a 0))
+                                        (if (cls? (a 1)) [["is_a" (e (a 1))]]
+                                            [["relationship" (str (e (second (a 1))) " " (e (nth (a 1) 2)))]]))
+                           EquivalentClasses
+                           (let [[x y] (if (mine? (a 0)) [(a 0) (a 1)] [(a 1) (a 0)])]
+                             (when (and (mine? x) (= kind 'Class)
+                                        (or (not (cls? y)) (= x (a 0))))
+                               (case (sf/head y)
+                                 Class [["equivalent_to" (e y)]]
+                                 ObjectIntersectionOf (for [p (rest y)]
+                                                        ["intersection_of" (if (cls? p) (e p) (str (e (second p)) " " (e (nth p 2))))])
+                                 ObjectUnionOf (for [p (rest y)] ["union_of" (e p)]))))
+                           DisjointClasses (when (mine? (a 0)) [["disjoint_from" (e (a 1))]])
+                           SubObjectPropertyOf (cond
+                                                 (= 'ObjectPropertyChain (sf/head (a 0)))
+                                                 (when (mine? (a 1)) [["holds_over_chain" (str/join " " (map e (rest (a 0))))]])
+                                                 (mine? (a 0)) [["is_a" (e (a 1))]])
+                           InverseObjectProperties (when (mine? (a 0)) [["inverse_of" (e (a 1))]])
+                           ObjectPropertyDomain (when (mine? (a 0)) [["domain" (e (a 1))]])
+                           ObjectPropertyRange (when (mine? (a 0)) [["range" (e (a 1))]])
+                           (TransitiveObjectProperty SymmetricObjectProperty AsymmetricObjectProperty
+                            ReflexiveObjectProperty FunctionalObjectProperty InverseFunctionalObjectProperty)
+                           (when (mine? (a 0)) [[(characteristic-tags h) "true"]])
+                           ClassAssertion (when (mine? (a 1)) [["instance_of" (e (a 0))]])
+                           ObjectPropertyAssertion (when (mine? (a 1)) [["relationship" (str (e (a 0)) " " (e (a 2)))]])
+                           AnnotationAssertion (when (and (= s (sf/iri-value (a 1))) (= kind (kind-of s)))
+                                                 [["name" (second (a 2))]])
+                           nil)))
+                     axioms))
+        stanza (fn [kind word]
+                 (for [s (sort (keep (fn [ax] (when (and (= 'Declaration (sf/head ax)) (= kind (first (second ax))))
+                                                (owl/entity-iri (second ax))))
+                                     axioms))]
+                   (let [ts (apply concat (tags s kind))
+                         name-tags (filter #(= "name" (first %)) ts)]
+                     (str "[" word "]\nid: " (id s) "\n"
+                          (str/join "" (for [[k v] (concat name-tags (remove #(= "name" (first %)) ts))] (str k ": " v "\n")))))))]
+    (str "format-version: 1.4\n"
+         (when iri (str "ontology: " iri "\n"))
+         (str/join "" (for [[p ns] (sort prefixes)] (str "idspace: " p " " ns "\n")))
+         "\n"
+         (str/join "\n" (concat (stanza 'Class "Term") (stanza 'ObjectProperty "Typedef") (stanza 'NamedIndividual "Instance"))))))
+
+;; ── reader ───────────────────────────────────────────────────────────────────
+
+(defn- syntax! [msg] (sf/refuse! :ofb.obo/syntax msg))
+
+(defn parse
+  "OBO text → `{:iri … :axioms […]}`."
+  [text]
+  (let [lines (map #(str/trim (str/replace % #"\s+!.*$" "")) (str/split-lines (str text)))
+        header (take-while #(not (str/starts-with? % "[")) lines)
+        body (drop-while #(not (str/starts-with? % "[")) lines)
+        kv (fn [l] (let [i (str/index-of l ":")]
+                     (when-not i (syntax! (str "Expected tag: value, got " l)))
+                     [(subs l 0 i) (str/trim (subs l (inc i)))]))
+        hdr (map kv (remove str/blank? header))
+        iri (some (fn [[k v]] (when (= k "ontology") v)) hdr)
+        idspaces (into {} (keep (fn [[k v]] (when (= k "idspace") (vec (take 2 (str/split v #"\s+"))))) hdr))
+        expand (fn [id*]
+                 (let [i (str/index-of id* ":")]
+                   (cond
+                     (re-find #"^[A-Za-z][A-Za-z0-9+.\-]*://" id*) id*
+                     (and i (contains? idspaces (subs id* 0 i))) (str (idspaces (subs id* 0 i)) (subs id* (inc i)))
+                     :else (sf/refuse! :ofb.obo/unknown-idspace (str "No idspace for " id*) {:id id*}))))
+        stanzas (loop [ls body acc []]
+                  (if-let [l (first ls)]
+                    (let [[tag-lines more] (split-with #(not (str/starts-with? % "[")) (rest ls))]
+                      (recur more (conj acc [l (map kv (remove str/blank? tag-lines))])))
+                    acc))
+        axioms (volatile! [])
+        add! (fn [ax] (vswap! axioms conj ax))]
+    (doseq [[head tags] stanzas]
+      (let [kind (case head "[Term]" 'Class "[Typedef]" 'ObjectProperty "[Instance]" 'NamedIndividual
+                   (sf/refuse! :ofb.obo/unsupported (str "Stanza " head " is outside the bench fragment") {}))
+            ids (keep (fn [[k v]] (when (= k "id") v)) tags)
+            _ (when-not (= 1 (count ids)) (syntax! (str head " needs exactly one id")))
+            s (expand (first ids))
+            ent (owl/entity kind s)
+            c (fn [v] (owl/entity 'Class (expand v)))
+            p (fn [v] (owl/entity 'ObjectProperty (expand v)))
+            pair (fn [v] (let [[a b & more] (str/split v #"\s+")]
+                           (when (or (nil? b) (seq more)) (syntax! (str "Expected 'relation target', got " v)))
+                           [a b]))
+            inter (volatile! []) union (volatile! [])]
+        (add! (list 'Declaration ent))
+        (doseq [[k v] tags]
+          (case k
+            "id" nil
+            "name" (add! (list 'AnnotationAssertion (owl/entity 'AnnotationProperty rdfs-label) (sf/iri s)
+                               (list 'lit (str/replace v #"^\"|\"$" "") (sf/iri r/xsd-string))))
+            "is_a" (add! (if (= kind 'Class) (list 'SubClassOf ent (c v)) (list 'SubObjectPropertyOf ent (p v))))
+            "relationship" (let [[r* t] (pair v)]
+                             (add! (if (= kind 'NamedIndividual)
+                                     (list 'ObjectPropertyAssertion (p r*) ent (owl/entity 'NamedIndividual (expand t)))
+                                     (list 'SubClassOf ent (list 'ObjectSomeValuesFrom (p r*) (c t))))))
+            "intersection_of" (let [parts (str/split v #"\s+")]
+                                (vswap! inter conj (case (count parts)
+                                                     1 (c (first parts))
+                                                     2 (list 'ObjectSomeValuesFrom (p (first parts)) (c (second parts)))
+                                                     (syntax! (str "Bad intersection_of " v)))))
+            "union_of" (vswap! union conj (c v))
+            "equivalent_to" (add! (list 'EquivalentClasses ent (c v)))
+            "disjoint_from" (add! (list 'DisjointClasses ent (c v)))
+            "instance_of" (add! (list 'ClassAssertion (c v) ent))
+            "domain" (add! (list 'ObjectPropertyDomain ent (c v)))
+            "range" (add! (list 'ObjectPropertyRange ent (c v)))
+            "inverse_of" (add! (list 'InverseObjectProperties ent (p v)))
+            "holds_over_chain" (let [[a b] (pair v)] (add! (list 'SubObjectPropertyOf (list 'ObjectPropertyChain (p a) (p b)) ent)))
+            ("is_transitive" "is_symmetric" "is_asymmetric" "is_reflexive" "is_functional" "is_inverse_functional")
+            (when (= v "true") (add! (list (some (fn [[h t]] (when (= t k) h)) characteristic-tags) ent)))
+            (sf/refuse! :ofb.obo/unsupported (str "Tag " k " is outside the bench fragment") {})))
+        (when (seq @inter)
+          (when (< (count @inter) 2) (syntax! "intersection_of needs two or more lines"))
+          (add! (list 'EquivalentClasses ent (apply list 'ObjectIntersectionOf @inter))))
+        (when (seq @union)
+          (when (< (count @union) 2) (syntax! "union_of needs two or more lines"))
+          (add! (list 'EquivalentClasses ent (apply list 'ObjectUnionOf @union))))))
+    {:iri iri :axioms (vec (sf/sort-dedup (map owl/canonical-expr @axioms)))}))

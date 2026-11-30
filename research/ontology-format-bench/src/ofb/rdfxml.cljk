@@ -1,0 +1,279 @@
+(ns ofb.rdfxml
+  "RDF/XML (W3C REC 2014) reader and writer.
+
+  The reader has its own small XML layer (no XML library is vendored):
+  elements, attributes, namespaces, character and predefined entity
+  references, entities declared in an internal DOCTYPE subset (the `&owl;`
+  idiom of OWL tools), CDATA, comments and processing instructions. On top of
+  it, the RDF/XML grammar: `rdf:RDF`, `rdf:Description` and typed node
+  elements, `rdf:about` / `rdf:ID` / `rdf:nodeID`, property attributes,
+  `rdf:resource`, `rdf:datatype`, `xml:lang`, `xml:base`, nested node
+  elements, `rdf:parseType=\"Resource\"` and `\"Collection\"`, `rdf:li`.
+  `rdf:parseType=\"Literal\"` and reification (`rdf:ID` on a property
+  element) are refused (`:ofb.rdfxml/unsupported`); malformed XML is
+  `:ofb.rdfxml/xml-syntax`.
+
+  The writer emits the flat striped form: one `rdf:Description` per subject,
+  blank nodes by `rdf:nodeID`. A predicate whose IRI cannot be split into a
+  namespace and an NCName is inexpressible (`:ofb.rdfxml/unsplittable-predicate`)."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]))
+
+(def rdf-ns r/rdf)
+(def xml-ns "http://www.w3.org/XML/1998/namespace")
+
+;; ── XML layer ────────────────────────────────────────────────────────────────
+
+(defn- xml! [msg pos] (sf/refuse! :ofb.rdfxml/xml-syntax (str msg " at offset " pos) {:offset pos}))
+
+(defn- decode-entities [s entities pos]
+  (str/replace s #"&(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z_][A-Za-z0-9_.\-]*);?"
+               (fn [[whole name]]
+                 (when-not (str/ends-with? whole ";") (xml! (str "Unterminated entity reference " whole) pos))
+                 (cond
+                   (str/starts-with? name "#x") (js/String.fromCodePoint (js/parseInt (subs name 2) 16))
+                   (str/starts-with? name "#") (js/String.fromCodePoint (js/parseInt (subs name 1) 10))
+                   (contains? entities name) (entities name)
+                   :else (xml! (str "Undeclared entity &" name ";") pos)))))
+
+(def ^:private predefined {"lt" "<" "gt" ">" "amp" "&" "quot" "\"" "apos" "'"})
+
+(defn parse-xml
+  "XML text → the root element `{:tag qname :attrs [[qname value]…] :children […]}`;
+  text children are strings."
+  [text]
+  (let [s (str text) n (count s) pos (volatile! 0)
+        entities (volatile! predefined)]
+    (letfn [(at? [lit] (= lit (subs s @pos (min n (+ @pos (count lit))))))
+            (skip-to! [lit]
+              (let [j (str/index-of s lit @pos)]
+                (when-not j (xml! (str "Expected " lit) @pos))
+                (vreset! pos (+ j (count lit)))))
+            (ws [] (while (and (< @pos n) (re-matches #"\s" (.charAt s @pos))) (vswap! pos inc)))
+            (misc []
+              (loop []
+                (ws)
+                (cond
+                  (at? "<?") (do (skip-to! "?>") (recur))
+                  (at? "<!--") (do (skip-to! "-->") (recur))
+                  (at? "<!DOCTYPE")
+                  (let [start @pos
+                        close (let [b (str/index-of s "[" start) g (str/index-of s ">" start)]
+                                (if (and b (< b g))
+                                  (+ 2 (str/index-of s "]>" b))
+                                  (inc g)))
+                        decl (subs s start close)]
+                    (doseq [[_ nm v] (re-seq #"<!ENTITY\s+([A-Za-z_][A-Za-z0-9_.\-]*)\s+\"([^\"]*)\"\s*>" decl)]
+                      (vswap! entities assoc nm v))
+                    (vreset! pos close)
+                    (recur))
+                  :else nil)))
+            (name-token []
+              (let [m (re-find #"^[A-Za-z_][A-Za-z0-9_.\-]*(?::[A-Za-z_][A-Za-z0-9_.\-]*)?" (subs s @pos))]
+                (when-not m (xml! "Expected a name" @pos))
+                (vswap! pos + (count m)) m))
+            (element []
+              (when-not (at? "<") (xml! "Expected <" @pos))
+              (vswap! pos inc)
+              (let [tag (name-token)
+                    attrs (loop [as []]
+                            (ws)
+                            (cond
+                              (at? "/>") (do (vswap! pos + 2) (reduced-attrs as true))
+                              (at? ">") (do (vswap! pos inc) (reduced-attrs as false))
+                              :else (let [nm (name-token)]
+                                      (ws) (when-not (at? "=") (xml! "Expected =" @pos)) (vswap! pos inc) (ws)
+                                      (let [q (.charAt s @pos)
+                                            _ (when-not (#{"\"" "'"} q) (xml! "Expected a quoted value" @pos))
+                                            j (str/index-of s q (inc @pos))
+                                            v (decode-entities (subs s (inc @pos) j) @entities @pos)]
+                                        (vreset! pos (inc j))
+                                        (recur (conj as [nm v]))))))]
+                (if (:empty attrs)
+                  {:tag tag :attrs (:attrs attrs) :children []}
+                  (let [children (loop [cs []]
+                                   (cond
+                                     (>= @pos n) (xml! (str "Unclosed <" tag ">") @pos)
+                                     (at? "</") (let [_ (vswap! pos + 2) nm (name-token)]
+                                                  (ws) (when-not (at? ">") (xml! "Expected >" @pos)) (vswap! pos inc)
+                                                  (when-not (= nm tag) (xml! (str "Mismatched </" nm "> for <" tag ">") @pos))
+                                                  cs)
+                                     (at? "<!--") (do (skip-to! "-->") (recur cs))
+                                     (at? "<?") (do (skip-to! "?>") (recur cs))
+                                     (at? "<![CDATA[") (let [start (+ @pos 9)]
+                                                         (skip-to! "]]>")
+                                                         (recur (conj cs (subs s start (- @pos 3)))))
+                                     (at? "<") (recur (conj cs (element)))
+                                     :else (let [j (or (str/index-of s "<" @pos) n)
+                                                 t (decode-entities (subs s @pos j) @entities @pos)]
+                                             (vreset! pos j)
+                                             (recur (conj cs t)))))]
+                    {:tag tag :attrs (:attrs attrs) :children children}))))
+            (reduced-attrs [as empty?] {:attrs as :empty empty?})]
+      (misc)
+      (let [root (element)]
+        (misc)
+        (when (< @pos n) (xml! "Content after the root element" @pos))
+        root))))
+
+;; ── RDF/XML grammar ──────────────────────────────────────────────────────────
+
+(defn- unsupported! [msg] (sf/refuse! :ofb.rdfxml/unsupported msg))
+
+(defn- resolve-iri [base ref]
+  (cond
+    (re-find #"^[A-Za-z][A-Za-z0-9+.\-]*:" ref) ref
+    (nil? base) (sf/refuse! :ofb.rdfxml/relative-iri (str "Relative IRI " ref " without xml:base"))
+    (= ref "") (str/replace base #"#.*$" "")
+    (str/starts-with? ref "#") (str (str/replace base #"#.*$" "") ref)
+    (str/starts-with? ref "/") (str (re-find #"^[A-Za-z][A-Za-z0-9+.\-]*://[^/]*" base) ref)
+    :else (str (str/replace (str/replace base #"#.*$" "") #"[^/]*$" "") ref)))
+
+(def ^:private syntax-attrs #{"about" "ID" "nodeID" "resource" "datatype" "parseType" "type"})
+
+(defn parse
+  "RDF/XML text → statements. Options: `:base`."
+  ([text] (parse text nil))
+  ([text {:keys [base]}]
+   (let [root (parse-xml text)
+         out (volatile! [])
+         fresh (r/fresh-blank-fn "x")
+         emit! (fn [s p o] (vswap! out conj (r/quad s p o)))]
+     (letfn [(scope [el ctx]
+               (let [ns (reduce (fn [m [k v]]
+                                  (cond (= k "xmlns") (assoc m "" v)
+                                        (str/starts-with? k "xmlns:") (assoc m (subs k 6) v)
+                                        :else m))
+                                (:ns ctx) (:attrs el))
+                     attr (into {} (:attrs el))]
+                 (cond-> (assoc ctx :ns ns)
+                   (contains? attr "xml:base") (assoc :base (resolve-iri (:base ctx) (attr "xml:base")))
+                   (contains? attr "xml:lang") (assoc :lang (let [l (attr "xml:lang")] (when-not (str/blank? l) l))))))
+             (qname->iri [q ctx]
+               (let [[p l] (if (str/includes? q ":") (str/split q #":" 2) ["" q])
+                     ns (get (:ns ctx) p)]
+                 (when-not ns (sf/refuse! :ofb.rdfxml/unknown-prefix (str "Undeclared XML namespace prefix " p) {:prefix p}))
+                 (str ns l)))
+             (rdf-attrs [el ctx]
+               ;; [[iri value]…] for non-xmlns, non-xml: attributes
+               (keep (fn [[k v]]
+                       (when-not (or (= k "xmlns") (str/starts-with? k "xmlns:") (str/starts-with? k "xml:"))
+                         [(qname->iri k ctx) v]))
+                     (:attrs el)))
+             (syntax-attr [attrs nm] (some (fn [[k v]] (when (= k (str rdf-ns nm)) v)) attrs))
+             (elements [el] (filter map? (:children el)))
+             (text-of [el]
+               (when (seq (elements el)) (sf/refuse! :ofb.rdfxml/mixed-content "Literal property with element content"))
+               (apply str (:children el)))
+             (node-element [el ctx]
+               (let [ctx (scope el ctx)
+                     attrs (rdf-attrs el ctx)
+                     tag (qname->iri (:tag el) ctx)
+                     about (syntax-attr attrs "about") id (syntax-attr attrs "ID") node-id (syntax-attr attrs "nodeID")
+                     subj (cond about (r/iri (resolve-iri (:base ctx) about))
+                                id (r/iri (resolve-iri (:base ctx) (str "#" id)))
+                                node-id (r/blank (str "n" node-id))
+                                :else (fresh))]
+                 (when-not (= tag (str rdf-ns "Description")) (emit! subj (r/iri r/rdf-type) (r/iri tag)))
+                 (doseq [[k v] attrs]
+                   (cond
+                     (= k (str rdf-ns "type")) (emit! subj (r/iri r/rdf-type) (r/iri (resolve-iri (:base ctx) v)))
+                     (and (str/starts-with? k rdf-ns) (contains? syntax-attrs (subs k (count rdf-ns)))) nil
+                     :else (emit! subj (r/iri k) (if (:lang ctx) (r/lang-literal v (:lang ctx)) (r/literal v)))))
+                 (reduce (fn [li child] (property-element child subj ctx li)) 1 (elements el))
+                 subj))
+             (property-element [el subj ctx li]
+               (let [ctx (scope el ctx)
+                     attrs (rdf-attrs el ctx)
+                     tag (qname->iri (:tag el) ctx)
+                     [pred li] (if (= tag (str rdf-ns "li")) [(str rdf-ns "_" li) (inc li)] [tag li])
+                     p (r/iri pred)
+                     parse-type (syntax-attr attrs "parseType")
+                     resource (syntax-attr attrs "resource") node-id (syntax-attr attrs "nodeID")
+                     datatype (syntax-attr attrs "datatype")
+                     prop-attrs (remove (fn [[k _]] (and (str/starts-with? k rdf-ns)
+                                                         (contains? syntax-attrs (subs k (count rdf-ns)))))
+                                        attrs)
+                     kids (elements el)]
+                 (when (syntax-attr attrs "ID") (unsupported! "Reification (rdf:ID on a property element) is refused"))
+                 (cond
+                   (= parse-type "Literal") (unsupported! "rdf:parseType=\"Literal\" (XML literals) is refused")
+                   (= parse-type "Resource")
+                   (let [b (fresh)]
+                     (emit! subj p b)
+                     (reduce (fn [li2 child] (property-element child b ctx li2)) 1 kids))
+                   (= parse-type "Collection")
+                   (let [items (mapv #(node-element % ctx) kids)
+                         [h qs] (r/write-list items fresh)]
+                     (vswap! out into qs)
+                     (emit! subj p h))
+                   parse-type (unsupported! (str "rdf:parseType=\"" parse-type "\""))
+                   (seq kids)
+                   (do (when (> (count kids) 1) (sf/refuse! :ofb.rdfxml/syntax "A property element holds at most one node element"))
+                       (emit! subj p (node-element (first kids) ctx)))
+                   (or resource node-id (seq prop-attrs))
+                   (let [o (cond resource (r/iri (resolve-iri (:base ctx) resource))
+                                 node-id (r/blank (str "n" node-id))
+                                 :else (fresh))]
+                     (emit! subj p o)
+                     (doseq [[k v] prop-attrs]
+                       (if (= k (str rdf-ns "type"))
+                         (emit! o (r/iri r/rdf-type) (r/iri (resolve-iri (:base ctx) v)))
+                         (emit! o (r/iri k) (if (:lang ctx) (r/lang-literal v (:lang ctx)) (r/literal v))))))
+                   :else
+                   (let [v (text-of el)]
+                     (emit! subj p (cond datatype (r/literal v (resolve-iri (:base ctx) datatype))
+                                         (:lang ctx) (r/lang-literal v (:lang ctx))
+                                         :else (r/literal v)))))
+                 li))]
+       (let [ctx (scope root {:ns {"xml" xml-ns} :base base :lang nil})]
+         (if (= (qname->iri (:tag root) ctx) (str rdf-ns "RDF"))
+           (doseq [child (elements root)] (node-element child ctx))
+           (node-element root {:ns {"xml" xml-ns} :base base :lang nil})))
+       (r/statements @out)))))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(defn- esc [s] (-> s (str/replace "&" "&amp;") (str/replace "<" "&lt;") (str/replace ">" "&gt;") (str/replace "\"" "&quot;")))
+
+(def builtin-prefixes {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl "sh" r/sh})
+
+(defn- split-iri [iri]
+  (let [m (re-find #"^(.*[#/])([A-Za-z_][A-Za-z0-9_.\-]*)$" iri)]
+    (when m [(nth m 1) (nth m 2)])))
+
+(defn write
+  "Statements → RDF/XML text."
+  ([qs] (write qs nil))
+  ([qs {:keys [prefixes]}]
+   (let [qs (r/canonical-statements qs)
+         table (merge builtin-prefixes prefixes)
+         ns->prefix (volatile! (into {} (map (fn [[p ns]] [ns p])) table))
+         qname (fn [iri]
+                 (let [[ns local] (or (split-iri iri)
+                                      (sf/refuse! :ofb.rdfxml/unsplittable-predicate
+                                                  (str "Predicate cannot be written as an XML QName: " iri) {:iri iri}))]
+                   (when-not (@ns->prefix ns) (vswap! ns->prefix assoc ns (str "ns" (count @ns->prefix))))
+                   (str (@ns->prefix ns) ":" local)))
+         body (for [[subj group] (partition-by :subject qs)]
+                (str "  <rdf:Description "
+                     (if (r/blank? subj) (str "rdf:nodeID=\"" (esc (:value subj)) "\"") (str "rdf:about=\"" (esc (:value subj)) "\""))
+                     ">\n"
+                     (str/join ""
+                               (for [{:keys [predicate object]} group
+                                     :let [q (qname (:value predicate))]]
+                                 (str "    <" q
+                                      (case (:type object)
+                                        :iri (str " rdf:resource=\"" (esc (:value object)) "\"/>")
+                                        :blank (str " rdf:nodeID=\"" (esc (:value object)) "\"/>")
+                                        :literal (str (cond (:language object) (str " xml:lang=\"" (esc (:language object)) "\"")
+                                                            (= r/xsd-string (:datatype object)) ""
+                                                            :else (str " rdf:datatype=\"" (esc (:datatype object)) "\""))
+                                                      ">" (esc (:value object)) "</" q ">"))
+                                      "\n")))
+                     "  </rdf:Description>\n"))
+         body (doall body)]
+     (str "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<rdf:RDF"
+          (str/join "" (for [[ns p] (sort-by val @ns->prefix)] (str "\n    xmlns:" p "=\"" (esc ns) "\"")))
+          ">\n" (str/join "" body) "</rdf:RDF>\n"))))

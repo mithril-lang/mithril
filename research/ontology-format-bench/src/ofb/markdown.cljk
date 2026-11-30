@@ -1,0 +1,108 @@
+(ns ofb.markdown
+  "Markdown condition: the structure-free lower bound of the plan. Free-form
+  Markdown has no grammar, so the plan scores it by LLM extraction (Phase 2).
+  For prompts and round trips this converter fixes one convention:
+
+      # Ontology <https://…/pizza-slice>
+
+      ## Prefixes
+      - pizza: <http://…#>
+
+      ## Class pizza:Margherita
+      - SubClassOf: pizza:NamedPizza
+      - SubClassOf: pizza:hasTopping some pizza:MozzarellaTopping
+      - Annotations: rdfs:label \"Margherita\"@it
+
+      ## DisjointClasses
+      - pizza:CheeseTopping, pizza:MeatTopping, pizza:TomatoTopping
+
+      ## Other RDF
+      ```turtle
+      …
+      ```
+
+  Headings are Manchester frames and list items are Manchester sections, so
+  the expressions are Manchester's, and `parse` maps the document back to
+  Manchester text (ofb.manchester) plus a Turtle block for non-OWL RDF.
+  Backticks around names or expressions are ignored. Text outside this
+  convention is refused (`:ofb.markdown/convention`); the deterministic
+  reader is not the Phase 2 extractor."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.manchester :as man]
+            [ofb.turtle :as ttl]))
+
+(defn- convention! [msg] (sf/refuse! :ofb.markdown/convention msg))
+
+(defn write
+  "`{:iri :axioms}` + residual Turtle text (or nil) → Markdown."
+  [onto residual-turtle opts]
+  (let [m (man/write onto opts)
+        blocks (str/split (str/trim m) #"\n\s*\n")
+        lines (mapcat (fn [block]
+                        (let [ls (str/split-lines block)]
+                          (cond
+                            (str/starts-with? (first ls) "Prefix:")
+                            (concat ["## Prefixes"] (map #(str "- " (str/trim (subs % 7))) ls) [""])
+                            (str/starts-with? (first ls) "Ontology:")
+                            [(str "# Ontology " (str/trim (subs (first ls) 9))) ""]
+                            :else
+                            (let [[h & sections] ls
+                                  i (str/index-of h ":")
+                                  word (subs h 0 i) rest-h (str/trim (subs h (inc i)))]
+                              (if (seq sections)
+                                (concat [(str "## " word " " rest-h)] (map #(str "- " (str/trim %)) sections) [""])
+                                (if (contains? (set (keys man/frame-kinds)) word)
+                                  [(str "## " word " " rest-h) ""]
+                                  [(str "## " word) (str "- " rest-h) ""]))))))
+                      blocks)
+        ;; the ontology heading first
+        [onto-lines other] ((juxt filter remove) #(str/starts-with? % "# Ontology") lines)]
+    (str (str/join "\n" (concat (or (seq onto-lines) ["# Ontology"]) [""] (drop-while str/blank? other)))
+         (when residual-turtle (str "\n## Other RDF\n```turtle\n" (str/trim residual-turtle) "\n```\n")))))
+
+(def ^:private misc-words #{"EquivalentClasses" "DisjointClasses" "EquivalentProperties" "DisjointProperties"
+                            "SameIndividual" "DifferentIndividuals"})
+
+(defn parse
+  "Markdown → `{:manchester text :turtle text-or-nil}`."
+  [text]
+  (let [lines (str/split-lines (str text))
+        out (volatile! []) turtle (volatile! nil)
+        clean #(str/trim (str/replace % "`" ""))]
+    (loop [ls lines section nil]
+      (when-let [l (first ls)]
+        (let [t (str/trim l)]
+          (cond
+            (str/blank? t) (recur (rest ls) section)
+            (str/starts-with? t "```")
+            (let [[body more] (split-with #(not (str/starts-with? (str/trim %) "```")) (rest ls))]
+              (when-not (= section :rdf) (convention! "Code blocks belong under '## Other RDF'"))
+              (when (empty? more) (convention! "Unclosed code block"))
+              (vreset! turtle (str/join "\n" body))
+              (recur (rest more) section))
+            (str/starts-with? t "# ")
+            (let [[_ w iri] (re-matches #"#\s+(\S+)\s*(.*)" t)]
+              (when-not (= "Ontology" w) (convention! (str "Unknown top heading: " t)))
+              (vswap! out conj (str "Ontology: " (clean iri)))
+              (recur (rest ls) :ontology))
+            (str/starts-with? t "## ")
+            (let [h (clean (subs t 3))
+                  [w nm] (str/split h #"\s+" 2)]
+              (cond
+                (= h "Prefixes") (recur (rest ls) :prefixes)
+                (= h "Other RDF") (recur (rest ls) :rdf)
+                (contains? man/frame-kinds w) (do (when-not nm (convention! (str "Frame heading without a name: " t)))
+                                                  (vswap! out conj (str w ": " nm)) (recur (rest ls) :frame))
+                (contains? misc-words w) (recur (rest ls) [:misc w])
+                :else (convention! (str "Unknown heading: " t))))
+            (str/starts-with? t "- ")
+            (let [item (clean (subs t 2))]
+              (cond
+                (= section :prefixes) (vswap! out conj (str "Prefix: " item))
+                (= section :frame) (vswap! out conj (str "    " item))
+                (vector? section) (vswap! out conj (str (second section) ": " item))
+                :else (convention! (str "List item outside a frame: " t)))
+              (recur (rest ls) section))
+            :else (convention! (str "Line outside the Markdown convention: " t))))))
+    {:manchester (str/join "\n" @out) :turtle @turtle}))

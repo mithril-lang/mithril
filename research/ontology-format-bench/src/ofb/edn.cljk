@@ -1,0 +1,115 @@
+(ns ofb.edn
+  "EDN condition: plain EDN data under a stated convention, with no S-form
+  semantics (the M-v2s vs EDN contrast of the plan: same data, but no
+  spec-defined meaning, sugar or canonical form). The convention:
+
+      {:prefixes {\"pizza\" \"http://…#\"}
+       :ontology \"https://…/pizza-slice\"
+       :axioms   [[:Declaration [:Class \"pizza:Food\"]]
+                  [:SubClassOf [:Class \"pizza:Pizza\"] [:Class \"pizza:Food\"]]
+                  [:DataPropertyAssertion [:DataProperty \"pizza:p\"] [:NamedIndividual \"pizza:i\"]
+                                          [:Literal \"263\" \"xsd:integer\"]]
+                  [:AnnotationAssertion [:AnnotationProperty \"rdfs:label\"] \"pizza:A\"
+                                        [:Literal \"A\" [:lang \"en\"]]] …]
+       :triples  [[\"pizza:S\" \"rdf:type\" \"sh:NodeShape\"]
+                  [\"_:b0\" \"sh:minCount\" {:value \"1\" :datatype \"xsd:integer\"}] …]}
+
+  Axioms are the vendored `owl.functional` tree shape (keyword heads, IRIs as
+  strings). Every string outside `:Literal` is an IRI: a CURIE whose prefix
+  is in `:prefixes` (or built in), an absolute IRI, or `_:label` (triples
+  only). Triple objects that are literals are maps. Read with the host EDN
+  reader; anything outside the convention is refused
+  (`:ofb.edn/syntax`, `:ofb.edn/convention`)."
+  (:require [clojure.string :as str]
+            [cljs.reader :as reader]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]))
+
+(def builtin-prefixes {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl "sh" r/sh})
+
+(defn- convention! [msg] (sf/refuse! :ofb.edn/convention msg))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(defn- compact [table s] (or (r/short-iri table s) s))
+
+(defn- term->edn [table t]
+  (cond
+    (sf/iri? t) (compact table (sf/iri-value t))
+    (= 'lit (sf/head t)) (let [[_ lex tag] t]
+                           [:Literal lex (if (= 'lang (sf/head tag)) [:lang (second tag)]
+                                             (compact table (sf/iri-value tag)))])
+    (seq? t) (into [(keyword (str (first t)))] (map #(term->edn table %) (rest t)))
+    :else t))
+
+(defn- rdf->edn [table {:keys [type value datatype language]}]
+  (case type
+    :iri (compact table value)
+    :blank (str "_:" value)
+    :literal (if language {:value value :lang language} {:value value :datatype (compact table datatype)})))
+
+(defn write
+  "Model parts → EDN text. `residual` are statements."
+  [{:keys [iri axioms residual]} {:keys [prefixes]}]
+  (let [table (merge builtin-prefixes prefixes)
+        qs (r/canonical-statements residual)]
+    (str "{:prefixes " (pr-str (into (sorted-map) prefixes))
+         "\n :ontology " (pr-str iri)
+         "\n :axioms\n ["
+         (str/join "\n  " (map #(pr-str (term->edn table %)) (sf/sort-dedup (map owl/canonical-expr axioms))))
+         "]\n :triples\n ["
+         (str/join "\n  " (map (fn [{:keys [subject predicate object]}]
+                                 (pr-str [(rdf->edn table subject) (rdf->edn table predicate) (rdf->edn table object)]))
+                               qs))
+         "]}\n")))
+
+;; ── reader ───────────────────────────────────────────────────────────────────
+
+(defn- expand [table s]
+  (when-not (string? s) (convention! (str "Expected an IRI string, got " (pr-str s))))
+  (let [i (str/index-of s ":")
+        p (when i (subs s 0 i))]
+    (cond
+      (nil? i) (convention! (str "Not a CURIE or absolute IRI: " s))
+      (contains? table p) (str (table p) (subs s (inc i)))
+      :else (sf/check-iri! s))))
+
+(defn- edn->term [table x]
+  (cond
+    (and (vector? x) (= :Literal (first x)))
+    (let [[_ lex tag] x]
+      (when-not (string? lex) (convention! "A :Literal's lexical form is a string"))
+      (list 'lit lex (if (and (vector? tag) (= :lang (first tag)))
+                       (list 'lang (second tag))
+                       (sf/iri (expand table tag)))))
+    (vector? x) (do (when-not (keyword? (first x)) (convention! (str "A tree starts with a keyword head: " (pr-str x))))
+                    (apply list (symbol (name (first x))) (map #(edn->term table %) (rest x))))
+    (string? x) (sf/iri (expand table x))
+    (integer? x) x
+    :else (convention! (str "Unexpected value " (pr-str x)))))
+
+(defn- edn->rdf [table x]
+  (cond
+    (and (string? x) (str/starts-with? x "_:")) (r/blank (str "e" (subs x 2)))
+    (string? x) (r/iri (expand table x))
+    (and (map? x) (string? (:value x)) (:lang x)) (r/lang-literal (:value x) (:lang x))
+    (and (map? x) (string? (:value x))) (r/literal (:value x) (if (:datatype x) (expand table (:datatype x)) r/xsd-string))
+    :else (convention! (str "Unexpected triple term " (pr-str x)))))
+
+(defn parse
+  "EDN text → `{:iri … :axioms […] :triples [statements]}`."
+  [text]
+  (let [doc (try (reader/read-string text)
+                 (catch :default e (sf/refuse! :ofb.edn/syntax (str "EDN syntax error: " (ex-message e)))))]
+    (when-not (map? doc) (convention! "The document is one EDN map"))
+    (when-let [bad (seq (remove #{:prefixes :ontology :axioms :triples} (keys doc)))]
+      (convention! (str "Unknown top-level keys: " (pr-str bad))))
+    (let [prefixes (or (:prefixes doc) {})
+          table (merge builtin-prefixes prefixes)]
+      {:iri (some-> (:ontology doc) sf/check-iri!)
+       :axioms (mapv #(edn->term table %) (:axioms doc))
+       :triples (mapv (fn [t]
+                        (when-not (and (vector? t) (= 3 (count t))) (convention! (str "A triple is [s p o]: " (pr-str t))))
+                        (apply r/quad (map #(edn->rdf table %) t)))
+                      (:triples doc))})))
