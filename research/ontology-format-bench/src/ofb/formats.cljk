@@ -27,7 +27,8 @@
             [ofb.nquads :as nq]
             [ofb.edn :as edn]
             [ofb.rdfxml :as rdfxml]
-            [ofb.manchester :as manchester]))
+            [ofb.manchester :as manchester]
+            [ofb.markdown :as markdown]))
 
 (defn- whole [m] {:model (model/normalize m) :out-of-scope []})
 
@@ -132,13 +133,20 @@
    :read (fn [text _] (let [{:keys [iri axioms]} (manchester/parse text)]
                         (model/from-rdf (owl/->rdf {:iri iri :axioms axioms}))))})
 
+(def markdown-convention
+  {:id "markdown"
+   :scope (axiom-scope manchester/scope true)
+   :write (fn [m opts] (markdown/write (model/normalize m) opts))
+   :read (fn [text _] (let [{:keys [iri axioms quads]} (markdown/parse text)]
+                        (model/from-rdf (into (owl/->rdf {:iri iri :axioms axioms}) quads))))})
+
 (def registry
   (atom (into {} (map (juxt :id identity))
               [turtle owl-functional json-ld datalog m-v1 m-v2c m-v2s
-               n-quads edn-data rdf-xml manchester-syntax])))
+               n-quads edn-data rdf-xml manchester-syntax markdown-convention])))
 
 (def phase-1-ids ["turtle" "owl-functional" "jsonld" "datalog" "m-v1" "m-v2c" "m-v2s"])
-(def phase-2-ids ["nquads" "edn" "rdfxml" "manchester"])
+(def phase-2-ids ["nquads" "edn" "rdfxml" "manchester" "markdown"])
 (def all-ids (into phase-1-ids phase-2-ids))
 
 (defn register [converter] (swap! registry assoc (:id converter) converter))

@@ -1,0 +1,207 @@
+(ns ofb.markdown
+  "Markdown with a deterministic structured convention. The parser is
+  line-based and has no model in it: a line is a heading, a bullet, a table
+  row or blank, and anything else is refused.
+
+    # Ontology <https://…/onto>            ; or `# Ontology` with no IRI
+
+    ## Prefixes
+    - pizza: <http://www.co-ode.org/ontologies/pizza/pizza.owl#>
+
+    ## Class: pizza:Margherita             ; one section per entity
+    - annotation: rdfs:label \"Margherita\"@it
+    - subclass of: pizza:NamedPizza
+    - subclass of: pizza:hasTopping some pizza:TomatoTopping
+
+    ## Disjoint classes                    ; one section per n-ary axiom
+    - pizza:CheeseTopping
+    - pizza:MeatTopping
+
+    ## RDF triples                         ; non-OWL RDF (SHACL shapes …)
+    | subject | predicate | object |
+    |---|---|---|
+    | pizza:PizzaShape | rdf:type | sh:NodeShape |
+    | _:b0 | sh:minCount | \"1\"^^xsd:integer |
+
+  Entity headings: `Class`, `Object property`, `Data property`,
+  `Annotation property`, `Individual`, `Datatype`; each declares its entity.
+  Bullet labels (one value per bullet): `annotation`, `subclass of`,
+  `equivalent to`, `disjoint with`, `subproperty of`, `property chain`
+  (`p o q`), `inverse of`, `domain`, `range`, `characteristic`, `type`,
+  `fact` (`p value`), `same as`, `different from`. Axiom sections:
+  `Disjoint classes`, `Equivalent classes`, `Disjoint properties`,
+  `Equivalent properties`, `Same individuals`, `Different individuals`.
+  Values are written in the Manchester expression syntax (`ofb.manchester`),
+  names as `prefix:local` or `<IRI>`, literals as `\"5\"^^xsd:integer`,
+  `\"x\"@en`, `\"x\"`. Table cells hold one RDF term each (`_:b` for blank
+  nodes); `|` inside a literal is written `\\|`.
+
+  Scope is the Manchester scope (frames need a declared subject, no general
+  class inclusions), plus the residual RDF in the triple table. Refusals:
+  `:ofb.markdown/syntax` (with the line number), and the Manchester codes for
+  values."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]
+            [ofb.manchester :as ms]))
+
+(defn- syntax! [line msg] (sf/refuse! :ofb.markdown/syntax (str "Line " line ": " msg) {:line line}))
+
+(def builtin-prefixes {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl "sh" r/sh})
+
+(def kind-headings {'Class "Class" 'ObjectProperty "Object property" 'DataProperty "Data property"
+                    'AnnotationProperty "Annotation property" 'NamedIndividual "Individual" 'Datatype "Datatype"})
+(def heading-kinds (into {} (map (fn [[k v]] [v k])) kind-headings))
+
+(def section-labels
+  {"Annotations" "annotation" "SubClassOf" "subclass of" "EquivalentTo" "equivalent to" "DisjointWith" "disjoint with"
+   "SubPropertyOf" "subproperty of" "SubPropertyChain" "property chain" "InverseOf" "inverse of"
+   "Domain" "domain" "Range" "range" "Characteristics" "characteristic" "Types" "type" "Facts" "fact"
+   "SameAs" "same as" "DifferentFrom" "different from"})
+(def label-sections (into {} (map (fn [[k v]] [v k])) section-labels))
+
+(def misc-headings {"DisjointClasses" "Disjoint classes" "EquivalentClasses" "Equivalent classes"
+                    "DisjointProperties" "Disjoint properties" "EquivalentProperties" "Equivalent properties"
+                    "SameIndividual" "Same individuals" "DifferentIndividuals" "Different individuals"})
+(def heading-misc (into {} (map (fn [[k v]] [v k])) misc-headings))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(defn- cell-esc [s] (str/replace s "|" "\\|"))
+
+(defn write
+  "Model → Markdown text."
+  [{:keys [iri axioms residual]} {:keys [prefixes]}]
+  (let [table (merge builtin-prefixes prefixes)
+        {nm :name :keys [ce pe value lit]} (ms/printer table)
+        {fs :frames misc :misc} (ms/frames axioms)
+        v-str (fn [kind s v]
+                (case s
+                  "Characteristics" v
+                  ("Facts" "Annotations") (str (nm (owl/entity-iri (first v))) " " (value (second v)))
+                  "SubPropertyChain" (str/join " o " (map pe (rest v)))
+                  ("SubPropertyOf" "InverseOf") (pe v)
+                  ("EquivalentTo" "DisjointWith") (if (#{'ObjectProperty 'DataProperty} kind) (pe v) (ce v))
+                  (ce v)))
+        term (fn [t] (case (:type t)
+                       :iri (nm (:value t))
+                       :blank (str "_:" (:value t))
+                       :literal (cell-esc (lit (r/term->sform t)))))
+        triples (r/canonical-statements residual)]
+    (str "# Ontology" (when iri (str " <" iri ">")) "\n"
+         "\n## Prefixes\n\n"
+         (str/join "" (for [[p ns] (sort table)] (str "- " p ": <" ns ">\n")))
+         (str/join "" (for [{:keys [kind iri sections]} fs]
+                        (str "\n## " (kind-headings kind) ": " (nm iri) "\n"
+                             (when (seq sections) "\n")
+                             (str/join "" (for [[s vs] sections v vs]
+                                            (str "- " (section-labels s) ": " (v-str kind s v) "\n"))))))
+         (str/join "" (for [[kw ts] misc]
+                        (str "\n## " (misc-headings kw) "\n\n"
+                             (str/join "" (for [t ts] (str "- " (if (owl/entity? t) (nm (owl/entity-iri t))
+                                                                     (if (= 'ObjectInverseOf (sf/head t)) (pe t) (ce t)))
+                                                           "\n"))))))
+         (when (seq triples)
+           (str "\n## RDF triples\n\n| subject | predicate | object |\n|---|---|---|\n"
+                (str/join "" (for [{:keys [subject predicate object graph]} triples]
+                               (do (when graph (sf/refuse! :ofb.markdown/unprintable "Named graphs have no Markdown form" {}))
+                                   (str "| " (term subject) " | " (term predicate) " | " (term object) " |\n")))))))))
+
+;; ── reader ───────────────────────────────────────────────────────────────────
+
+(defn- split-cells
+  "`| a | b | c |` → [\"a\" \"b\" \"c\"], honouring quotes and `\\|`."
+  [line n]
+  (let [s (str/trim line)]
+    (when-not (and (str/starts-with? s "|") (str/ends-with? s "|") (> (count s) 1))
+      (syntax! n "A table row starts and ends with |"))
+    (loop [i 1 cur [] cells [] in-str? false]
+      (if (>= i (count s))
+        (if (seq cur) (syntax! n "Unterminated table row") cells)
+        (let [c (.charAt s i)]
+          (cond
+            (and (= c "\\") (= "|" (.charAt s (inc i)))) (recur (+ i 2) (conj cur "|") cells in-str?)
+            (and in-str? (= c "\\")) (recur (+ i 2) (conj cur c (.charAt s (inc i))) cells in-str?)
+            (= c "\"") (recur (inc i) (conj cur c) cells (not in-str?))
+            (and (= c "|") (not in-str?)) (recur (inc i) [] (conj cells (str/trim (apply str cur))) false)
+            :else (recur (inc i) (conj cur c) cells in-str?)))))))
+
+(defn- parse-value
+  "Parse `text` completely with `f` over a Manchester token cursor."
+  [text table n f]
+  (let [p (ms/make-parser (ms/tokenize text) table)
+        v (f p)]
+    (when-not (ms/at-end? p) (syntax! n (str "Unexpected text after the value: " text)))
+    v))
+
+(defn- rdf-term [text table n]
+  (cond
+    (re-matches #"_:[A-Za-z0-9_.-]+" text) (r/blank (subs text 2))
+    :else (let [v (parse-value text table n ms/parse-literal-or-name)]
+            (if-let [[_ lex tag] (:lit v)]
+              (if (= 'lang (sf/head tag)) (r/lang-literal lex (second tag)) (r/literal lex (sf/iri-value tag)))
+              (r/iri (:name v))))))
+
+(defn parse
+  "Markdown text → `{:iri … :axioms […] :quads […]}` (fail closed)."
+  [text]
+  (let [lines (map-indexed (fn [i l] [(inc i) (str/trimr l)]) (str/split-lines (str text)))
+        lines (remove (fn [[_ l]] (str/blank? l)) lines)
+        table (atom builtin-prefixes)
+        [[n0 l0] & more] lines
+        _ (when-not (and l0 (re-matches #"# Ontology(?: <[^>]*>)?" l0)) (syntax! (or n0 1) "Expected `# Ontology <IRI>`"))
+        iri (second (re-find #"<([^>]*)>" l0))
+        ;; group lines under their `##` headings
+        sections (reduce (fn [acc [n l]]
+                           (if (str/starts-with? l "## ")
+                             (conj acc {:n n :heading (subs l 3) :lines []})
+                             (do (when (empty? acc) (syntax! n "Content before the first ## section"))
+                                 (update-in acc [(dec (count acc)) :lines] conj [n l]))))
+                         [] more)
+        bullet (fn [[n l]] (if-let [m (re-matches #"- (.*)" l)] (second m) (syntax! n (str "Expected a bullet `- …`, got: " l))))
+        ;; prefixes first, so values can use them
+        _ (doseq [{:keys [heading lines]} sections :when (= heading "Prefixes")
+                  [n l :as nl] lines]
+            (let [m (re-matches #"([A-Za-z_][A-Za-z0-9_.-]*)?: <([^>]*)>" (bullet nl))]
+              (when-not m (syntax! n "A prefix bullet is `- p: <namespace>`"))
+              (swap! table assoc (or (m 1) "") (m 2))))
+        items (vec (for [{:keys [n heading lines]} sections :when (not= heading "Prefixes")]
+                     (cond
+                       (= heading "RDF triples")
+                       (let [[h sep & rows] lines]
+                         (when-not (and h (= ["subject" "predicate" "object"] (split-cells (second h) (first h))))
+                           (syntax! n "The triple table header is | subject | predicate | object |"))
+                         (when-not (and sep (re-matches #"\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|" (second sep)))
+                           (syntax! (if sep (first sep) n) "Expected the table separator row"))
+                         {:quads (vec (for [[rn rl] rows]
+                                        (let [cells (split-cells rl rn)]
+                                          (when-not (= 3 (count cells)) (syntax! rn "A triple row has three cells"))
+                                          (let [[s p o] (map #(rdf-term % @table rn) cells)]
+                                            (r/quad s p o)))))})
+                       (contains? heading-misc heading)
+                       (let [kw (heading-misc heading)]
+                         (when (< (count lines) 2) (syntax! n (str heading " needs two or more bullets")))
+                         {:misc kw :vals (mapv (fn [[ln :as nl]] (parse-value (bullet nl) table ln #(ms/parse-misc-value % kw))) lines)})
+                       :else
+                       (let [m (re-matches #"([A-Za-z ]+): (.+)" heading)
+                             kind (when m (heading-kinds (m 1)))]
+                         (when-not kind (syntax! n (str "Unknown section heading: " heading)))
+                         (let [subj (parse-value (m 2) table n ms/parse-name)]
+                           {:kind kind :iri subj
+                            :sections (vec (for [[ln :as nl] lines]
+                                             (let [b (bullet nl)
+                                                   bm (re-matches #"([a-z -]+): (.+)" b)
+                                                   s (when bm (label-sections (bm 1)))]
+                                               (when-not s (syntax! ln (str "Unknown bullet label in: " b)))
+                                               [s [(parse-value (bm 2) table ln #(ms/parse-section-value % kind s))]])))})))))
+        kinds (reduce (fn [m {:keys [kind iri]}] (if kind (update m iri (fnil conj #{}) kind) m)) {} items)
+        ty (ms/typer kinds)]
+    {:iri iri
+     :axioms (vec (mapcat (fn [it]
+                            (cond
+                              (:quads it) []
+                              (:misc it) [(ms/misc-axiom (:misc it) (map #(% ty) (:vals it)))]
+                              :else (ms/frame-axioms (update it :sections (fn [ss] (mapv (fn [[s vs]] [s (mapv #(% ty) vs)]) ss))))))
+                          items))
+     :quads (vec (mapcat :quads items))}))
