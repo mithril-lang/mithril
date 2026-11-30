@@ -1,0 +1,226 @@
+(ns ofb.mv2
+  "M-v2c (canonical S-form) and M-v2s (canonical S-form + input sugar) readers
+  and writers, scoring-only (docs/language/spec, mithril.spec/v1-draft).
+
+  A document is a sequence of top-level terms (README, spec question Q1):
+  at most one `(Ontology …)`, any number of `(shapes …)` and `(dataset …)`,
+  and for M-v2s also `(graph …)` / `(node …)` display sugar (§2.3).
+
+  Reader options:
+  - `:sugar?` true for M-v2s; false refuses every sugar form by name;
+  - `:prefixes` the declared prefix table (passed out of band, Q2);
+  - `:strict?` refuse a non-canonical `(dataset …)` or `(Ontology …)` (wrong
+    blank labels, order or duplicates) with `:ofb.mv2/non-canonical-*`
+    instead of canonicalizing it. Scoring uses `:strict? false`: a model is
+    judged on what its output denotes, and canonical labelling is the
+    printer's job (README, harness decision H2)."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]
+            [ofb.shapes :as shapes]
+            [ofb.model :as model]))
+
+;; ── literals and RDF terms (§2.1, §3) ────────────────────────────────────────
+
+(def ^:private bounded-integer-types
+  {"long" ["-9223372036854775808" "9223372036854775807"] "int" ["-2147483648" "2147483647"]
+   "short" ["-32768" "32767"] "byte" ["-128" "127"] "nonNegativeInteger" ["0" nil]
+   "positiveInteger" ["1" nil] "nonPositiveInteger" [nil "0"] "negativeInteger" [nil "-1"]
+   "unsignedLong" ["0" "18446744073709551615"] "unsignedInt" ["0" "4294967295"]
+   "unsignedShort" ["0" "65535"] "unsignedByte" ["0" "255"]})
+
+(defn check-literal!
+  "§3 item 4: LEX must be in the lexical space of xsd:integer, xsd:boolean,
+  xsd:string and the bounded integer types; item 5: a language tag must be
+  well-formed BCP 47 (checked at the RFC 5646 production level)."
+  [lex tag]
+  (if (= 'lang (sf/head tag))
+    (when-not (re-matches #"[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*" (str (second tag)))
+      (sf/refuse! :ofb.mv2/ill-formed-language-tag "Language tag is not well-formed BCP 47"
+                  {:tag (second tag)}))
+    (let [dt (sf/iri-value tag)
+          local (when (str/starts-with? dt r/xsd) (subs dt (count r/xsd)))
+          int-ok? (re-matches #"[+-]?[0-9]+" lex)]
+      (cond
+        (= local "integer") (when-not int-ok?
+                              (sf/refuse! :mithril.rdf/ill-typed-literal "Not an xsd:integer lexical form" {:lex lex}))
+        (= local "boolean") (when-not (#{"true" "false" "1" "0"} lex)
+                              (sf/refuse! :mithril.rdf/ill-typed-literal "Not an xsd:boolean lexical form" {:lex lex}))
+        (contains? bounded-integer-types local)
+        (let [[lo hi] (bounded-integer-types local)
+              n (when int-ok? (js/BigInt (str/replace lex #"^\+" "")))]
+          (when-not (and n (or (nil? lo) (>= n (js/BigInt lo))) (or (nil? hi) (<= n (js/BigInt hi))))
+            (sf/refuse! :mithril.rdf/ill-typed-literal (str "Not an xsd:" local " lexical form") {:lex lex})))
+        :else nil))))
+
+(defn- check-lit-term! [t]
+  (let [[_ lex tag] t]
+    (when-not (and (= 3 (count t)) (string? lex) (or (sf/iri? tag) (= 'lang (sf/head tag))))
+      (sf/refuse! :ofb.mv2/invalid-literal "A literal is (lit LEX (iri DT)) or (lit LEX (lang TAG))"
+                  {:term (sf/print-term t)}))
+    (check-literal! lex tag)
+    t))
+
+(defn- walk-literals!
+  "Check every `(lit …)` inside a term."
+  [t]
+  (when (seq? t)
+    (if (= 'lit (first t)) (check-lit-term! t) (doseq [x t] (walk-literals! x)))))
+
+(defn- rdf-term [t position {:keys [sugar?]}]
+  (let [h (sf/head t)]
+    (cond
+      (sf/iri? t) (r/iri (sf/iri-value t))
+      (and (= 'bnode h) (string? (second t)) (#{:subject :object :graph} position))
+      (r/blank (str "u" (second t)))
+      (and (= 'lit h) (= :object position))
+      (let [[_ lex tag] (check-lit-term! t)]
+        (if (sf/iri? tag) (r/literal lex (sf/iri-value tag)) (r/lang-literal lex (second tag))))
+      (and sugar? (= :object position) (string? t)) (r/literal t r/xsd-string)
+      (and sugar? (= :object position) (sf/int-term? t)) (r/literal (str t) r/xsd-integer)
+      (and sugar? (= :object position) (boolean? t)) (r/literal (str t) r/xsd-boolean)
+      (and (= :graph position) (= 'default t)) nil
+      :else (sf/refuse! :ofb.mv2/invalid-rdf-term
+                        (str "Not a valid " (name position) " term: " (sf/print-term t)
+                             (when (and (not sugar?) (or (string? t) (number? t) (boolean? t)))
+                               " (M-v2c needs an explicit (lit …))"))))))
+
+(defn- quad-of [t opts]
+  (when-not (and (= 'quad (sf/head t)) (= 5 (count t)))
+    (sf/refuse! :ofb.mv2/invalid-quad "A quad is (quad s p o g)" {:term (sf/print-term t)}))
+  (let [[_ s p o g] t]
+    (r/quad (rdf-term s :subject opts) (rdf-term p :predicate opts)
+            (rdf-term o :object opts) (rdf-term g :graph opts))))
+
+(defn- node-quads [t g opts]
+  (let [[_ s & props] t
+        subj (rdf-term s :subject opts)]
+    (mapcat (fn [prop]
+              (when-not (and (seq? prop) (>= (count prop) 2))
+                (sf/refuse! :ofb.mv2/invalid-node "A node property is (p o…)" {:term (sf/print-term prop)}))
+              (let [p (rdf-term (first prop) :predicate opts)]
+                (map #(r/quad subj p (rdf-term % :object opts) g) (rest prop))))
+            props)))
+
+(defn- graph-quads [t opts]
+  (let [[_ g & nodes] t
+        gt (rdf-term g :graph opts)]
+    (mapcat (fn [n]
+              (when-not (= 'node (sf/head n))
+                (sf/refuse! :ofb.mv2/invalid-graph-block "A graph block holds (node …) forms"))
+              (node-quads n gt opts))
+            nodes)))
+
+(defn- unprefix-blanks [q]
+  (into {} (map (fn [[k v]] [k (if (r/blank? v) (r/blank (subs (:value v) 1)) v)]) q)))
+
+;; ── reader ───────────────────────────────────────────────────────────────────
+
+(defn read-document
+  "Text → canonical model. Refusals carry `:mithril/error`."
+  ([text] (read-document text nil))
+  ([text {:keys [sugar? prefixes strict?] :as opts}]
+   (let [terms (sf/read-terms text {:canonical? (not sugar?) :prefixes prefixes})
+         ontologies (filter #(= 'Ontology (sf/head %)) terms)
+         _ (when (> (count ontologies) 1)
+             (sf/refuse! :ofb.mv2/multiple-ontologies "A document holds at most one (Ontology …)"))
+         onto (when-let [t (first ontologies)]
+                (walk-literals! t)
+                (let [parts (owl/ontology-parts t)]
+                  (when (and strict? (not= (sf/print-term t)
+                                           (sf/print-term (owl/canonical-ontology (:iri parts) (:axioms parts)))))
+                    (sf/refuse! :ofb.mv2/non-canonical-ontology
+                                "The (Ontology …) term is not canonical (axiom order, set-argument order, duplicates)"))
+                  parts))
+         quads (vec
+                (mapcat (fn [t]
+                          (case (sf/head t)
+                            Ontology nil
+                            shapes (do (walk-literals! t) (shapes/->quads t {:sugar? sugar?}))
+                            dataset (let [qs (mapv #(quad-of % opts) (rest t))]
+                                      (when (and strict?
+                                                 (not= (sf/print-term t)
+                                                       (sf/print-term (r/dataset-term (map unprefix-blanks qs)))))
+                                        (sf/refuse! :ofb.mv2/non-canonical-dataset
+                                                    "The (dataset …) term is not canonical (RDFC-1.0 labels, N-Quads line order, no duplicates)"))
+                                      qs)
+                            graph (if sugar? (graph-quads t opts)
+                                      (sf/refuse! :ofb.mv2/sugar-in-canonical "(graph …) is display sugar"))
+                            node (if sugar? (node-quads t nil opts)
+                                     (sf/refuse! :ofb.mv2/sugar-in-canonical "(node …) is display sugar"))
+                            (sf/refuse! :ofb.mv2/unexpected-top-level
+                                        (str "Unexpected top-level form: " (or (sf/head t) (sf/print-term t))))))
+                        terms))
+         onto-quads (if onto (owl/->rdf onto) [])]
+     (model/from-rdf (into onto-quads quads)))))
+
+;; ── writers ──────────────────────────────────────────────────────────────────
+
+(defn- kw-or-iri
+  "M-v2s: the keyword spelling of an IRI when a prefix (built-in, declared or
+  the default base) covers it with a safe local name."
+  [s prefixes]
+  (let [table (merge prefixes sf/builtin-prefixes)
+        safe? #(re-matches #"[A-Za-z_][A-Za-z0-9_\-.]*" %)]
+    (or (some (fn [[p ns]]
+                (when (and (str/starts-with? s ns) (safe? (subs s (count ns)))
+                           (not= ns sf/default-base))
+                  {:k :kw :ns p :name (subs s (count ns))}))
+              (sort-by (comp - count val) table))
+        (when (and (str/starts-with? s sf/default-base) (safe? (subs s (count sf/default-base))))
+          {:k :kw :ns nil :name (subs s (count sf/default-base))})
+        (sf/iri s))))
+
+(defn- sugar-term
+  "Rewrite IRI atoms to keywords and xsd:string / xsd:integer / xsd:boolean
+  literals to scalars (the latter only where `scalars?`)."
+  [t prefixes scalars?]
+  (cond
+    (sf/iri? t) (kw-or-iri (sf/iri-value t) prefixes)
+    (and scalars? (= 'lit (sf/head t)) (sf/iri? (nth t 2)))
+    (let [[_ lex tag] t dt (sf/iri-value tag)]
+      (cond
+        (= dt r/xsd-string) lex
+        (and (= dt r/xsd-integer) (re-matches #"0|-?[1-9][0-9]{0,14}" lex)) (js/parseInt lex 10)
+        (and (= dt r/xsd-boolean) (#{"true" "false"} lex)) (= lex "true")
+        :else (list 'lit lex (sugar-term tag prefixes false))))
+    (seq? t) (apply list (map #(sugar-term % prefixes scalars?) t))
+    :else t))
+
+(defn- block [head items indent]
+  (if (empty? items)
+    (str "(" head ")")
+    (str "(" head "\n" (str/join "\n" (map #(str indent %) items)) ")")))
+
+(defn write-document
+  "Canonical model → M-v2c (`:sugar? false`) or M-v2s text."
+  ([m] (write-document m nil))
+  ([m {:keys [sugar? prefixes]}]
+   (let [m (model/normalize m)
+         p (fn [t scalars?] (sf/print-term (if sugar? (sugar-term t prefixes scalars?) t)))
+         onto (owl/canonical-ontology (:iri m) (:axioms m))
+         axs (rest onto)
+         header (if (:iri m) (str "Ontology " (p (first axs) false)) "Ontology")
+         ax-lines (map #(p % false) (if (:iri m) (rest axs) axs))
+         residual (r/canonical-statements (:residual m))
+         {sh :shapes rest-qs :rest} (shapes/from-quads residual)
+         ;; keep the whole-residual RDFC labels (§2.2 rule 1) for the rest
+         rest-set (set rest-qs)
+         rest-terms (map (fn [{:keys [subject predicate object graph]}]
+                           (list 'quad (r/term->sform subject) (r/term->sform predicate)
+                                 (r/term->sform object) (if graph (r/term->sform graph) 'default)))
+                         (filter rest-set residual))
+         parts (cond-> [(block header ax-lines "  ")]
+                 sh (conj (block "shapes" (map #(p % true) (rest sh)) "  "))
+                 (and (seq rest-terms) (not sugar?)) (conj (block "dataset" (map #(p % false) rest-terms) "  "))
+                 (and (seq rest-terms) sugar?)
+                 (conj (block "graph default"
+                              (for [[s qs] (group-by second rest-terms)]
+                                (str "(node " (p s false) " "
+                                     (str/join " " (for [[pr qs2] (group-by #(nth % 2) qs)]
+                                                     (str "(" (p pr false) " "
+                                                          (str/join " " (map #(p (nth % 3) true) qs2)) ")")))
+                                     ")"))
+                              "  ")))]
+     (str (str/join "\n\n" parts) "\n"))))

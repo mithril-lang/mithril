@@ -1,0 +1,527 @@
+(ns ofb.owl
+  "OWL 2 structural axioms as canonical S-form terms (rdf-owl-shacl-sform.md §4)
+  and the W3C OWL 2 Mapping to RDF Graphs in both directions, for the fragment
+  the bench uses.
+
+  Terms: entities are wrapped `(Class (iri \"…\"))`; literals are
+  `(lit \"…\" (iri DT))` / `(lit \"…\" (lang TAG))`; cardinalities are plain
+  integers; an AnnotationAssertion subject is a bare `(iri …)` (README, spec
+  question Q4).
+
+  Fragment (anything else is refused by name, `:ofb.owl/unsupported`):
+  - class expressions: Class, ObjectIntersectionOf, ObjectUnionOf,
+    ObjectComplementOf, ObjectOneOf, ObjectSomeValuesFrom, ObjectAllValuesFrom,
+    ObjectHasValue, ObjectHasSelf, Object{Min,Max,Exact}Cardinality (qualified
+    or not), DataSomeValuesFrom, DataAllValuesFrom, DataHasValue,
+    Data{Min,Max,Exact}Cardinality; data ranges are named Datatypes;
+  - axioms: Declaration, SubClassOf, EquivalentClasses (2 operands),
+    DisjointClasses, SubObjectPropertyOf (incl. ObjectPropertyChain),
+    EquivalentObjectProperties (2), DisjointObjectProperties,
+    InverseObjectProperties, Object/DataPropertyDomain/Range, the property
+    characteristics, SubDataPropertyOf, EquivalentDataProperties (2),
+    FunctionalDataProperty, SameIndividual (2), DifferentIndividuals,
+    ClassAssertion, ObjectPropertyAssertion, DataPropertyAssertion,
+    AnnotationAssertion;
+  - no anonymous individuals, no axiom annotations, no imports."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]))
+
+(defn- unsupported! [detail data]
+  (sf/refuse! :ofb.owl/unsupported detail data))
+
+;; ── vocabulary ───────────────────────────────────────────────────────────────
+
+(def owl r/owl)
+(def rdfs r/rdfs)
+(defn- o [local] (str owl local))
+(defn- s [local] (str rdfs local))
+
+(def entity-heads '#{Class Datatype ObjectProperty DataProperty AnnotationProperty NamedIndividual})
+
+(def declaration-type
+  {'Class (o "Class") 'Datatype (s "Datatype") 'ObjectProperty (o "ObjectProperty")
+   'DataProperty (o "DatatypeProperty") 'AnnotationProperty (o "AnnotationProperty")
+   'NamedIndividual (o "NamedIndividual")})
+(def type->declaration (into {} (map (fn [[k v]] [v k])) declaration-type))
+
+(def object-characteristics
+  {'FunctionalObjectProperty (o "FunctionalProperty")
+   'InverseFunctionalObjectProperty (o "InverseFunctionalProperty")
+   'ReflexiveObjectProperty (o "ReflexiveProperty")
+   'IrreflexiveObjectProperty (o "IrreflexiveProperty")
+   'SymmetricObjectProperty (o "SymmetricProperty")
+   'AsymmetricObjectProperty (o "AsymmetricProperty")
+   'TransitiveObjectProperty (o "TransitiveProperty")})
+
+(def builtin-annotation-properties
+  #{(s "label") (s "comment") (s "seeAlso") (s "isDefinedBy")
+    (o "versionInfo") (o "deprecated")})
+
+(def set-argument-heads
+  "rdf-owl-shacl-sform.md §4.2 rule 2: arguments OWL 2 defines as sets."
+  '#{EquivalentClasses DisjointClasses ObjectIntersectionOf ObjectUnionOf ObjectOneOf
+     EquivalentObjectProperties DisjointObjectProperties EquivalentDataProperties
+     DisjointDataProperties SameIndividual DifferentIndividuals})
+
+(defn entity [kind iri] (list kind (sf/iri iri)))
+(defn entity? [t] (and (seq? t) (contains? entity-heads (first t)) (sf/iri? (second t))))
+(defn entity-iri [t] (sf/iri-value (second t)))
+
+;; ── canonical ontology (§4.2) ────────────────────────────────────────────────
+
+(defn canonical-expr
+  "Sort and deduplicate set-valued arguments, recursively."
+  [t]
+  (if (and (seq? t) (symbol? (first t)) (not (sf/iri? t)) (not= 'lit (first t)))
+    (let [h (first t) args (map canonical-expr (rest t))]
+      (if (contains? set-argument-heads h)
+        (apply list h (sf/sort-dedup args))
+        (apply list h args)))
+    t))
+
+(defn canonical-ontology
+  "`(Ontology (iri O) axiom…)` with axioms canonicalized, sorted by §2.3 and
+  deduplicated. `ontology-iri` may be nil."
+  [ontology-iri axioms]
+  (apply list 'Ontology
+         (concat (when ontology-iri [(sf/iri ontology-iri)])
+                 (sf/sort-dedup (map canonical-expr axioms)))))
+
+(defn ontology-parts
+  "`{:iri … :axioms […]}` of an `(Ontology …)` term."
+  [t]
+  (when-not (= 'Ontology (sf/head t))
+    (sf/refuse! :ofb.owl/not-an-ontology "Expected an (Ontology …) term"))
+  (let [args (rest t)
+        [iri args] (if (sf/iri? (first args)) [(sf/iri-value (first args)) (rest args)] [nil args])
+        [_version args] (if (sf/iri? (first args)) [(first args) (rest args)] [nil args])]
+    (when (some #(= 'Import (sf/head %)) args)
+      (unsupported! "Imports are outside the bench fragment" {}))
+    {:iri iri :axioms (vec args)}))
+
+;; ── structural → RDF (OWL 2 Mapping to RDF Graphs, T) ───────────────────────
+
+(defn- lit->rdf [t]
+  (let [[_ lex tag] t]
+    (when-not (and (= 'lit (sf/head t)) (string? lex))
+      (sf/refuse! :ofb.owl/invalid-literal "Expected (lit LEX (iri DT)) or (lit LEX (lang TAG))"
+                  {:term (sf/print-term t)}))
+    (cond
+      (sf/iri? tag) (r/literal lex (sf/iri-value tag))
+      (= 'lang (sf/head tag)) (r/lang-literal lex (second tag))
+      :else (sf/refuse! :ofb.owl/invalid-literal "Literal tag must be (iri DT) or (lang TAG)" {}))))
+
+(defn- nni [n]
+  (when-not (and (sf/int-term? n) (>= n 0))
+    (sf/refuse! :ofb.owl/invalid-cardinality "Cardinality must be a non-negative integer" {}))
+  (r/literal (str n) r/xsd-nni))
+
+(defn ->rdf
+  "T(ontology): `[quads]` for `{:iri … :axioms …}`. Blank nodes are fresh
+  (`_:o0`, `_:o1`, …); identity is taken after RDFC-1.0."
+  [{:keys [iri axioms]}]
+  (let [fresh (r/fresh-blank-fn "o")
+        out (volatile! [])
+        emit! (fn [s p o] (vswap! out conj (r/quad s (r/iri p) o)))]
+    (letfn [(ent [t]
+              (if (entity? t) (r/iri (entity-iri t))
+                  (sf/refuse! :ofb.owl/expected-entity "Expected a wrapped entity"
+                              {:term (sf/print-term t)})))
+            (ind [t]
+              (cond
+                (= 'NamedIndividual (sf/head t)) (ent t)
+                (= 'bnode (sf/head t))
+                (sf/refuse! :ofb.owl/anonymous-individual
+                            "Anonymous individuals are outside the bench fragment (README Q5)" {})
+                :else (sf/refuse! :ofb.owl/expected-individual "Expected (NamedIndividual (iri …))"
+                                  {:term (sf/print-term t)})))
+            (lst [items] (let [[h qs] (r/write-list (vec items) fresh)]
+                           (vswap! out into qs) h))
+            (ope [t]
+              (case (sf/head t)
+                ObjectProperty (ent t)
+                ObjectInverseOf (let [x (fresh)] (emit! x (o "inverseOf") (ope (second t))) x)
+                (sf/refuse! :ofb.owl/expected-object-property "Expected an object property expression"
+                            {:term (sf/print-term t)})))
+            (dpe [t] (if (= 'DataProperty (sf/head t)) (ent t)
+                         (sf/refuse! :ofb.owl/expected-data-property "Expected (DataProperty (iri …))"
+                                     {:term (sf/print-term t)})))
+            (dr [t] (if (= 'Datatype (sf/head t)) (ent t)
+                        (unsupported! "Only named datatypes are data ranges in the bench fragment"
+                                      {:term (sf/print-term t)})))
+            (restriction [prop-term & pairs]
+              (let [x (fresh)]
+                (emit! x r/rdf-type (r/iri (o "Restriction")))
+                (emit! x (o "onProperty") prop-term)
+                (doseq [[p v] (partition 2 pairs)] (emit! x p v))
+                x))
+            (card [kind n p filler data?]
+              (let [base (case kind :min "minCardinality" :max "maxCardinality" :exact "cardinality")
+                    qbase (case kind :min "minQualifiedCardinality" :max "maxQualifiedCardinality"
+                                :exact "qualifiedCardinality")]
+                (if filler
+                  (restriction p (o qbase) (nni n)
+                               (o (if data? "onDataRange" "onClass"))
+                               (if data? (dr filler) (ce filler)))
+                  (restriction p (o base) (nni n)))))
+            (ce [t]
+              (let [h (sf/head t) a (vec (rest t))]
+                (case h
+                  Class (ent t)
+                  (ObjectIntersectionOf ObjectUnionOf)
+                  (let [x (fresh)]
+                    (when (< (count a) 2) (sf/refuse! :ofb.owl/arity (str h " needs two or more operands") {}))
+                    (emit! x r/rdf-type (r/iri (o "Class")))
+                    (emit! x (o (if (= h 'ObjectIntersectionOf) "intersectionOf" "unionOf")) (lst (map ce a)))
+                    x)
+                  ObjectComplementOf (let [x (fresh)]
+                                       (emit! x r/rdf-type (r/iri (o "Class")))
+                                       (emit! x (o "complementOf") (ce (a 0))) x)
+                  ObjectOneOf (let [x (fresh)]
+                                (emit! x r/rdf-type (r/iri (o "Class")))
+                                (emit! x (o "oneOf") (lst (map ind a))) x)
+                  ObjectSomeValuesFrom (restriction (ope (a 0)) (o "someValuesFrom") (ce (a 1)))
+                  ObjectAllValuesFrom (restriction (ope (a 0)) (o "allValuesFrom") (ce (a 1)))
+                  ObjectHasValue (restriction (ope (a 0)) (o "hasValue") (ind (a 1)))
+                  ObjectHasSelf (restriction (ope (a 0)) (o "hasSelf") (r/literal "true" r/xsd-boolean))
+                  ObjectMinCardinality (card :min (a 0) (ope (a 1)) (get a 2) false)
+                  ObjectMaxCardinality (card :max (a 0) (ope (a 1)) (get a 2) false)
+                  ObjectExactCardinality (card :exact (a 0) (ope (a 1)) (get a 2) false)
+                  DataSomeValuesFrom (restriction (dpe (a 0)) (o "someValuesFrom") (dr (a 1)))
+                  DataAllValuesFrom (restriction (dpe (a 0)) (o "allValuesFrom") (dr (a 1)))
+                  DataHasValue (restriction (dpe (a 0)) (o "hasValue") (lit->rdf (a 1)))
+                  DataMinCardinality (card :min (a 0) (dpe (a 1)) (get a 2) true)
+                  DataMaxCardinality (card :max (a 0) (dpe (a 1)) (get a 2) true)
+                  DataExactCardinality (card :exact (a 0) (dpe (a 1)) (get a 2) true)
+                  (unsupported! (str "Class expression " h " is outside the bench fragment")
+                                {:term (sf/print-term t)}))))
+            (binary-or-members [h a pair-p all-type members-p f]
+              (cond
+                (= 2 (count a)) (emit! (f (a 0)) pair-p (f (a 1)))
+                (and all-type (> (count a) 2))
+                (let [x (fresh)]
+                  (emit! x r/rdf-type (r/iri all-type))
+                  (emit! x members-p (lst (map f a))))
+                :else (unsupported! (str h " with " (count a) " operands is outside the bench fragment") {})))
+            (axiom [t]
+              (let [h (sf/head t) a (vec (rest t))]
+                (case h
+                  Declaration (let [e (a 0)]
+                                (when-not (entity? e)
+                                  (sf/refuse! :ofb.owl/expected-entity "Declaration takes one entity" {}))
+                                (emit! (ent e) r/rdf-type (r/iri (declaration-type (first e)))))
+                  SubClassOf (emit! (ce (a 0)) (s "subClassOf") (ce (a 1)))
+                  EquivalentClasses (binary-or-members h a (o "equivalentClass") nil nil ce)
+                  DisjointClasses (binary-or-members h a (o "disjointWith") (o "AllDisjointClasses") (o "members") ce)
+                  SubObjectPropertyOf
+                  (if (= 'ObjectPropertyChain (sf/head (a 0)))
+                    (emit! (ope (a 1)) (o "propertyChainAxiom") (lst (map ope (rest (a 0)))))
+                    (emit! (ope (a 0)) (s "subPropertyOf") (ope (a 1))))
+                  EquivalentObjectProperties (binary-or-members h a (o "equivalentProperty") nil nil ope)
+                  DisjointObjectProperties (binary-or-members h a (o "propertyDisjointWith") (o "AllDisjointProperties") (o "members") ope)
+                  InverseObjectProperties (emit! (ope (a 0)) (o "inverseOf") (ope (a 1)))
+                  ObjectPropertyDomain (emit! (ope (a 0)) (s "domain") (ce (a 1)))
+                  ObjectPropertyRange (emit! (ope (a 0)) (s "range") (ce (a 1)))
+                  (FunctionalObjectProperty InverseFunctionalObjectProperty ReflexiveObjectProperty
+                   IrreflexiveObjectProperty SymmetricObjectProperty AsymmetricObjectProperty
+                   TransitiveObjectProperty)
+                  (emit! (ope (a 0)) r/rdf-type (r/iri (object-characteristics h)))
+                  SubDataPropertyOf (emit! (dpe (a 0)) (s "subPropertyOf") (dpe (a 1)))
+                  EquivalentDataProperties (binary-or-members h a (o "equivalentProperty") nil nil dpe)
+                  DisjointDataProperties (binary-or-members h a (o "propertyDisjointWith") (o "AllDisjointProperties") (o "members") dpe)
+                  DataPropertyDomain (emit! (dpe (a 0)) (s "domain") (ce (a 1)))
+                  DataPropertyRange (emit! (dpe (a 0)) (s "range") (dr (a 1)))
+                  FunctionalDataProperty (emit! (dpe (a 0)) r/rdf-type (r/iri (o "FunctionalProperty")))
+                  SameIndividual (binary-or-members h a (o "sameAs") nil nil ind)
+                  DifferentIndividuals (binary-or-members h a (o "differentFrom") (o "AllDifferent") (o "members") ind)
+                  ClassAssertion (emit! (ind (a 1)) r/rdf-type (ce (a 0)))
+                  ObjectPropertyAssertion
+                  (do (when-not (= 'ObjectProperty (sf/head (a 0)))
+                        (unsupported! "ObjectPropertyAssertion on an inverse property is outside the bench fragment" {}))
+                      (emit! (ind (a 1)) (entity-iri (a 0)) (ind (a 2))))
+                  DataPropertyAssertion (do (dpe (a 0))
+                                            (emit! (ind (a 1)) (entity-iri (a 0)) (lit->rdf (a 2))))
+                  AnnotationAssertion
+                  (let [[ap subj v] a]
+                    (when-not (= 'AnnotationProperty (sf/head ap))
+                      (sf/refuse! :ofb.owl/expected-annotation-property "Expected (AnnotationProperty (iri …))" {}))
+                    (when-not (sf/iri? subj)
+                      (unsupported! "AnnotationAssertion subject must be an (iri …) atom in the bench fragment" {}))
+                    (emit! (r/iri (sf/iri-value subj)) (entity-iri ap)
+                           (if (sf/iri? v) (r/iri (sf/iri-value v)) (lit->rdf v))))
+                  (unsupported! (str "Axiom " h " is outside the bench fragment")
+                                {:term (sf/print-term t)}))))]
+      (when iri (emit! (r/iri iri) r/rdf-type (r/iri (o "Ontology"))))
+      (doseq [ax axioms] (axiom ax))
+      @out)))
+
+;; ── RDF → structural (reverse mapping, partial) ──────────────────────────────
+
+(defn- builtin-datatype? [iri]
+  (or (str/starts-with? iri r/xsd) (= iri (s "Literal")) (= iri r/rdf-lang-string)
+      (= iri (str r/rdf "PlainLiteral")) (= iri (str r/rdf "XMLLiteral"))))
+
+(defn from-rdf
+  "Split a dataset into `{:iri O :axioms […] :residual [quads]}`: triples the
+  reverse mapping recognises become axioms; everything else (SHACL shapes,
+  undeclared predicates, untyped class assertions) stays RDF. Only the default
+  graph is read; a quad in a named graph is refused
+  (`:ofb.owl/named-graph`), since every bench condition keeps the ontology in
+  the default graph (M-v1 is mapped first, see ofb.mv1).
+
+  Typing follows OWL 2 DL: a predicate is an object / data / annotation
+  property only if declared (built-in annotation properties excepted), and
+  `x rdf:type C` is a ClassAssertion only if C is a declared class or a class
+  expression. Restriction properties that are not declared are typed from
+  their filler."
+  [qs]
+  (let [qs (r/statements qs)
+        _ (when-let [q (first (filter :graph qs))]
+            (sf/refuse! :ofb.owl/named-graph "Only the default graph carries the ontology"
+                        {:graph (:value (:graph q))}))
+        idx (r/by-subject qs)
+        decl-of (fn [kind] (set (keep (fn [q] (when (and (= r/rdf-type (:value (:predicate q)))
+                                                          (= (declaration-type kind) (:value (:object q)))
+                                                          (r/iri? (:subject q)))
+                                                 (:value (:subject q)))) qs)))
+        classes (decl-of 'Class)
+        object-props (decl-of 'ObjectProperty)
+        data-props (decl-of 'DataProperty)
+        annotation-props (into builtin-annotation-properties (decl-of 'AnnotationProperty))
+        datatypes (decl-of 'Datatype)
+        ontology-iri (some (fn [q] (when (and (= r/rdf-type (:value (:predicate q)))
+                                               (= (o "Ontology") (:value (:object q)))
+                                               (r/iri? (:subject q)))
+                                      (:value (:subject q)))) qs)
+        consumed (volatile! #{})
+        take! (fn [qs*] (vswap! consumed into qs*) nil)
+        pred (fn [q] (:value (:predicate q)))
+        one (fn [node p] (let [os (r/objects idx node p)] (when (= 1 (count os)) (first os))))
+        q-of (fn [node p] (filter #(= p (pred %)) (get idx node)))
+        ;; the triples that describe a blank class / property expression; a
+        ;; blank node may also be the subject of the axiom triple itself
+        ;; (a GCI, SubObjectPropertyOf(ObjectInverseOf(P) Q)), which is not
+        ;; part of its description
+        expr-preds (into #{r/rdf-type} (map o ["intersectionOf" "unionOf" "complementOf" "oneOf"
+                                               "onProperty" "someValuesFrom" "allValuesFrom" "hasValue"
+                                               "hasSelf" "minCardinality" "maxCardinality" "cardinality"
+                                               "minQualifiedCardinality" "maxQualifiedCardinality"
+                                               "qualifiedCardinality" "onClass" "onDataRange" "inverseOf"]))
+        desc (fn [node] (filter #(contains? expr-preds (pred %)) (get idx node)))]
+    (letfn [(datatype-iri? [iri] (or (contains? datatypes iri) (builtin-datatype? iri)))
+            (ind [t] (when (r/iri? t) (entity 'NamedIndividual (:value t))))
+            (lst [head] (r/read-list idx head))
+            (lit [t] (r/term->sform t))
+            ;; each returns [term consumed-quads] or nil
+            (ope [t]
+              (cond
+                (r/iri? t) [(entity 'ObjectProperty (:value t)) #{}]
+                (r/blank? t)
+                (let [qs* (desc t)]
+                  (when (and (= 1 (count qs*)) (= (o "inverseOf") (pred (first qs*))))
+                    (when-let [[inner c] (ope (:object (first qs*)))]
+                      [(list 'ObjectInverseOf inner) (into c qs*)])))))
+            (data-prop? [t] (and (r/iri? t) (contains? data-props (:value t))))
+            (ce [t]
+              (cond
+                (r/iri? t) [(entity 'Class (:value t)) #{}]
+                (r/blank? t)
+                (let [qs* (desc t)
+                      types (set (map (comp :value :object) (q-of t r/rdf-type)))]
+                  (cond
+                    (contains? types (o "Restriction")) (restriction t qs*)
+                    (and (= #{(o "Class")} types) (= 2 (count qs*)))
+                    (let [[q] (remove #(= r/rdf-type (pred %)) qs*)
+                          p (when q (pred q))]
+                      (cond
+                        (#{(o "intersectionOf") (o "unionOf")} p)
+                        (when-let [{:keys [items consumed]} (lst (:object q))]
+                          (let [parts (map ce items)]
+                            (when (and (>= (count items) 2) (every? some? parts))
+                              [(apply list (if (= p (o "intersectionOf")) 'ObjectIntersectionOf 'ObjectUnionOf)
+                                      (map first parts))
+                               (reduce into (into (set qs*) consumed) (map second parts))])))
+                        (= p (o "complementOf"))
+                        (when-let [[c cq] (ce (:object q))]
+                          [(list 'ObjectComplementOf c) (into (set qs*) cq)])
+                        (= p (o "oneOf"))
+                        (when-let [{:keys [items consumed]} (lst (:object q))]
+                          (let [inds (map ind items)]
+                            (when (and (seq items) (every? some? inds))
+                              [(apply list 'ObjectOneOf inds) (into (set qs*) consumed)])))))))))
+            (restriction [x qs*]
+              (let [by-p (group-by pred qs*)
+                    get1 (fn [p] (let [v (get by-p p)] (when (= 1 (count v)) (:object (first v)))))
+                    on-p (get1 (o "onProperty"))
+                    keys* (set (keys by-p))
+                    allowed (fn [& ps] (= keys* (into #{r/rdf-type (o "onProperty")} ps)))
+                    all-qs (set qs*)
+                    nni-val (fn [t] (when (and (r/literal? t) (= r/xsd-nni (:datatype t))
+                                               (re-matches #"0|[1-9][0-9]*" (:value t)))
+                                      (js/parseInt (:value t) 10)))]
+                (when (and on-p (= 1 (count (get by-p r/rdf-type))))
+                  (let [svf (get1 (o "someValuesFrom")) avf (get1 (o "allValuesFrom"))
+                        hv (get1 (o "hasValue")) hs (get1 (o "hasSelf"))
+                        filler-data? (fn [f] (and (r/iri? f) (datatype-iri? (:value f))))
+                        data? (fn [f] (or (data-prop? on-p)
+                                          (and (not (contains? object-props (:value on-p)))
+                                               f (filler-data? f))))
+                        card (fn [plain-p qual-p head-o head-d]
+                               (let [n (or (get1 plain-p) (get1 qual-p))
+                                     qual? (some? (get1 qual-p))
+                                     on-class (get1 (o "onClass")) on-dr (get1 (o "onDataRange"))]
+                                 (when-let [n (nni-val n)]
+                                   (cond
+                                     (and (not qual?) (allowed plain-p))
+                                     (if (data-prop? on-p)
+                                       [(list head-d n (entity 'DataProperty (:value on-p))) all-qs]
+                                       (when-let [[p c] (ope on-p)] [(list head-o n p) (into all-qs c)]))
+                                     (and qual? on-class (allowed qual-p (o "onClass")))
+                                     (when-let [[p c] (ope on-p)]
+                                       (when-let [[f fc] (ce on-class)]
+                                         [(list head-o n p f) (reduce into all-qs [c fc])]))
+                                     (and qual? on-dr (allowed qual-p (o "onDataRange")) (r/iri? on-p) (r/iri? on-dr))
+                                     [(list head-d n (entity 'DataProperty (:value on-p)) (entity 'Datatype (:value on-dr))) all-qs]))))]
+                    (cond
+                      (and svf (allowed (o "someValuesFrom")))
+                      (if (data? svf)
+                        (when (and (r/iri? on-p) (r/iri? svf))
+                          [(list 'DataSomeValuesFrom (entity 'DataProperty (:value on-p)) (entity 'Datatype (:value svf))) all-qs])
+                        (when-let [[p c] (ope on-p)]
+                          (when-let [[f fc] (ce svf)]
+                            [(list 'ObjectSomeValuesFrom p f) (reduce into all-qs [c fc])])))
+                      (and avf (allowed (o "allValuesFrom")))
+                      (if (data? avf)
+                        (when (and (r/iri? on-p) (r/iri? avf))
+                          [(list 'DataAllValuesFrom (entity 'DataProperty (:value on-p)) (entity 'Datatype (:value avf))) all-qs])
+                        (when-let [[p c] (ope on-p)]
+                          (when-let [[f fc] (ce avf)]
+                            [(list 'ObjectAllValuesFrom p f) (reduce into all-qs [c fc])])))
+                      (and hv (allowed (o "hasValue")))
+                      (if (or (r/literal? hv) (data-prop? on-p))
+                        (when (and (r/iri? on-p) (r/literal? hv))
+                          [(list 'DataHasValue (entity 'DataProperty (:value on-p)) (lit hv)) all-qs])
+                        (when-let [[p c] (ope on-p)]
+                          (when-let [i (ind hv)] [(list 'ObjectHasValue p i) (into all-qs c)])))
+                      (and hs (allowed (o "hasSelf")) (r/literal? hs) (= "true" (:value hs)))
+                      (when-let [[p c] (ope on-p)] [(list 'ObjectHasSelf p) (into all-qs c)])
+                      (or (contains? keys* (o "minCardinality")) (contains? keys* (o "minQualifiedCardinality")))
+                      (card (o "minCardinality") (o "minQualifiedCardinality") 'ObjectMinCardinality 'DataMinCardinality)
+                      (or (contains? keys* (o "maxCardinality")) (contains? keys* (o "maxQualifiedCardinality")))
+                      (card (o "maxCardinality") (o "maxQualifiedCardinality") 'ObjectMaxCardinality 'DataMaxCardinality)
+                      (or (contains? keys* (o "cardinality")) (contains? keys* (o "qualifiedCardinality")))
+                      (card (o "cardinality") (o "qualifiedCardinality") 'ObjectExactCardinality 'DataExactCardinality))))))
+            (members [node]
+              (when-let [head (one node (o "members"))]
+                (lst head)))]
+      (let [axioms (volatile! [])
+            add! (fn [ax qs*] (vswap! axioms conj ax) (take! qs*))]
+        ;; ontology header
+        (when ontology-iri
+          (take! (filter #(and (= ontology-iri (:value (:subject %))) (= r/rdf-type (pred %))
+                               (= (o "Ontology") (:value (:object %)))) qs)))
+        (doseq [q qs]
+          (let [subj (:subject q) p (pred q) obj (:object q)
+                sv (:value subj) ov (:value obj)]
+            (cond
+              ;; declarations
+              (and (= p r/rdf-type) (r/iri? subj) (contains? type->declaration ov))
+              (add! (list 'Declaration (entity (type->declaration ov) sv)) [q])
+              ;; property characteristics
+              (and (= p r/rdf-type) (r/iri? subj) (= ov (o "FunctionalProperty")) (contains? data-props sv))
+              (add! (list 'FunctionalDataProperty (entity 'DataProperty sv)) [q])
+              (and (= p r/rdf-type) (some #(= ov (val %)) object-characteristics))
+              (when-let [[pe c] (ope subj)]
+                (add! (list (key (first (filter #(= ov (val %)) object-characteristics))) pe) (conj c q)))
+              ;; n-ary disjointness / difference
+              (and (= p r/rdf-type) (r/blank? subj)
+                   (#{(o "AllDisjointClasses") (o "AllDisjointProperties") (o "AllDifferent")} ov))
+              (when-let [{:keys [items consumed]} (members subj)]
+                (let [node-qs (get idx subj)]
+                  (when (= 2 (count node-qs))
+                    (cond
+                      (= ov (o "AllDisjointClasses"))
+                      (let [parts (map ce items)]
+                        (when (every? some? parts)
+                          (add! (apply list 'DisjointClasses (map first parts))
+                                (reduce into (into (set node-qs) consumed) (map second parts)))))
+                      (= ov (o "AllDifferent"))
+                      (let [inds (map ind items)]
+                        (when (every? some? inds)
+                          (add! (apply list 'DifferentIndividuals inds) (into (set node-qs) consumed))))
+                      :else
+                      (if (every? data-prop? items)
+                        (add! (apply list 'DisjointDataProperties (map #(entity 'DataProperty (:value %)) items))
+                              (into (set node-qs) consumed))
+                        (let [parts (map ope items)]
+                          (when (every? some? parts)
+                            (add! (apply list 'DisjointObjectProperties (map first parts))
+                                  (reduce into (into (set node-qs) consumed) (map second parts))))))))))
+              ;; class axioms
+              (#{(s "subClassOf") (o "equivalentClass") (o "disjointWith")} p)
+              (when-let [[a ac] (ce subj)]
+                (when-let [[b bc] (ce obj)]
+                  (add! (list (condp = p (s "subClassOf") 'SubClassOf
+                                (o "equivalentClass") 'EquivalentClasses 'DisjointClasses) a b)
+                        (reduce into #{q} [ac bc]))))
+              ;; property axioms
+              (#{(s "subPropertyOf") (o "equivalentProperty") (o "propertyDisjointWith")} p)
+              (if (and (data-prop? subj) (data-prop? obj))
+                (add! (list (condp = p (s "subPropertyOf") 'SubDataPropertyOf
+                              (o "equivalentProperty") 'EquivalentDataProperties 'DisjointDataProperties)
+                            (entity 'DataProperty sv) (entity 'DataProperty ov)) [q])
+                (when (or (r/blank? subj) (contains? object-props sv) (not (contains? annotation-props sv)))
+                  (when-let [[a ac] (ope subj)]
+                    (when-let [[b bc] (ope obj)]
+                      (add! (list (condp = p (s "subPropertyOf") 'SubObjectPropertyOf
+                                    (o "equivalentProperty") 'EquivalentObjectProperties 'DisjointObjectProperties) a b)
+                            (reduce into #{q} [ac bc]))))))
+              (= p (o "propertyChainAxiom"))
+              (when-let [[sup sc] (ope subj)]
+                (when-let [{:keys [items consumed]} (lst obj)]
+                  (let [parts (map ope items)]
+                    (when (and (>= (count items) 2) (every? some? parts))
+                      (add! (list 'SubObjectPropertyOf (apply list 'ObjectPropertyChain (map first parts)) sup)
+                            (reduce into (into #{q} (concat sc consumed)) (map second parts)))))))
+              (= p (o "inverseOf"))
+              (when (r/iri? subj)
+                (when-let [[b bc] (ope obj)]
+                  (add! (list 'InverseObjectProperties (entity 'ObjectProperty sv) b) (into #{q} bc))))
+              (#{(s "domain") (s "range")} p)
+              (cond
+                (data-prop? subj)
+                (if (= p (s "domain"))
+                  (when-let [[c cc] (ce obj)]
+                    (add! (list 'DataPropertyDomain (entity 'DataProperty sv) c) (into #{q} cc)))
+                  (when (r/iri? obj)
+                    (add! (list 'DataPropertyRange (entity 'DataProperty sv) (entity 'Datatype ov)) [q])))
+                (or (r/blank? subj) (contains? object-props sv))
+                (when-let [[pe pc] (ope subj)]
+                  (when-let [[c cc] (ce obj)]
+                    (add! (list (if (= p (s "domain")) 'ObjectPropertyDomain 'ObjectPropertyRange) pe c)
+                          (reduce into #{q} [pc cc])))))
+              (= p (o "sameAs"))
+              (when (and (r/iri? subj) (r/iri? obj))
+                (add! (list 'SameIndividual (entity 'NamedIndividual sv) (entity 'NamedIndividual ov)) [q]))
+              (= p (o "differentFrom"))
+              (when (and (r/iri? subj) (r/iri? obj))
+                (add! (list 'DifferentIndividuals (entity 'NamedIndividual sv) (entity 'NamedIndividual ov)) [q]))
+              ;; assertions
+              (and (= p r/rdf-type) (r/iri? subj)
+                   (or (and (r/iri? obj) (contains? classes ov)) (r/blank? obj)))
+              (when-let [[c cc] (ce obj)]
+                (add! (list 'ClassAssertion c (entity 'NamedIndividual sv)) (into #{q} cc)))
+              (and (r/iri? subj) (contains? object-props p) (r/iri? obj))
+              (add! (list 'ObjectPropertyAssertion (entity 'ObjectProperty p)
+                          (entity 'NamedIndividual sv) (entity 'NamedIndividual ov)) [q])
+              (and (r/iri? subj) (contains? data-props p) (r/literal? obj))
+              (add! (list 'DataPropertyAssertion (entity 'DataProperty p)
+                          (entity 'NamedIndividual sv) (lit obj)) [q])
+              (and (r/iri? subj) (contains? annotation-props p) (or (r/iri? obj) (r/literal? obj)))
+              (add! (list 'AnnotationAssertion (entity 'AnnotationProperty p) (sf/iri sv)
+                          (if (r/iri? obj) (sf/iri ov) (lit obj))) [q]))))
+        (let [c @consumed]
+          {:iri ontology-iri
+           :axioms (vec (sf/sort-dedup (map canonical-expr @axioms)))
+           :residual (vec (remove #(contains? c %) qs))})))))

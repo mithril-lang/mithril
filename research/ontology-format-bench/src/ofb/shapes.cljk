@@ -1,0 +1,255 @@
+(ns ofb.shapes
+  "SHACL Core `(shapes …)` S-form (rdf-owl-shacl-sform.md §5) ↔ shapes graph.
+
+  `(shapes …)` is sugar over the shapes graph (§5.2), so `->quads` is the
+  meaning and `from-quads` is the partial inverse (§5.4) the printers use.
+
+  Choices the spec leaves open are listed in the README (Q6–Q8): a shape emits
+  its `rdf:type sh:NodeShape` / `sh:PropertyShape` triple (as the M-v1
+  compiler does); SHACL Core non-validating parameters (`severity`,
+  `message`, `name`, `description`, `deactivated`) use the same
+  `(name arg…)` shape as constraints."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]))
+
+(declare reference-cycle)
+
+(def sh r/sh)
+(defn- s [local] (str sh local))
+
+(def targets '#{targetClass targetNode targetSubjectsOf targetObjectsOf})
+
+(def list-params
+  "Parameters whose value is an RDF list; written `(name item…)`."
+  '#{in and or xone languageIn ignoredProperties})
+
+(def shape-params
+  "Parameters whose argument is one shape (nested term or reference)."
+  '#{node property not qualifiedValueShape})
+
+(def shape-list-params '#{and or xone})
+
+(def scalar-params
+  '#{class datatype nodeKind minCount maxCount minExclusive minInclusive maxExclusive
+     maxInclusive minLength maxLength pattern flags uniqueLang equals disjoint lessThan
+     lessThanOrEquals hasValue closed qualifiedMinCount qualifiedMaxCount
+     qualifiedValueShapesDisjoint severity message name description deactivated})
+
+(def integer-params
+  "Parameters the bench prints as plain integers in M-v2c (spec §5.5 example)."
+  '#{minCount maxCount minLength maxLength qualifiedMinCount qualifiedMaxCount})
+
+(def all-params (into (into (into list-params shape-params) scalar-params) targets))
+
+(def path-heads {'inverse "inversePath" 'zeroOrMore "zeroOrMorePath"
+                 'oneOrMore "oneOrMorePath" 'zeroOrOne "zeroOrOnePath"})
+
+(def reference-predicates
+  "§5.3: the shape-reference graph's edges."
+  #{(s "node") (s "property") (s "qualifiedValueShape") (s "and") (s "or") (s "xone") (s "not")})
+
+;; ── (shapes …) → quads ───────────────────────────────────────────────────────
+
+(defn- scalar->rdf [t {:keys [sugar?]}]
+  (cond
+    (sf/iri? t) (r/iri (sf/iri-value t))
+    (= 'bnode (sf/head t)) (r/blank (str "u" (second t)))
+    (= 'lit (sf/head t))
+    (let [[_ lex tag] t]
+      (if (= 'lang (sf/head tag)) (r/lang-literal lex (second tag)) (r/literal lex (sf/iri-value tag))))
+    ;; §5.5: integer arguments desugar to xsd:integer literals.
+    (sf/int-term? t) (r/literal (str t) r/xsd-integer)
+    (and sugar? (string? t)) (r/literal t r/xsd-string)
+    (and sugar? (boolean? t)) (r/literal (str t) r/xsd-boolean)
+    :else (sf/refuse! :ofb.shapes/invalid-argument
+                      (str "Not an RDF term argument: " (sf/print-term t)
+                           (when-not sugar? " (M-v2c needs an explicit (lit …))")))))
+
+(defn ->quads
+  "Shapes graph quads of a `(shapes …)` term. `opts` `:sugar?` admits the
+  data-profile scalar sugar (string / boolean literals) of §3 item 2."
+  ([t] (->quads t nil))
+  ([t opts]
+   (when-not (= 'shapes (sf/head t))
+     (sf/refuse! :ofb.shapes/not-shapes "Expected (shapes …)"))
+   (let [out (volatile! [])
+         fresh (r/fresh-blank-fn "s")
+         emit! (fn [a p b] (vswap! out conj (r/quad a (r/iri p) b)))]
+     (letfn [(id-term [t]
+               (cond (sf/iri? t) (r/iri (sf/iri-value t))
+                     (= 'bnode (sf/head t)) (r/blank (str "u" (second t)))
+                     :else (sf/refuse! :ofb.shapes/invalid-shape-id "A shape id is (iri …) or (bnode …)")))
+             (lst [items] (let [[h qs] (r/write-list (vec items) fresh)] (vswap! out into qs) h))
+             (path [t]
+               (cond
+                 (sf/iri? t) (r/iri (sf/iri-value t))
+                 (= 'seq (sf/head t)) (do (when (< (count (rest t)) 2)
+                                            (sf/refuse! :ofb.shapes/path-arity "seq needs two or more paths"))
+                                          (lst (map path (rest t))))
+                 (= 'alt (sf/head t)) (let [x (fresh)]
+                                        (when (< (count (rest t)) 2)
+                                          (sf/refuse! :ofb.shapes/path-arity "alt needs two or more paths"))
+                                        (emit! x (s "alternativePath") (lst (map path (rest t)))) x)
+                 (contains? path-heads (sf/head t))
+                 (let [x (fresh)]
+                   (when-not (= 2 (count t)) (sf/refuse! :ofb.shapes/path-arity (str (first t) " takes one path")))
+                   (emit! x (s (path-heads (first t))) (path (second t))) x)
+                 :else (sf/refuse! :ofb.shapes/invalid-path (str "Not a path expression: " (sf/print-term t)))))
+             (shape-arg [t]
+               (if (#{'NodeShape 'PropertyShape} (sf/head t)) (shape t) (scalar->rdf t opts)))
+             (param! [node t]
+               (let [h (sf/head t) args (vec (rest t))]
+                 (cond
+                   (= 'sparql h) (sf/refuse! :mithril.shacl/unsupported-sparql
+                                             "SHACL-SPARQL is refused at admission")
+                   (not (contains? all-params h))
+                   (sf/refuse! :mithril.shacl/unsupported-constraint
+                               (str "Not a SHACL Core parameter: " h) {:name (str h)})
+                   (contains? shape-list-params h) (emit! node (s (str h)) (lst (map shape-arg args)))
+                   (contains? list-params h) (emit! node (s (str h)) (lst (map #(scalar->rdf % opts) args)))
+                   :else
+                   (do (when-not (= 1 (count args))
+                         (sf/refuse! :ofb.shapes/arity (str h " takes exactly one argument")))
+                       (emit! node (s (str h)) (if (contains? shape-params h)
+                                                 (shape-arg (args 0))
+                                                 (scalar->rdf (args 0) opts)))))))
+             (shape [t]
+               (let [h (sf/head t) [id & more] (rest t) node (id-term id)]
+                 (case h
+                   NodeShape (do (emit! node r/rdf-type (r/iri (s "NodeShape")))
+                                 (doseq [p more] (param! node p)))
+                   PropertyShape (let [[p & cs] more]
+                                   (when-not (= 'path (sf/head p))
+                                     (sf/refuse! :ofb.shapes/missing-path "A PropertyShape starts with (path …)"))
+                                   (emit! node r/rdf-type (r/iri (s "PropertyShape")))
+                                   (emit! node (s "path") (path (second p)))
+                                   (doseq [c cs] (param! node c)))
+                   (sf/refuse! :ofb.shapes/invalid-shape (str "Expected NodeShape or PropertyShape, got " h)))
+                 node))]
+       (doseq [sh* (rest t)] (shape sh*))
+       (let [qs @out]
+         (when-let [cyc (reference-cycle qs)]
+           (sf/refuse! :mithril.shacl/recursive-shape
+                       "The shape-reference graph has a cycle (refused at admission, §5.3)"
+                       {:cycle (mapv :value cyc)}))
+         qs)))))
+
+;; ── recursion check (§5.3) ───────────────────────────────────────────────────
+
+(defn reference-cycle
+  "A cycle in the shape-reference graph of `qs`, or nil."
+  [qs]
+  (let [idx (r/by-subject qs)
+        targets-of (fn [node]
+                     (mapcat (fn [q]
+                               (when (contains? reference-predicates (:value (:predicate q)))
+                                 (let [o (:object q)]
+                                   (if-let [l (and (#{(s "and") (s "or") (s "xone")} (:value (:predicate q)))
+                                                   (r/read-list idx o))]
+                                     (:items l) [o]))))
+                             (get idx node)))
+        nodes (distinct (map :subject qs))]
+    (loop [todo nodes state {}]
+      (if-let [n (first todo)]
+        (let [result (letfn [(dfs [node path st]
+                               (case (get st node)
+                                 :done [nil st]
+                                 :active [(conj (vec (drop-while #(not= node %) path)) node) st]
+                                 (let [st (assoc st node :active)
+                                       [cyc st] (reduce (fn [[c st] nxt]
+                                                          (if c (reduced [c st]) (dfs nxt (conj path node) st)))
+                                                        [nil st] (targets-of node))]
+                                   [cyc (assoc st node :done)])))]
+                       (dfs n [] state))]
+          (if (first result) (first result) (recur (rest todo) (second result))))
+        nil))))
+
+;; ── quads → (shapes …) (partial, §5.4) ───────────────────────────────────────
+
+(defn from-quads
+  "Split `qs` into `{:shapes (shapes …)|nil :rest [quads]}`. A top-level shape
+  is printed as S-form only if every triple of it and of its nested blank
+  shapes is SHACL Core vocabulary this module knows; otherwise its triples
+  stay in `:rest`."
+  [qs]
+  (let [qs (r/statements qs)
+        idx (r/by-subject qs)
+        pred (fn [q] (:value (:predicate q)))
+        typed (fn [node t] (some #(and (= r/rdf-type (pred %)) (= (s t) (:value (:object %)))) (get idx node)))
+        shape-node? (fn [node] (or (typed node "NodeShape") (typed node "PropertyShape")))
+        ref-count (frequencies (map :object qs))
+        shape-nodes (distinct (filter shape-node? (map :subject qs)))
+        nested? (fn [node] (and (r/blank? node) (= 1 (get ref-count node))
+                                (some #(and (= node (:object %)) (shape-node? (:subject %))
+                                            (contains? reference-predicates (pred %))) qs)))
+        top (remove nested? shape-nodes)]
+    (letfn [(term [t] (r/term->sform t))
+            (scalar [p t]
+              (if (and (contains? integer-params p) (r/literal? t) (= r/xsd-integer (:datatype t))
+                       (re-matches #"0|-?[1-9][0-9]*" (:value t)))
+                (js/parseInt (:value t) 10)
+                (term t)))
+            (path [t]
+              (cond
+                (r/iri? t) [(term t) #{}]
+                (r/blank? t)
+                (if-let [l (r/read-list idx t)]
+                  (let [parts (map path (:items l))]
+                    (when (and (>= (count parts) 2) (every? some? parts))
+                      [(apply list 'seq (map first parts)) (reduce into (:consumed l) (map second parts))]))
+                  (let [qs* (get idx t)]
+                    (when (= 1 (count qs*))
+                      (let [q (first qs*) p (pred q)]
+                        (if (= p (s "alternativePath"))
+                          (when-let [l (r/read-list idx (:object q))]
+                            (let [parts (map path (:items l))]
+                              (when (and (>= (count parts) 2) (every? some? parts))
+                                [(apply list 'alt (map first parts))
+                                 (reduce into (conj (:consumed l) q) (map second parts))])))
+                          (when-let [h (some (fn [[k v]] (when (= p (s v)) k)) path-heads)]
+                            (when-let [[inner c] (path (:object q))]
+                              [(list h inner) (conj c q)])))))))))
+            (shape-ref [t]
+              (if (and (r/blank? t) (shape-node? t) (nested? t))
+                (shape t)
+                [(term t) #{}]))
+            (shape [node]
+              (let [qs* (get idx node)
+                    kind (if (typed node "PropertyShape") 'PropertyShape 'NodeShape)
+                    type-qs (filter #(= r/rdf-type (pred %)) qs*)
+                    path-qs (filter #(= (s "path") (pred %)) qs*)
+                    others (remove #(or (= r/rdf-type (pred %)) (= (s "path") (pred %))) qs*)]
+                (when (and (= 1 (count type-qs))
+                           (if (= kind 'PropertyShape) (= 1 (count path-qs)) (empty? path-qs)))
+                  (let [p-part (when (= kind 'PropertyShape) (path (:object (first path-qs))))
+                        params (map (fn [q]
+                                      (let [local (when (str/starts-with? (pred q) sh) (subs (pred q) (count sh)))
+                                            h (when local (symbol local))]
+                                        (cond
+                                          (not (contains? all-params h)) nil
+                                          (contains? list-params h)
+                                          (when-let [l (r/read-list idx (:object q))]
+                                            (if (contains? shape-list-params h)
+                                              (let [parts (map shape-ref (:items l))]
+                                                (when (every? some? parts)
+                                                  [(apply list h (map first parts))
+                                                   (reduce into (conj (:consumed l) q) (map second parts))]))
+                                              [(apply list h (map term (:items l))) (conj (:consumed l) q)]))
+                                          (contains? shape-params h)
+                                          (when-let [[a c] (shape-ref (:object q))] [(list h a) (conj c q)])
+                                          :else [(list h (scalar h (:object q))) #{q}])))
+                                    others)]
+                    (when (and (or (not= kind 'PropertyShape) p-part) (every? some? params))
+                      (let [targets* (filter #(contains? targets (first (first %))) params)
+                            constraints (remove #(contains? targets (first (first %))) params)
+                            ordered (concat (sf/sort-dedup (map first targets*))
+                                            (sf/sort-dedup (map first constraints)))]
+                        [(apply list kind (term node)
+                                (concat (when p-part [(list 'path (first p-part))]) ordered))
+                         (reduce into (into (set type-qs) path-qs)
+                                 (concat (when p-part [(second p-part)]) (map second params)))]))))))]
+      (let [results (keep shape top)
+            consumed (reduce into #{} (map second results))]
+        {:shapes (when (seq results) (apply list 'shapes (sf/sort-dedup (map first results))))
+         :rest (vec (remove #(contains? consumed %) qs))}))))
