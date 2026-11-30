@@ -387,9 +387,7 @@
         "entailed": false,
         "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
       },
-      "out_of_scope": {
-        "linkml": "The query is about an individual; a LinkML schema has no instances."
-      }
+      "out_of_scope": {}
     },
     {
       "id": "pizza-slice/T4/001",
@@ -405,6 +403,12 @@
         "violations": [
           "sh:MaxCountConstraintComponent on pizza:hasBase"
         ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p1> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b2> ."
+        ],
+        "add": []
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
@@ -430,6 +434,15 @@
           "sh:DatatypeConstraintComponent on pizza:hasCalorificContentValue"
         ]
       },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"263\"^^<http://www.w3.org/2001/XMLSchema#string> ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"263\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+          "<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b3> ."
+        ]
+      },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
         "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
@@ -444,7 +457,7 @@
       "subject": "pizza-slice",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. Use the existing base d:b4.",
+      "instruction": "Repair the data so that it conforms to the shapes. Use the existing node d:b4.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#p3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> .\n<https://example.org/bench/data#p3> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"400\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#b4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#DeepPanBase> .\n"
       },
@@ -462,7 +475,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -471,7 +487,7 @@
       "subject": "pizza-slice",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. The pizza's base is d:b5.",
+      "instruction": "Repair the data so that it conforms to the shapes. Use d:b5 in place of d:t1.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#p4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> .\n<https://example.org/bench/data#p4> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#t1> .\n<https://example.org/bench/data#t1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#TomatoTopping> .\n<https://example.org/bench/data#b5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#ThinAndCrispyBase> .\n"
       },
@@ -491,7 +507,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -500,7 +519,7 @@
       "subject": "pizza-slice",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. The pizza has 500 calories.",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep the value 500.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#p5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> .\n<https://example.org/bench/data#p5> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b6> .\n<https://example.org/bench/data#b6> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#ThinAndCrispyBase> .\n<https://example.org/bench/data#p5> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"500\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#p5> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"520\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"
       },
@@ -518,7 +537,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -527,7 +549,7 @@
       "subject": "pizza-slice",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. d:b7 is a deep-pan base.",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep every existing triple.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#p6> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> .\n<https://example.org/bench/data#p6> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b7> .\n<https://example.org/bench/data#b7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Food> .\n"
       },
@@ -545,7 +567,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -554,7 +579,7 @@
       "subject": "pizza-slice",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. The calorie count is unknown.",
+      "instruction": "Repair the data so that it conforms to the shapes. The value \"high\" is wrong and no correct value is known.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#p7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> .\n<https://example.org/bench/data#p7> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b8> .\n<https://example.org/bench/data#b8> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#DeepPanBase> .\n<https://example.org/bench/data#p7> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"high\" .\n"
       },
@@ -572,7 +597,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     }
   ]

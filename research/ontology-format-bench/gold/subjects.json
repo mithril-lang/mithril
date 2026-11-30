@@ -1,10 +1,79 @@
 {
   "description": "Gold subjects of the bench. kind: internal (an ontology of this repository, read through M-v1) or public; variant_of: the subject a masked variant was generated from (tools/mask_subjects.cljk). prefixes: the namespace table every task names and M-v2s receives as declared prefixes (README H4).",
   "subjects": [
-    {"subject": "jev-decision-v2", "kind": "internal", "source": "ontology/jev-decision-v2.mith", "prefixes": {"mith": "https://mithril.fund/ns/v1#"}},
-    {"subject": "twin-v1", "kind": "internal", "source": "ontology/twin-v1.mith", "prefixes": {"tw": "https://mithril.fund/lib/twin/v1#"}},
-    {"subject": "state-graph-v1", "kind": "internal", "source": "ontology/state-graph-v1.mith", "prefixes": {"sg": "https://mithril.fund/ns/state-graph/v1#"}},
-    {"subject": "pizza-slice", "kind": "public", "prefixes": {"pizza": "http://www.co-ode.org/ontologies/pizza/pizza.owl#"}},
-    {"subject": "owl-primer-family", "kind": "public", "prefixes": {"fam": "http://example.com/owl/families/"}}
+    {
+      "subject": "jev-decision-v2",
+      "kind": "internal",
+      "source": "ontology/jev-decision-v2.mith",
+      "prefixes": {
+        "mith": "https://mithril.fund/ns/v1#"
+      }
+    },
+    {
+      "subject": "twin-v1",
+      "kind": "internal",
+      "source": "ontology/twin-v1.mith",
+      "prefixes": {
+        "tw": "https://mithril.fund/lib/twin/v1#"
+      }
+    },
+    {
+      "subject": "state-graph-v1",
+      "kind": "internal",
+      "source": "ontology/state-graph-v1.mith",
+      "prefixes": {
+        "sg": "https://mithril.fund/ns/state-graph/v1#"
+      }
+    },
+    {
+      "subject": "pizza-slice",
+      "kind": "public",
+      "prefixes": {
+        "pizza": "http://www.co-ode.org/ontologies/pizza/pizza.owl#"
+      }
+    },
+    {
+      "subject": "owl-primer-family",
+      "kind": "public",
+      "prefixes": {
+        "fam": "http://example.com/owl/families/"
+      }
+    },
+    {
+      "subject": "pizza-slice-iri-masked",
+      "kind": "public",
+      "variant_of": "pizza-slice",
+      "masking": "iri-masked",
+      "prefixes": {
+        "x": "http://example.org/opaque#"
+      }
+    },
+    {
+      "subject": "pizza-slice-iri-label-masked",
+      "kind": "public",
+      "variant_of": "pizza-slice",
+      "masking": "iri-label-masked",
+      "prefixes": {
+        "x": "http://example.org/opaque#"
+      }
+    },
+    {
+      "subject": "owl-primer-family-iri-masked",
+      "kind": "public",
+      "variant_of": "owl-primer-family",
+      "masking": "iri-masked",
+      "prefixes": {
+        "x": "http://example.org/opaque#"
+      }
+    },
+    {
+      "subject": "owl-primer-family-iri-label-masked",
+      "kind": "public",
+      "variant_of": "owl-primer-family",
+      "masking": "iri-label-masked",
+      "prefixes": {
+        "x": "http://example.org/opaque#"
+      }
+    }
   ]
 }

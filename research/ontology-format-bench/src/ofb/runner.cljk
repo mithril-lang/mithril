@@ -1,0 +1,279 @@
+(ns ofb.runner
+  "Phase 1 loop runner (MITHRIL-2910): runs plans of task × condition × model
+  × loop × run against model adapters, with cost records and a spend cap.
+
+  - Adapters are `(fn [model-id request] promise-of-reply)` where request is
+    `{:messages [...] :temperature t-or-nil :max-tokens n}` and the reply is
+    what `ofb.harness/step` takes. `openrouter-adapter` calls the OpenRouter
+    chat API with the key read from the environment at call time (never
+    stored, logged or written); `mock-adapter` wraps a synchronous function.
+  - The ledger enforces the cap *before* each call: the call's worst case
+    (prompt tokens estimated from characters, plus the full `max_tokens` at the
+    output price) is reserved, and the call is not made when spent + reserve
+    would exceed the cap. After the call the reserve is replaced by the actual
+    cost (the provider's reported cost, else the price table).
+  - Each record gets the requested model id, the provider's model id and
+    version, temperature, prompt digest, tokens and cost
+    (schemas/run-record.schema.json)."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.model :as model]
+            [ofb.formats :as formats]
+            [ofb.items :as items]
+            [ofb.harness :as h]))
+
+;; ── model table and prices ───────────────────────────────────────────────────
+
+(defn model-config
+  "The entry for `model-id` in runner/models.json (parsed, keyword keys),
+  merged over the table's defaults."
+  [table model-id]
+  (let [m (get-in table [:models (keyword model-id)])]
+    (when-not m (throw (ex-info (str "Model not in runner/models.json: " model-id) {:ofb.runner/error :unknown-model})))
+    (merge (:defaults table) m {:id model-id})))
+
+(def chars-per-token-floor
+  "Conservative characters-per-token for reserving budget before a call
+  (real ratios for these prompts are 3–4; a lower value reserves more)."
+  2.0)
+
+(defn usd [cfg tokens-in tokens-out]
+  (+ (* (or tokens-in 0) (:usd_per_mtok_in cfg) 1e-6)
+     (* (or tokens-out 0) (:usd_per_mtok_out cfg) 1e-6)))
+
+(defn reserve-usd
+  "Worst-case cost of one call with these messages."
+  [cfg messages]
+  (let [chars (reduce + (map (comp count :content) messages))]
+    (usd cfg (js/Math.ceil (/ chars chars-per-token-floor)) (:max_tokens cfg))))
+
+;; ── ledger ───────────────────────────────────────────────────────────────────
+
+(defn ledger [cap-usd] (atom {:cap cap-usd :spent 0 :calls 0 :refused 0}))
+
+(defn try-reserve!
+  "True (and counts the call) when spent + `amount` stays within the cap."
+  [l amount]
+  (let [{:keys [cap spent]} @l]
+    (if (<= (+ spent amount) cap)
+      (do (swap! l update :calls inc) true)
+      (do (swap! l update :refused inc) false))))
+
+(defn charge! [l amount] (swap! l update :spent + amount))
+
+;; ── adapters ─────────────────────────────────────────────────────────────────
+
+(defn mock-adapter
+  "An adapter around a synchronous `(fn [model-id request] reply)`."
+  [f]
+  (fn [model-id request] (js/Promise.resolve (f model-id request))))
+
+(defn- credential [table]
+  (some #(let [v (aget js/process.env %)] (when (seq v) v)) (:credential_env table)))
+
+(defn has-credential? [table] (boolean (credential table)))
+
+(defn- redact [s secret]
+  (if (seq secret) (str/replace (str s) secret "[redacted]") (str s)))
+
+(defn openrouter-adapter
+  "An adapter for the OpenRouter chat-completions API. The key is read from
+  the environment on every call and appears in no record, log or error."
+  [table]
+  (fn [model-id {:keys [messages temperature max-tokens]}]
+    (let [cfg (model-config table model-id)
+          key (credential table)]
+      (if-not key
+        (js/Promise.reject (ex-info "No OpenRouter credential in the environment" {:ofb.runner/error :no-credential}))
+        (let [body (cond-> {:model model-id
+                            :messages (mapv #(select-keys % [:role :content]) messages)
+                            :max_tokens (or max-tokens (:max_tokens cfg))
+                            :usage {:include true}}
+                     (some? temperature) (assoc :temperature temperature)
+                     ;; optional provider pinning (runner/models.json "provider"), e.g.
+                     ;; {"order": ["…"], "allow_fallbacks": false}
+                     (:provider cfg) (assoc :provider (:provider cfg)))]
+          (-> (js/fetch (:endpoint table)
+                        #js {:method "POST"
+                             :headers #js {"Authorization" (str "Bearer " key)
+                                           "Content-Type" "application/json"
+                                           "X-Title" "ontology-format-bench"}
+                             :body (js/JSON.stringify (clj->js body))})
+              (.then (fn [resp] (.then (.text resp) (fn [t] [(.-status resp) t]))))
+              (.then (fn [[status text]]
+                       (when-not (= 200 status)
+                         (throw (ex-info (str "OpenRouter HTTP " status ": " (subs (redact text key) 0 (min 300 (count text))))
+                                         {:ofb.runner/error :http :status status})))
+                       (let [j (js->clj (js/JSON.parse text) :keywordize-keys true)
+                             _ (when (:error j)
+                                 (throw (ex-info (str "OpenRouter error: " (redact (get-in j [:error :message]) key))
+                                                 {:ofb.runner/error :api})))
+                             choice (first (:choices j))
+                             u (:usage j)]
+                         {:text (or (get-in choice [:message :content]) "")
+                          :tokens-in (:prompt_tokens u)
+                          :tokens-out (:completion_tokens u)
+                          :provider-cost (:cost u)
+                          :usage {:prompt-tokens (:prompt_tokens u)
+                                  :completion-tokens (:completion_tokens u)
+                                  :reasoning-tokens (get-in u [:completion_tokens_details :reasoning_tokens])
+                                  :cached-tokens (get-in u [:prompt_tokens_details :cached_tokens])
+                                  :finish-reason (:finish_reason choice)}
+                          :model {:requested model-id
+                                  :id (or (:model j) model-id)
+                                  :version (str (or (:model j) model-id)
+                                                (when (:system_fingerprint j) (str "+" (:system_fingerprint j))))
+                                  :provider (str "openrouter/" (or (:provider j) "unknown"))}})))))))))
+
+(defn with-retries
+  "Retry an adapter call on HTTP 429 / 5xx and network errors, at most
+  `n` extra attempts with exponential backoff from `base-ms`."
+  ([adapter] (with-retries adapter 3 2000))
+  ([adapter n base-ms]
+   (fn [model-id request]
+     (letfn [(attempt [k]
+               (.catch (adapter model-id request)
+                       (fn [e]
+                         (let [{:keys [status] err :ofb.runner/error} (ex-data e)
+                               transient? (or (nil? err) (= 429 status) (and (number? status) (>= status 500)))]
+                           (if (and transient? (< k n) (not= err :no-credential))
+                             (js/Promise. (fn [res] (js/setTimeout #(res (attempt (inc k))) (* base-ms (js/Math.pow 2 k)))))
+                             (throw e))))))]
+       (attempt 0)))))
+
+;; ── one run ──────────────────────────────────────────────────────────────────
+
+(defn run-one
+  "Run one job asynchronously. Resolves to `{:records [...] :stopped nil|:cap}`.
+  `job` has :task :condition-id :gold :grammar :opts :model :loop? :run-id;
+  `ctx` has :table :adapter :ledger."
+  [{:keys [table adapter ledger]} {:keys [model] :as job}]
+  (let [cfg (model-config table model)
+        temperature (when (:temperature cfg) (get-in table [:defaults :temperature]))
+        args (assoc job :temperature temperature)]
+    (if-let [st0 (h/start args)]
+      (letfn [(go [st]
+                (let [reserve (reserve-usd cfg (:messages st))]
+                  (if-not (try-reserve! ledger reserve)
+                    (js/Promise.resolve {:records (:records st) :stopped :cap})
+                    (-> (adapter model {:messages (:messages st) :temperature temperature :max-tokens (:max_tokens cfg)})
+                        (.then (fn [reply] {:reply reply})
+                               (fn [e] {:error e}))
+                        (.then (fn [{:keys [reply error]}]
+                                 (if error
+                                   ;; a call that failed after retries: recorded, excluded from scoring, the plan goes on
+                                   {:records (conj (:records st)
+                                                   {:run-id (:run-id job) :harness-version h/harness-version
+                                                    :task-id (get-in job [:task :id]) :family (get-in job [:task :family])
+                                                    :condition-id (:condition-id job) :model {:requested model}
+                                                    :loop {:enabled (boolean (:loop? job)) :round (:round st)}
+                                                    :api-error (ex-message error)})
+                                    :stopped nil :api-error true}
+                                 (let [cost (if (number? (:provider-cost reply))
+                                              {:usd (:provider-cost reply) :source "provider"}
+                                              {:usd (usd cfg (:tokens-in reply) (:tokens-out reply)) :source "price-table"})
+                                       _ (charge! ledger (:usd cost))
+                                       st (h/step st (assoc reply :cost cost))]
+                                   (if (:done? st)
+                                     {:records (:records st) :stopped nil}
+                                     (go st))))))))))]
+        (go st0))
+      (js/Promise.resolve {:records [(h/out-of-scope-record args)] :stopped nil}))))
+
+(defn run-plan
+  "Run jobs one after another; `on-record` gets every record as it is made.
+  Stops at the first job the cap refuses. Resolves to a summary."
+  [ctx jobs on-record]
+  (let [l (:ledger ctx)]
+    (letfn [(go [js done]
+              (if (empty? js)
+                (js/Promise.resolve {:jobs-done done :stopped nil})
+                (-> (run-one ctx (first js))
+                    (.then (fn [{:keys [records stopped]}]
+                             (let [scored (remove :api-error records)
+                                   cps (when (and (seq scored) (not-any? :out-of-scope records)
+                                                  (not-any? :api-error records))
+                                         (h/checkpoints scored))]
+                               (doseq [r records] (on-record (cond-> r cps (assoc :checkpoints cps)))))
+                             (if stopped
+                               {:jobs-done done :stopped stopped :pending (count js)}
+                               (go (rest js) (inc done))))))))]
+      (.then (go jobs 0) (fn [s] (merge s (select-keys @l [:spent :calls :refused :cap])))))))
+
+;; ── plans and estimates ──────────────────────────────────────────────────────
+
+(defn plan
+  "Jobs for the cross product. `items` is a seq of {:task :gold :opts}."
+  [{:keys [items conditions models loops runs grammar-of]}]
+  (vec (for [{:keys [task gold opts]} items
+             cid conditions
+             model models
+             loop? loops
+             r (range runs)]
+         {:task task :gold gold :opts opts :condition-id cid :grammar (grammar-of cid)
+          :model model :loop? loop?
+          :run-id (str (:id task) "|" cid "|" model "|" (if loop? "loop" "once") "|r" r)})))
+
+(defn expected-answer-chars
+  "Length of a correct reply in the condition (the gold answer written by the
+  condition's own writer, as the test oracle does); T3 replies are short prose."
+  [{:keys [task condition-id gold opts]}]
+  (let [{:keys [write scope]} (formats/converter condition-id)
+        w (fn [m] (count (write (:model (scope m)) opts)))]
+    (case (:family task)
+      "T1" (w (model/make (:iri gold) (map h/parse-term (get-in task [:expected :axioms])) []))
+      "T2" (let [rm (set (map (comp sf/print-term h/parse-term) (get-in task [:expected :remove])))
+                 base (model/normalize (items/task-base gold task))]
+             (w (model/make (:iri base)
+                            (concat (remove #(contains? rm (sf/print-term %)) (:axioms base))
+                                    (map h/parse-term (get-in task [:expected :add])))
+                            (:residual base))))
+      "T3" 300
+      "T4" (w (h/data-model gold (items/apply-repair (get-in task [:input :data-nquads])
+                                                    (or (:reference-repair task) {:remove [] :add []})))))))
+
+(defn estimate
+  "Expected and worst-case cost of `jobs` in USD.
+  - `tokens-per-char` {model ratio}: prompt and answer characters → tokens;
+  - `reasoning-tokens` {model n}: hidden reasoning tokens per call (billed as output);
+  - `loop-calls`: expected calls of a loop run (1 = right first time, at most 6).
+  A reply is expected to be as long as the gold answer in that format. Round
+  k resends the prompt plus k earlier replies and checker outputs (~150
+  tokens each). Out-of-scope jobs cost nothing. Worst case: every loop run
+  makes all 6 calls and every reply uses max_tokens."
+  [table jobs {:keys [tokens-per-char reasoning-tokens loop-calls]}]
+  (let [sizes (atom {})
+        ;; prompt and answer sizes depend on the item and condition only
+        size-of (fn [{:keys [task condition-id gold grammar opts] :as job}]
+                  (let [k [(:id task) condition-id]]
+                    (or (get @sizes k)
+                        (let [v [(count (:text (h/render-prompt task condition-id gold grammar opts)))
+                                 (expected-answer-chars job)]]
+                          (swap! sizes assoc k v)
+                          v))))]
+  (reduce
+   (fn [acc {:keys [task condition-id model loop?] :as job}]
+     (if-not (h/applicable? task condition-id)
+       (update acc :out-of-scope inc)
+       (let [cfg (model-config table model)
+             r (get tokens-per-char model 0.3)
+             [pchars achars] (size-of job)
+             tin (* r pchars)
+             answer (* r achars)
+             tout (+ answer (get reasoning-tokens model 0))
+             calls (if loop? loop-calls 1)
+             tri (fn [n] (/ (* n (dec n)) 2))
+             exp-in (+ (* calls tin) (* (tri calls) (+ answer 150)))
+             worst-calls (if loop? (inc h/max-repairs) 1)
+             worst-out (:max_tokens cfg)
+             worst-in (+ (* worst-calls tin) (* (tri worst-calls) (+ worst-out 150)))]
+         (-> acc
+             (update :calls-expected + calls)
+             (update :calls-worst + worst-calls)
+             (update :tokens-in-expected + exp-in)
+             (update :tokens-out-expected + (* calls tout))
+             (update-in [:usd-expected model] (fnil + 0) (usd cfg exp-in (* calls tout)))
+             (update-in [:usd-worst model] (fnil + 0) (usd cfg worst-in (* worst-calls worst-out)))))))
+   {:jobs (count jobs) :out-of-scope 0 :calls-expected 0 :calls-worst 0
+    :tokens-in-expected 0 :tokens-out-expected 0 :usd-expected {} :usd-worst {}}
+   jobs)))

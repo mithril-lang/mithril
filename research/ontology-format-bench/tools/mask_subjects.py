@@ -71,9 +71,18 @@ def mask_instruction(text, prefix, ns, m, labels):
                       MASKED_PREFIX + ":" + m[local], text)
         # hand-written Phase 0 wording also uses bare local names (never inside a literal)
         text = outside_quotes(text, lambda p, l=local: re.sub(r"(?<![\w:])" + re.escape(l) + r"(?![\w])", m[l], p))
+    # hand-written Phase 0 wording glosses a property with an English noun: "a topping (x:E030)"
+    text = re.sub(r"(?:\b(?:an?|the) )?[A-Za-z]+ \((x:E\d+)\)", r"\1 value", text)
     for lex, opaque in labels.items():
         text = text.replace('"%s"' % lex, '"%s"' % opaque)
     return text
+
+
+def mask_blanks(text):
+    """Blank-node labels in the residual N-Quads are names too (_:father)."""
+    labels = sorted(set(re.findall(r"_:([A-Za-z][\w-]*)", text)))
+    m = {l: "b%d" % (i + 1) for i, l in enumerate(labels)}
+    return re.sub(r"_:([A-Za-z][\w-]*)", lambda k: "_:" + m[k.group(1)], text)
 
 
 def label_map(texts, ns, m):
@@ -102,7 +111,7 @@ def variant(subject, prefix, ns, kind, idx):
     onto_iri = re.search(r':ontology-iri "([^"]+)"', model).group(1)
     new_onto = ONTOLOGY_BASE + "m%d" % idx
 
-    mm = mask_iris(model, ns, m).replace(onto_iri, new_onto)
+    mm = mask_blanks(mask_iris(model, ns, m).replace(onto_iri, new_onto))
     if kind == "iri-label-masked":
         mm = mask_labels_in_terms(mm, ns, m)
     mm = re.sub(r':subject "[^"]+"', ':subject "%s"' % name, mm, count=1)
@@ -118,6 +127,10 @@ def variant(subject, prefix, ns, kind, idx):
         t = json.loads(mask_iris(json.dumps(t), ns, m).replace(onto_iri, new_onto))
         if kind == "iri-label-masked":
             t = json.loads(mask_labels_in_terms(json.dumps(t), ns, m))
+        # prefixed names outside the instruction (T4 violation labels)
+        t["expected"] = json.loads(re.sub(r"(?<![\w])" + re.escape(prefix) + r":([A-Za-z_][\w\-.]*)",
+                                          lambda k: MASKED_PREFIX + ":" + m.get(k.group(1), k.group(1)),
+                                          json.dumps(t["expected"])))
         t["id"] = t["id"].replace(subject + "/", name + "/", 1)
         t["subject"] = name
         t["instruction"] = mask_instruction(t["instruction"], prefix, ns, m, labels)

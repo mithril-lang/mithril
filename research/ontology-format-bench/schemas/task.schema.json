@@ -4,11 +4,23 @@
   "title": "Ontology-format bench task file",
   "description": "gold/<subject>/tasks.json. Every expected value is stated over the canonical model (canonical S-form terms, sform-canonical.md §2), never over one format's text. Prompts for each condition are generated from these fields (ofb.harness/render-prompt).",
   "type": "object",
-  "required": ["subject", "tasks"],
+  "required": [
+    "subject",
+    "tasks"
+  ],
   "properties": {
-    "subject": {"type": "string"},
-    "schema": {"type": "string"},
-    "tasks": {"type": "array", "items": {"$ref": "#/$defs/task"}}
+    "subject": {
+      "type": "string"
+    },
+    "schema": {
+      "type": "string"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/task"
+      }
+    }
   },
   "$defs": {
     "term": {
@@ -17,37 +29,144 @@
     },
     "task": {
       "type": "object",
-      "required": ["id", "family", "subject", "instruction", "expected"],
+      "required": [
+        "id",
+        "family",
+        "subject",
+        "instruction",
+        "expected"
+      ],
       "properties": {
-        "id": {"type": "string", "pattern": "^[a-z0-9-]+/T[1-7]/[0-9]{3}$"},
-        "family": {"enum": ["T1", "T2", "T3", "T4", "T5", "T6", "T7"],
-                   "description": "T1 generate, T2 diff-edit, T3 entailment, T4 SHACL repair (Phase 1); T5 query, T6 rules, T7 reading (Phase 2)."},
-        "subject": {"type": "string", "description": "gold/<subject>/model.edn supplies the base ontology (T2–T4)."},
-        "size": {"enum": ["small", "medium", "large"], "description": "small ≤ 20 axioms, medium 20–200, large 200–2,000 (plan)."},
-        "instruction": {"type": "string", "description": "Natural-language requirement. Names every IRI the answer needs, so IRI guessing is not measured."},
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+/T[1-7]/[0-9]{3}$"
+        },
+        "family": {
+          "enum": [
+            "T1",
+            "T2",
+            "T3",
+            "T4",
+            "T5",
+            "T6",
+            "T7"
+          ],
+          "description": "T1 generate, T2 diff-edit, T3 entailment, T4 SHACL repair (Phase 1); T5 query, T6 rules, T7 reading (Phase 2)."
+        },
+        "subject": {
+          "type": "string",
+          "description": "gold/<subject>/model.edn supplies the base ontology (T2–T4)."
+        },
+        "size": {
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ],
+          "description": "small ≤ 20 axioms, medium 20–200, large 200–2,000 (plan)."
+        },
+        "instruction": {
+          "type": "string",
+          "description": "Natural-language requirement. Names every IRI the answer needs, so IRI guessing is not measured."
+        },
         "input": {
           "type": "object",
           "properties": {
-            "query": {"$ref": "#/$defs/term", "description": "T3: the axiom whose entailment is asked."},
-            "data-nquads": {"type": "string", "description": "T4: the data graph to repair, N-Quads."}
+            "query": {
+              "$ref": "#/$defs/term",
+              "description": "T3: the axiom whose entailment is asked."
+            },
+            "data-nquads": {
+              "type": "string",
+              "description": "T4: the data graph to repair, N-Quads."
+            },
+            "assertions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/term"
+              },
+              "description": "T3: axioms added to the subject's ontology for this item (rendered as part of the ontology)."
+            }
           }
         },
         "expected": {
           "type": "object",
           "properties": {
-            "axioms": {"type": "array", "items": {"$ref": "#/$defs/term"}, "description": "T1: the fragment, as canonical axioms."},
-            "add": {"type": "array", "items": {"$ref": "#/$defs/term"}, "description": "T2: axioms the edit adds."},
-            "remove": {"type": "array", "items": {"$ref": "#/$defs/term"}, "description": "T2: axioms the edit removes."},
-            "entailed": {"type": "boolean", "description": "T3: whether the ontology entails input.query."},
-            "reasoner": {"type": "string", "description": "T3: the reasoner that produced `entailed` (re-checked by the test suite)."},
-            "min-changes": {"type": "integer", "minimum": 0, "description": "T4: size of a minimal repair (added + removed quads)."},
-            "violations": {"type": "array", "items": {"type": "string"}, "description": "T4: the violations the input must raise (count is checked)."}
+            "axioms": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/term"
+              },
+              "description": "T1: the fragment, as canonical axioms."
+            },
+            "add": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/term"
+              },
+              "description": "T2: axioms the edit adds."
+            },
+            "remove": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/term"
+              },
+              "description": "T2: axioms the edit removes."
+            },
+            "entailed": {
+              "type": "boolean",
+              "description": "T3: whether the ontology entails input.query."
+            },
+            "reasoner": {
+              "type": "string",
+              "description": "T3: the reasoner behind `entailed`: OWL 2 RL (recomputed by the test suite), cross-checked with HermiT (gold/hermit-t3.json); where they disagree the DL answer is the gold."
+            },
+            "min-changes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "T4: the change budget, the size of the reference repair (added + removed quads). A reply is correct when it conforms, keeps every input rdf:type triple, and changes at most this many quads."
+            },
+            "violations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "T4: the violations the input must raise (count is checked)."
+            }
           }
         },
         "out_of_scope": {
           "type": "object",
-          "additionalProperties": {"type": "string"},
+          "additionalProperties": {
+            "type": "string"
+          },
           "description": "condition id → why the task cannot be written in that format. Counted as out of scope (対象外), never as a wrong answer."
+        },
+        "origin": {
+          "type": "string",
+          "description": "\"items.edn\" for items generated by tools/gen_tasks.cljk; absent for hand-written Phase 0 items."
+        },
+        "variant_of": {
+          "type": "string",
+          "description": "Masked variants: the id of the item this one renames (tools/mask_subjects.py)."
+        },
+        "reference-repair": {
+          "type": "object",
+          "description": "T4: a reference repair, N-Quads lines to remove / add; it conforms, keeps every rdf:type triple, and its size is min-changes. Never shown to a model.",
+          "properties": {
+            "remove": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "add": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }

@@ -389,7 +389,7 @@
       "subject": "owl-primer-family",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. The person is 40 years old.",
+      "instruction": "Repair the data so that it conforms to the shapes. The intended value is 40.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#a1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#a1> <http://example.com/owl/families/hasAge> \"forty\" .\n"
       },
@@ -409,7 +409,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -418,7 +421,7 @@
       "subject": "owl-primer-family",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. The person is 30 years old.",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep the value 30.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#a2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#a2> <http://example.com/owl/families/hasAge> \"30\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#a2> <http://example.com/owl/families/hasAge> \"31\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"
       },
@@ -436,7 +439,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -445,7 +451,7 @@
       "subject": "owl-primer-family",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. The father of d:a3 is d:f2.",
+      "instruction": "Repair the data so that it conforms to the shapes. Use d:f2 in place of d:f1.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#a3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#a3> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f1> .\n<https://example.org/bench/data#f1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Woman> .\n<https://example.org/bench/data#f2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Man> .\n"
       },
@@ -465,7 +471,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -474,7 +483,7 @@
       "subject": "owl-primer-family",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. d:f3 is the father of d:a4.",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep every existing triple.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#a4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#a4> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f3> .\n<https://example.org/bench/data#f3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n"
       },
@@ -492,7 +501,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -501,7 +513,7 @@
       "subject": "owl-primer-family",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. d:c1 is the child of d:m1.",
+      "instruction": "Repair the data so that it conforms to the shapes. Use the existing node d:c1.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#m1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Mother> .\n<https://example.org/bench/data#c1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n"
       },
@@ -519,7 +531,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -546,7 +561,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -555,7 +573,7 @@
       "subject": "owl-primer-family",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. The father of d:a5 is d:f4.",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep d:f4.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#a5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#a5> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f4> .\n<https://example.org/bench/data#a5> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f5> .\n<https://example.org/bench/data#f4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Man> .\n<https://example.org/bench/data#f5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Man> .\n"
       },
@@ -573,7 +591,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -582,7 +603,7 @@
       "subject": "owl-primer-family",
       "size": "small",
       "origin": "items.edn",
-      "instruction": "Repair the data so that it conforms to the shapes. The mother is 50 years old.",
+      "instruction": "Repair the data so that it conforms to the shapes. The intended value is 50.",
       "input": {
         "data-nquads": "<https://example.org/bench/data#m3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Mother> .\n<https://example.org/bench/data#m3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#m3> <http://example.com/owl/families/hasChild> <https://example.org/bench/data#c3> .\n<https://example.org/bench/data#c3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Man> .\n<https://example.org/bench/data#m3> <http://example.com/owl/families/hasAge> \"50\" .\n"
       },
@@ -602,7 +623,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     }
   ]

@@ -1,0 +1,221 @@
+(ns ofb.runner-test
+  "The Phase 1 loop runner against mock models (no network): checkpoints at
+  rounds 0/1/3/5, at most 5 repairs, cost records, the spend cap stopping
+  before it would be exceeded, and the template / output-contract rules."
+  (:require [cljs.test :refer [deftest is testing async]]
+            [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.model :as model]
+            [ofb.formats :as formats]
+            [ofb.harness :as h]
+            [ofb.runner :as runner]
+            [ofb.test-util :as u]))
+
+(def table (js->clj (js/JSON.parse (u/slurp* "runner/models.json")) :keywordize-keys true))
+(def sonnet "anthropic/claude-sonnet-5.5")
+(def grok "x-ai/grok-4.7")
+
+(defn- pizza-item [id]
+  (let [{:keys [subject opts]} (u/subject "pizza-slice")]
+    {:task (first (filter #(= id (:id %)) (u/tasks subject))) :gold (u/gold subject) :opts opts}))
+
+(defn- answer [{:keys [task gold opts]} cid]
+  ((:write (formats/converter cid))
+   (model/make (:iri gold) (map h/parse-term (get-in task [:expected :axioms])) []) opts))
+
+(defn- scripted
+  "A mock model that replies with `replies` in order (the last one repeats)
+  and reports fixed usage; it records the requests it saw."
+  [replies seen]
+  (runner/mock-adapter
+   (fn [model-id req]
+     (swap! seen conj [model-id req])
+     (let [n (dec (count @seen))]
+       {:text (nth replies (min n (dec (count replies))))
+        :tokens-in 1000 :tokens-out 200
+        :model {:requested model-id :id model-id :version (str model-id "@mock") :provider "mock"}}))))
+
+(defn- job [item cid model loop?]
+  (first (runner/plan {:items [item] :conditions [cid] :models [model] :loops [loop?] :runs 1
+                       :grammar-of (fn [c] (u/slurp* (str "conditions/" c ".grammar.md")))})))
+
+(deftest loop-run-with-checkpoints
+  (async done
+    (let [item (pizza-item "pizza-slice/T1/003")
+          good (str "```\n" (answer item "turtle") "\n```")
+          seen (atom [])
+          ctx {:table table :adapter (scripted ["not ( turtle" good] seen) :ledger (runner/ledger 1.0)}]
+      (-> (runner/run-one ctx (job item "turtle" grok true))
+          (.then (fn [{:keys [records stopped]}]
+                   (is (nil? stopped))
+                   (is (= [0 1] (map (comp :round :loop) records)))
+                   (is (false? (get-in (first records) [:checker :parsed])))
+                   (testing "round 1 is sent the checker output of round 0, never the gold"
+                     (let [msgs (:messages (second (second @seen)))]
+                       (is (= 3 (count msgs)))
+                       (is (str/starts-with? (:content (last msgs)) "Checker output:"))
+                       (is (not (str/includes? (:content (last msgs)) "VegetableTopping")))))
+                   (is (= {0 {:correct false :syntax-ok false :round-used 0}
+                           1 {:correct true :syntax-ok true :round-used 1}
+                           3 {:correct true :syntax-ok true :round-used 1}
+                           5 {:correct true :syntax-ok true :round-used 1}}
+                          (h/checkpoints records)))
+                   (testing "records carry model, temperature, digest, tokens and cost"
+                     (let [r (second records)]
+                       (is (= grok (get-in r [:model :requested])))
+                       (is (= (str grok "@mock") (get-in r [:model :version])))
+                       (is (= 0 (:temperature r)))
+                       (is (re-matches #"sha256:[0-9a-f]{64}" (get-in r [:prompt :digest])))
+                       (is (= 1000 (get-in r [:prompt :tokens-in])))
+                       (is (= 200 (get-in r [:output :tokens-out])))
+                       (is (= "price-table" (get-in r [:cost :source])))
+                       (is (< (js/Math.abs (- (get-in r [:cost :usd]) (+ (* 1000 2.0 1e-6) (* 200 6.0 1e-6)))) 1e-12))))
+                   (is (= 2 (:calls @(:ledger ctx))))
+                   (done)))))))
+
+(deftest at-most-five-repairs
+  (async done
+    (let [item (pizza-item "pizza-slice/T1/003")
+          ctx {:table table :adapter (scripted ["still ( not turtle"] (atom [])) :ledger (runner/ledger 1.0)}]
+      (-> (runner/run-one ctx (job item "turtle" sonnet true))
+          (.then (fn [{:keys [records]}]
+                   (is (= [0 1 2 3 4 5] (map (comp :round :loop) records)))
+                   (is (every? #(= 5 (get-in % [:loop :max-repairs])) records))
+                   (is (= #{false} (set (map :correct (vals (h/checkpoints records))))))
+                   (is (= [0 1 3 5] (keys (h/checkpoints records))))
+                   (testing "a model without a temperature parameter gets none (null in the record)"
+                     (is (nil? (:temperature (first records)))))
+                   (done)))))))
+
+(deftest one-shot-run
+  (async done
+    (let [item (pizza-item "pizza-slice/T1/003")
+          ctx {:table table :adapter (scripted ["broken ("] (atom [])) :ledger (runner/ledger 1.0)}]
+      (-> (runner/run-one ctx (job item "turtle" grok false))
+          (.then (fn [{:keys [records]}]
+                   (is (= 1 (count records)))
+                   (is (= {0 {:correct false :syntax-ok false :round-used 0}} (h/checkpoints records)))
+                   (done)))))))
+
+(deftest spend-cap-stops-before-exceeding
+  (async done
+    (let [item (pizza-item "pizza-slice/T1/003")
+          cfg (runner/model-config table sonnet)
+          j (job item "turtle" sonnet true)
+          first-reserve (runner/reserve-usd cfg (:messages (h/start j)))
+          ;; enough for the first call's reserve, not for the second (longer) one after paying the first
+          cap (+ first-reserve 0.00001)
+          l (runner/ledger cap)
+          ctx {:table table :adapter (scripted ["broken ("] (atom [])) :ledger l}
+          seen (atom [])]
+      (-> (runner/run-plan ctx [j j] #(swap! seen conj %))
+          (.then (fn [summary]
+                   (is (= :cap (:stopped summary)))
+                   (is (= 1 (:calls summary)) "the second call was refused before it was made")
+                   (is (<= (:spent summary) cap))
+                   (is (= 1 (count @seen)))
+                   (is (= 2 (:pending summary)))
+                   (done)))))))
+
+(deftest out-of-scope-costs-nothing
+  (async done
+    (let [item (pizza-item "pizza-slice/T4/001")
+          l (runner/ledger 1.0)
+          ctx {:table table :adapter (scripted ["x"] (atom [])) :ledger l}]
+      (-> (runner/run-one ctx (job item "datalog" grok true))
+          (.then (fn [{:keys [records]}]
+                   (is (true? (:out-of-scope (first records))))
+                   (is (= 0 (:calls @l)))
+                   (done)))))))
+
+(deftest no-credential-no-call
+  (async done
+    (let [env js/process.env
+          saved (into {} (for [k (:credential_env table)] [k (aget env k)]))]
+      (doseq [k (keys saved)] (js-delete env k))
+      (is (false? (runner/has-credential? table)))
+      (-> ((runner/openrouter-adapter table) grok {:messages [{:role "user" :content "hi"}]})
+          (.then (fn [_] (is false "must not resolve without a credential")))
+          (.catch (fn [e] (is (= :no-credential (:ofb.runner/error (ex-data e))))))
+          (.finally (fn []
+                      (doseq [[k v] saved :when v] (aset env k v))
+                      (done)))))))
+
+(deftest phase-1-matrix-size
+  (let [items (for [{:keys [subject variant_of opts]} u/subjects :when (not variant_of)
+                    t (u/tasks subject)]
+                {:task t :gold nil :opts opts})
+        jobs (runner/plan {:items items :conditions formats/phase-1-ids :models (map #(subs (str %) 1) (keys (:models table)))
+                           :loops [false true] :runs 3 :grammar-of (constantly "")})]
+    (is (= 120 (count items)))
+    (is (= (* 7 120 3 2 3) (count jobs)))
+    (is (= (count jobs) (count (set (map :run-id jobs)))))))
+
+(deftest prompt-template-is-identical-across-conditions
+  (let [{:keys [subject opts]} (u/subject "owl-primer-family")
+        g (u/gold subject)]
+    (doseq [t (map first (vals (group-by :family (u/tasks subject))))]
+      (let [shape (fn [cid] (->> (str/split-lines (:text (h/render-prompt t cid g (u/slurp* (str "conditions/" cid ".grammar.md")) opts)))
+                                 (filter #(str/starts-with? % "# "))
+                                 (map #(str/replace % #"^# Format: .*" "# Format"))))
+            ref (shape "turtle")]
+        (is (= ["# Task" "# Output" "# Format" "# Example" "# Requirements"] (take 5 ref)) (:id t))
+        (doseq [cid formats/phase-1-ids]
+          (is (= ref (shape cid)) (str (:id t) " " cid)))))))
+
+(deftest worked-examples-read-back
+  (testing "every condition's worked example is valid in that condition and means the same"
+    (let [expected (model/make h/example-iri (map #(ofb.items/term % h/example-prefixes) h/example-axioms) [])]
+      (doseq [cid formats/phase-1-ids
+              :let [{:keys [answer]} (h/worked-example cid)
+                    m ((:read (formats/converter cid)) answer {:prefixes h/example-prefixes})]]
+        (is (= (set (map sf/print-term (:axioms (model/normalize expected))))
+               (set (map sf/print-term (:axioms (model/normalize m)))))
+            cid)))))
+
+(deftest output-contract
+  (is (= {:body "a b" :contract-ok true} (h/extract-body "```turtle\na b\n```")))
+  (is (= {:body "a b" :contract-ok false} (h/extract-body "Here it is:\n```\na b\n```")))
+  (is (= {:body "plain" :contract-ok false} (h/extract-body "plain")))
+  (is (false? (:contract-ok (h/extract-body "```\na\n```\n```\nb\n```")))))
+
+(deftest grammar-cards-are-token-matched
+  (let [rec (js->clj (js/JSON.parse (u/slurp* "conditions/cards.tokens.json")))
+        sha (fn [s] (let [c (js/require "crypto")] (.digest (.update (.createHash c "sha256") s "utf8") "hex")))]
+    (doseq [cid formats/phase-1-ids
+            :let [card (u/slurp* (str "conditions/" cid ".grammar.md"))
+                  r (get-in rec ["cards" cid])]]
+      (is (= (sha card) (get r "sha256")) (str cid ": card changed since tools/count_tokens.py ran"))
+      (doseq [[tok n] (get r "tokens")
+              :let [mean (get-in rec ["summary" tok "mean"])]]
+        (is (<= n 400) (str cid " " tok " " n))
+        (is (<= (js/Math.abs (- n mean)) (* 0.1 mean)) (str cid " " tok " " n " vs mean " mean))))))
+
+(deftest transient-errors-are-retried-and-failures-recorded
+  (async done
+    (let [item (pizza-item "pizza-slice/T1/003")
+          good (str "```\n" (answer item "turtle") "\n```")
+          n (atom 0)
+          flaky (fn [model-id _]
+                  (swap! n inc)
+                  (if (= 1 @n)
+                    (js/Promise.reject (ex-info "HTTP 503" {:ofb.runner/error :http :status 503}))
+                    (js/Promise.resolve {:text good :tokens-in 10 :tokens-out 10
+                                         :model {:requested model-id :id model-id :version "v" :provider "mock"}})))
+          broken (fn [_ _] (js/Promise.reject (ex-info "HTTP 400" {:ofb.runner/error :http :status 400})))
+          seen (atom [])]
+      (-> (runner/run-one {:table table :adapter (runner/with-retries flaky 3 1) :ledger (runner/ledger 1.0)}
+                          (job item "turtle" grok false))
+          (.then (fn [{:keys [records]}]
+                   (is (= 2 @n) "one retry after the 503")
+                   (is (true? (get-in (first records) [:scores :correct])))
+                   (runner/run-plan {:table table :adapter (runner/with-retries broken 3 1) :ledger (runner/ledger 1.0)}
+                                    [(job item "turtle" grok false) (job item "m-v2s" grok false)]
+                                    #(swap! seen conj %))))
+          (.then (fn [summary]
+                   (testing "a call that fails for good is recorded as an API error, and the plan goes on"
+                     (is (= 2 (:jobs-done summary)))
+                     (is (= 2 (count @seen)))
+                     (is (every? :api-error @seen))
+                     (is (not-any? :checkpoints @seen)))
+                   (done)))))))

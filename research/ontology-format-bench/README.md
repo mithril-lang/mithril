@@ -6,7 +6,12 @@ measurement apparatus for that study (Linear MITHRIL-2894). This README covers
 Phase 0-B (MITHRIL-2896): the scoring-harness skeleton, the canonical model,
 the M-v2 conformance tests with a minimal scoring-only reader, and round-trip
 converters for the seven Phase 1 conditions. Phase 0-C (MITHRIL-2897) adds
-converters and round trips for the eight Phase 2 conditions. `docs/prior-work.md`
+converters and round trips for the eight Phase 2 conditions. Phase 1
+preparation (MITHRIL-2910) adds the 120-item gold set with a DL
+cross-check, masked variants, token-matched grammar cards, the prompt template,
+the loop runner with model adapters and a spend cap, and the pre-registration
+([`docs/preregistration.md`](docs/preregistration.md)); see
+[Phase 1 preparation](#phase-1-preparation-mithril-2910). `docs/prior-work.md`
 is the literature review (MITHRIL-2895).
 
 Nothing here changes the language implementation. `src/` and `vendor/` are
@@ -18,12 +23,18 @@ and it is not a candidate implementation of the spec.
 | Path | Contents |
 |---|---|
 | `schemas/` | JSON Schemas: `task`, `condition`, `run-record` (the harness I/O spec) |
-| `conditions/` | One `<id>.json` per condition (Phase 1 and 2), plus a draft grammar summary `<id>.grammar.md` |
+| `conditions/` | One `<id>.json` per condition (Phase 1 and 2) and a grammar card `<id>.grammar.md` (token-matched for Phase 1, `cards.tokens.json`; drafts for Phase 2) |
 | `gold/<subject>/model.edn` | Canonical model of a subject (ground truth) |
-| `gold/<subject>/tasks.json` | T1–T4 items for that subject |
+| `gold/<subject>/tasks.json` | T1–T4 items for that subject (Phase 1 items generated from `items.edn`) |
+| `gold/subjects.json`, `gold/hermit-t3.json` | Subject registry (kind, prefixes, masked variants); HermiT results for every T3 item |
+| `runner/` | Model table (`models.json`) and the smoke-test calibration |
 | `src/ofb/` | Reader, canonical model, converters, harness (ClojureScript `.cljk`, run on the pinned nbb engine) |
 | `test/` | Conformance, round-trip and harness tests; `test/run_ofb.cljk` is the runner |
-| `tools/regen_gold.cljk` | Regenerates the internal gold from `ontology/jev-decision-v2.mith` |
+| `tools/regen_gold.cljk` | Regenerates the internal gold models from their `ontology/*.mith` sources |
+| `tools/gen_tasks.cljk`, `tools/mask_subjects.py` | Generate the Phase 1 items and the masked variants |
+| `tools/hermit/`, `tools/hermit_cases.cljk` | DL cross-check of the T3 gold (JDK + Maven, not in CI) |
+| `tools/count_tokens.py` | Grammar-card token counts under three proxy tokenizers (uv) |
+| `tools/run_bench.cljk` | Runner CLI: `smoke` / `phase1` plans, `--dry-run` cost estimate, spend cap |
 
 Run the suite from the repository root with the same pinned engine the
 Modules workflow uses (`.github/workflows/ontology-format-bench.yml` runs it in CI):
@@ -148,8 +159,12 @@ Every task's ground truth is one format-independent value
 
 | Subject | Kind | Source | Axioms | Residual quads | Tasks |
 |---|---|---|---|---|---|
-| `jev-decision-v2` | internal | `ontology/jev-decision-v2.mith`, read through M-v1 by `tools/regen_gold.cljk`. A test checks that the committed file still equals that reading. | 3 | 74 (one node shape, 12 property shapes) | T1 ×2, T2 ×1, T3 ×2, T4 ×1 |
-| `pizza-slice` | public | A hand-written slice in the style of the Pizza tutorial ontology (entity IRIs in its namespace). Its ontology IRI is a bench IRI under mithril.fund, because M-v1 only admits mithril.fund ontology IRIs. | 57 | 13 (one node shape) | T1 ×2, T2 ×2, T3 ×4, T4 ×2 |
+| `jev-decision-v2` | internal | `ontology/jev-decision-v2.mith`, read through M-v1 by `tools/regen_gold.cljk`. A test checks that the committed file still equals that reading. | 3 | 74 (one node shape, 12 property shapes) | T1 ×2, T2 ×3, T3 ×3, T4 ×5 |
+| `twin-v1` | internal | `ontology/twin-v1.mith`, read the same way | 19 | 116 (5 node shapes) | T1 ×7, T2 ×6, T3 ×6, T4 ×6 |
+| `state-graph-v1` | internal | `ontology/state-graph-v1.mith`, read the same way | 21 | 90 (9 node shapes) | T1 ×6, T2 ×6, T3 ×6, T4 ×4 |
+| `pizza-slice` | public | A hand-written slice in the style of the Pizza tutorial ontology (entity IRIs in its namespace). Its ontology IRI is a bench IRI under mithril.fund, because M-v1 only admits mithril.fund ontology IRIs. | 57 | 13 (one node shape) | T1 ×7, T2 ×8, T3 ×8, T4 ×7 |
+| `owl-primer-family` | public | A slice of the family ontology of the W3C OWL 2 Primer (its namespace, bench ontology IRI, bench-written labels on every class and property) | 75 | 19 (two node shapes) | T1 ×8, T2 ×7, T3 ×7, T4 ×8 |
+| `*-iri-masked`, `*-iri-label-masked` | public | Masked variants of the two public subjects (`tools/mask_subjects.py`) | | | 30 each, renamings of the originals |
 
 The ground truth is machine-checked in `test/ofb/harness_test.cljk`:
 
@@ -159,9 +174,9 @@ The ground truth is machine-checked in `test/ofb/harness_test.cljk`:
   results, and a reference repair of exactly `min-changes` quads must conform
   (`mithril.shacl`).
 
-The internal subject has a very small TBox, so its T3 items are thin.
-Phase 1 needs more internal material, for example a slice of
-`workspace-ops-v1`.
+Phase 1 adds the checks listed under [Phase 1 preparation](#phase-1-preparation-mithril-2910):
+HermiT agreement for every T3 item, and masked variants that keep every
+answer.
 
 ## Harness I/O spec
 
@@ -225,13 +240,22 @@ model call.
    - T2: exact match, locality (share of untouched axioms kept), and identity
      match (graph digest).
    - T3: answer match.
-   - T4: conforms, number of changed quads, and `changes ≤ min-changes`.
+   - T4: conforms, number of changed quads, every input `rdf:type` triple
+     kept (`types_kept`), and `changes ≤ min-changes`. Deleting a focus
+     node's type silences every shape on it in one change, so it is not
+     counted as a repair.
+   - Every family: `contract_ok`, the reply is exactly one fenced block (T3:
+     a bare label line), scored apart from `syntax_ok`. The reader parses the
+     first fenced block, or the whole reply when there is none.
    - `error_class` counts the plan's classes: syntax, IRI mix-up (pairs after
      IRI masking), literal / type (pairs after literal masking), axiom excess
      or deficit, and inference.
-4. In loop mode, the checker feedback (reader refusal, SHACL report) goes back
-   to the agent until the reply is correct, there is no feedback left, or
-   5 rounds have run.
+4. Round 0 is the first answer. In loop mode, the checker feedback (reader
+   refusal, SHACL report) goes back to the agent until the reply is correct,
+   there is no feedback left, or 5 repairs (rounds 1–5) have run.
+   `ofb.harness/checkpoints` reports the scores at rounds 0, 1, 3 and 5. The
+   loop is a step function (`start` / `step`), so the synchronous `run` and
+   the asynchronous `ofb.runner` share it.
 
 `test/ofb/harness_test.cljk` drives this end to end with an oracle `model-fn`
 for every task × every condition. It also checks that a first bad reply
@@ -251,9 +275,158 @@ produces feedback and a second round.
   so M-v1 can print it. That header triple is ignored when changes are counted.
 - H4. Every task names the IRIs it needs, so the bench does not measure IRI
   guessing. M-v2s receives the same namespace table as its declared prefixes.
-- H5. The grammar summaries in `conditions/*.grammar.md` are drafts. They
-  must be token-matched across conditions before Phase 1 (plan: same length,
-  taken mechanically from the official specs).
+- H5. The Phase 1 grammar cards share one section structure (Document,
+  Names, Axioms, Class expressions, Literals, Shapes and data, Comments). They
+  are at most 400 tokens and within ±10 % of each other under three proxy
+  tokenizers (`conditions/cards.tokens.json`, checked by the suite against
+  each card's SHA-256). They were written by hand, checked against the bench
+  readers, and not taken mechanically from the specs. The Phase 2 cards are
+  still drafts.
+
+## Phase 1 preparation (MITHRIL-2910)
+
+### Gold: 120 items
+
+- **Items.** 30 per family T1–T4, 15 internal (jev-decision-v2, twin-v1,
+  state-graph-v1) and 15 public (pizza-slice, owl-primer-family).
+- **Specs.** Each item is a short spec in `gold/<subject>/items.edn`, written
+  with the subject's prefixes. `tools/gen_tasks.cljk` turns the specs into
+  `tasks.json`.
+  - The instruction is rendered mechanically from the canonical axioms
+    (`ofb.items/nl-axiom`). The same construct is therefore always worded
+    the same way, and every IRI is named.
+  - The 16 hand-written Phase 0 items are kept as they were.
+- **Generator checks.** The generator refuses an item when:
+  - its T1/T2 axioms do not survive the RDF round trip;
+  - a T2 removal is not in the base;
+  - its T3 ontology is inconsistent;
+  - a T4 input already conforms;
+  - a T4 reference repair does not conform, or deletes an `rdf:type` triple.
+- **T3 assertions.** A T3 item may add assertions to its subject's ontology
+  (`input.assertions`). They are rendered as part of the ontology, so internal
+  TBoxes with no individuals can carry instance questions.
+- **T4 budget.** `min-changes` is the size of the reference repair
+  (`reference-repair`, never shown to a model), so it is a change budget.
+  Minimality is not proven. Phase 0's pizza-slice T4/002 budget of 3 is above
+  the 2-change repair that exists, so it is a loose budget.
+
+### DL cross-check of the T3 gold
+
+`tools/hermit/run.sh` runs these steps:
+
+1. Write each T3 item's ontology and query in OWL Functional, using the
+   bench's own writer.
+2. Check them with HermiT 1.4.5.519 (OWL API 5; JDK 24 and Maven
+   locally).
+3. Record the results in `gold/hermit-t3.json`, with a digest of the input.
+4. Regenerate the gold.
+
+The suite checks that the record matches the current items by digest, that
+gold equals the HermiT answer, and that every RL-labelled item equals the RL
+engine's answer.
+
+| Item | OWL 2 RL | HermiT | Resolution |
+|---|---|---|---|
+| 28 of 30 | agree | agree | kept |
+| `pizza-slice/T3/005` exampleMargherita ⊑ VegetarianPizza | not entailed | entailed (∀ hasTopping over toppings disjoint from meat) | gold fixed to ENTAILED (DL); Datalog out of scope |
+| `owl-primer-family/T3/006` Jack ∈ ChildlessPerson | not entailed | entailed (Person ⊓ ¬Parent matches the definition) | gold fixed to ENTAILED (DL); Datalog out of scope |
+
+No item was dropped. Both disagreements are incompleteness of the RL rules,
+and HermiT gives the answer under the OWL 2 Direct Semantics that T3 asks
+about. RL is sound, so a "RL yes, DL no" case would be a bug. None occurred.
+Balance: 18 entailed, 12 not entailed.
+
+### Masked variants
+
+`tools/mask_subjects.py` writes two variants of each public subject:
+
+- **`<s>-iri-masked`.** Every IRI in the subject's namespace becomes
+  `x:E001`… in `http://example.org/opaque#`. The ontology IRI and blank-node
+  labels become opaque too, and the wording in instructions and T4 violation
+  labels is rewritten. `rdfs:label` values are kept, so names survive only in
+  labels.
+- **`<s>-iri-label-masked`.** As above, and every label value becomes the
+  entity's opaque name.
+
+The suite checks four things for each variant:
+
+- same items;
+- same T3 answers and T4 budgets;
+- same out-of-scope sets;
+- no original local name in anything a prompt can show (literals aside in
+  the IRI-only variant).
+
+The pizza slice labels only two entities, so its IRI-only variant is close
+to fully opaque. The family slice labels everything.
+
+### Prompt template, grammar cards, worked example
+
+`ofb.harness/render-prompt` builds every prompt, for every condition and
+family, from these sections in this order:
+
+1. `# Task`
+2. `# Output`: the output contract, word for word
+3. `# Format`: the grammar card
+4. `# Example`: requirements and answer
+5. `# Requirements`
+6. the inputs
+
+A test checks that the section headings are identical across the seven
+conditions.
+
+The worked example is the same requirement for every condition: a small zoo
+ontology inside the DLP fragment with no residual RDF. The condition's own
+writer answers it, and a test reads every answer back.
+
+Card token counts:
+
+| Card | Claude proxy (o200k) | Grok proxy (Grok-1) | DeepSeek proxy (V3) |
+|---|---|---|---|
+| turtle | 376 | 384 | 394 |
+| owl-functional | 362 | 385 | 374 |
+| jsonld | 378 | 381 | 390 |
+| datalog | 357 | 399 | 362 |
+| m-v1 | 373 | 389 | 394 |
+| m-v2c | 356 | 349 | 374 |
+| m-v2s | 376 | 376 | 397 |
+| max deviation from mean | 3.3 % | 8.3 % | 5.6 % |
+
+The smoke test compared these proxies with each model's native count on the
+same prompt. DeepSeek V3's proxy is within 2 %. Sonnet 5.5 counts 1.82× the
+o200k count, and Grok 4.7 counts 1.53× the Grok-1 count. The matching is
+therefore shown under proxies only. A native count of the cards is step 2 of
+preregistration.md §8.
+
+One card finding: the bench OWL Functional reader does not predefine `xsd:`
+or `rdfs:`, so the card tells models to declare every prefix.
+
+### Loop runner and model adapters
+
+`ofb.runner` and `tools/run_bench.cljk` provide the runner.
+
+- **Plans.** `smoke` makes 4–9 calls. `phase1` is 15,120 jobs. It refuses to
+  run live without `--live-phase1`, and `--dry-run` prints the estimate.
+- **Adapters.**
+  - OpenRouter: the key is read from `OPENROUTER_API_KEY` /
+    `OPENROUTER_APIKEY` at call time. It is never stored, logged or written,
+    and errors are redacted.
+  - Mock, for the tests.
+  - Retries on 429/5xx. A call that fails for good is recorded as
+    `api_error` and excluded.
+- **Records.**
+  - requested and returned model id, version and provider;
+  - temperature, or `null` where the model takes none (Sonnet 5.5);
+  - prompt digest and per-round digest;
+  - native tokens, including reasoning and cached tokens;
+  - USD, from the provider-reported cost or the price table;
+  - checkpoints.
+- **Spend cap.** Each call's worst case is reserved before the call:
+  prompt characters / 2 for input tokens, and `max_tokens` at the output
+  price. The call is skipped when it would cross the cap.
+- **Tests.** `test/ofb/runner_test.cljk` covers checkpoints, the 5-repair
+  limit, the cap, retries, out-of-scope jobs, no call without a credential,
+  the matrix size, template identity, the worked examples, the output
+  contract and the card token record.
 
 ## Converters and round trips
 
@@ -439,14 +612,11 @@ Every refusal is asserted by name:
 
 - **T5–T7.** No SPARQL algebra evaluation, rule fixpoints or reading tasks.
   The reader accepts the §6 algebra terms, but nothing executes them.
-- **Reasoner coverage.** No HermiT / DL reasoner cross-check: T3 ground truth
-  is OWL 2 RL (sound, and complete for the atomic assertions used).
-- **Gold size.** No IRI-masked variants of the public subject, and 16 items
-  in total, not the 30 per family Phase 1 needs.
-- **Prompts.** No token matching of the grammar summaries and no worked
-  examples in the prompt (H5).
-- **Model clients.** No model API client, and no spending: `model-fn` is
-  injected.
+- **Phase 1 matrix.** Not run. MITHRIL-2910 made the four smoke-test calls
+  only (docs/preregistration.md §9).
+- **Phase 2 items.** The Phase 1 items give out-of-scope reasons for the
+  Phase 1 conditions and for the T4-less Phase 2 formats only. The oracle
+  drives the Phase 2 formats over the hand-written Phase 0 items.
 - **Phase 2 prompts.** The Phase 2 grammar summaries are drafts like the
   Phase 1 ones (H5).
 - **Format subsets.** The Phase 2 readers cover the subsets in their

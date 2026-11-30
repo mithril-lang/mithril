@@ -1,0 +1,109 @@
+(ns run-bench
+  "Phase 1 runner CLI (MITHRIL-2910). Run from the repository root:
+
+    node .test-engine/cli.js --classpath research/ontology-format-bench/src \\
+      research/ontology-format-bench/tools/run_bench.cljk <plan> [options]
+
+  Plans:
+    smoke    one one-shot T2 call per model (M-v2s) plus one loop run on the
+             cheapest model (Turtle, T4): 4 to 9 calls
+    phase1   7 conditions × 120 items × 3 models × loop on/off × 3 runs
+  Options:
+    --dry-run           print the job count and the cost estimate, call nothing
+    --cap USD           spend cap (default 5); the runner stops before exceeding it
+    --out DIR           where run records go (default $TMPDIR/ofb-runs; never the repository)
+    --calibration FILE  smoke-test summary to calibrate the estimate (tokens/char, reasoning tokens, loop calls)
+    --live-phase1       required to run the phase1 plan for real (MITHRIL-2910 runs only the smoke test)
+
+  The API key is read from OPENROUTER_API_KEY / OPENROUTER_APIKEY at call
+  time and is never written anywhere."
+  (:require ["fs" :as fs]
+            ["path" :as path]
+            ["os" :as os]
+            [clojure.string :as str]
+            [cljs.reader :as edn]
+            [ofb.model :as model]
+            [ofb.formats :as formats]
+            [ofb.harness :as h]
+            [ofb.runner :as runner]))
+
+(def root "research/ontology-format-bench/")
+(defn slurp* [p] (str (fs/readFileSync (str root p))))
+(def table (js->clj (js/JSON.parse (slurp* "runner/models.json")) :keywordize-keys true))
+(def subjects (:subjects (js->clj (js/JSON.parse (slurp* "gold/subjects.json")) :keywordize-keys true)))
+(def raw-subjects (get (js->clj (js/JSON.parse (slurp* "gold/subjects.json"))) "subjects"))
+
+(defn reader-opts [subject]
+  (let [prefixes (get (first (filter #(= subject (get % "subject")) raw-subjects)) "prefixes")]
+    {:prefixes (into {} (remove (fn [[p _]] (contains? ofb.sform/builtin-prefixes p))) prefixes)}))
+
+(def gold (memoize (fn [s] (model/from-gold (edn/read-string (slurp* (str "gold/" s "/model.edn")))))))
+(defn tasks [s] (:tasks (js->clj (js/JSON.parse (slurp* (str "gold/" s "/tasks.json"))) :keywordize-keys true)))
+(defn item [id]
+  (let [s (first (str/split id #"/"))]
+    {:task (first (filter #(= id (:id %)) (tasks s))) :gold (gold s) :opts (reader-opts s)}))
+(defn grammar-of [cid] (slurp* (str "conditions/" cid ".grammar.md")))
+(def models (vec (map #(subs (str %) 1) (keys (:models table)))))
+
+(defn base-items []
+  (for [{:keys [subject variant_of]} subjects :when (not variant_of)
+        t (tasks subject)]
+    {:task t :gold (gold subject) :opts (reader-opts subject)}))
+
+(defn jobs-for [plan-name]
+  (case plan-name
+    "smoke" (into (runner/plan {:items [(item "pizza-slice/T2/003")] :conditions ["m-v2s"] :models models
+                                :loops [false] :runs 1 :grammar-of grammar-of})
+                  (runner/plan {:items [(item "owl-primer-family/T4/001")] :conditions ["turtle"]
+                                :models ["deepseek/deepseek-v4.1-flash-1017"] :loops [true] :runs 1
+                                :grammar-of grammar-of}))
+    "phase1" (runner/plan {:items (base-items) :conditions formats/phase-1-ids :models models
+                           :loops [false true] :runs 3 :grammar-of grammar-of})))
+
+(defn arg [args flag default]
+  (if-let [i (some #(when (= flag (nth args %)) %) (range (count args)))]
+    (nth args (inc i) default)
+    default))
+
+(def args (vec (drop 1 (drop-while #(not (str/ends-with? % "run_bench.cljk")) js/process.argv))))
+(def plan-name (first args))
+(def dry? (some #{"--dry-run"} args))
+(def cap (js/parseFloat (arg args "--cap" "5")))
+(def out-dir (arg args "--out" (path/join (or js/process.env.TMPDIR (os/tmpdir)) "ofb-runs")))
+(def calibration (when-let [f (arg args "--calibration" nil)] (js->clj (js/JSON.parse (str (fs/readFileSync f))) :keywordize-keys false)))
+
+(defn round2 [x] (/ (js/Math.round (* 100 x)) 100))
+
+(let [jobs (jobs-for plan-name)
+      opts {:tokens-per-char (or (get calibration "tokens_per_char") {})
+            :reasoning-tokens (or (get calibration "reasoning_tokens") {})
+            :loop-calls (or (get calibration "loop_calls") 2.0)}]
+  (cond
+    dry?
+    (let [e (runner/estimate table jobs opts)]
+      (println (js/JSON.stringify
+                (clj->js (-> e
+                             (update :usd-expected #(into {} (map (fn [[k v]] [k (round2 v)])) %))
+                             (update :usd-worst #(into {} (map (fn [[k v]] [k (round2 v)])) %))
+                             (assoc :usd-expected-total (round2 (reduce + (vals (:usd-expected e))))
+                                    :usd-worst-total (round2 (reduce + (vals (:usd-worst e))))
+                                    :assumptions opts)))
+                nil 2)))
+
+    (and (= "phase1" plan-name) (not (some #{"--live-phase1"} args)))
+    (do (println "Refusing to run the phase1 plan without --live-phase1 (MITHRIL-2910 runs only the smoke test).")
+        (js/process.exit 2))
+
+    (not (runner/has-credential? table))
+    (do (println "No OpenRouter credential in the environment; live run skipped.")
+        (js/process.exit 3))
+
+    :else
+    (let [_ (fs/mkdirSync out-dir #js {:recursive true})
+          stamp (str/replace (.toISOString (js/Date.)) #"[:.]" "-")
+          file (path/join out-dir (str plan-name "-" stamp ".jsonl"))
+          ctx {:table table :adapter (runner/with-retries (runner/openrouter-adapter table)) :ledger (runner/ledger cap)}]
+      (-> (runner/run-plan ctx jobs (fn [r] (fs/appendFileSync file (str (h/->json r) "\n"))))
+          (.then (fn [summary]
+                   (println (js/JSON.stringify (clj->js (assoc summary :records file)) nil 2))))
+          (.catch (fn [e] (println "Run failed:" (ex-message e)) (js/process.exit 1)))))))

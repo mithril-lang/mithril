@@ -150,6 +150,15 @@
           "sh:MinCountConstraintComponent on mith:modelId"
         ]
       },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#step> \"3\"^^<http://www.w3.org/2001/XMLSchema#string> ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#step> \"3\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+          "<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#modelId> \"model-1\" ."
+        ]
+      },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
         "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
@@ -182,7 +191,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -209,7 +221,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -238,7 +253,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -267,7 +285,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     }
   ]

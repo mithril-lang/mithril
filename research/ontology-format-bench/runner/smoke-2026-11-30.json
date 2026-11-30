@@ -1,0 +1,25 @@
+{
+  "description": "Live smoke test of MITHRIL-2910 (tools/run_bench.cljk smoke, 2026-11-30 18:25 JST, cap $5) and the calibration it gives the Phase 1 estimate. Run records stayed outside the repository; this file keeps the numbers only.",
+  "calls": [
+    {"job": "pizza-slice/T2/003 × m-v2s, one shot", "model": "anthropic/claude-sonnet-5.5", "provider": "Claude Platform on AWS", "temperature": null,
+     "prompt_chars": 7595, "tokens_in": 4004, "tokens_out": 2612, "reasoning_tokens": 0, "usd": 0.034128, "parsed": true, "contract_ok": true, "correct": true},
+    {"job": "pizza-slice/T2/003 × m-v2s, one shot", "model": "x-ai/grok-4.7", "provider": "xAI", "temperature": 0,
+     "prompt_chars": 7595, "tokens_in": 3465, "tokens_out": 2042, "reasoning_tokens": 585, "cached_tokens": 1152, "usd": 0.017454, "parsed": true, "contract_ok": true, "correct": true},
+    {"job": "pizza-slice/T2/003 × m-v2s, one shot", "model": "deepseek/deepseek-v4.1-flash-1017", "provider": "Sail Research", "temperature": 0,
+     "prompt_chars": 7595, "tokens_in": 2411, "tokens_out": 2290, "reasoning_tokens": 738, "usd": 0.00032544, "parsed": false, "contract_ok": true, "correct": false,
+     "error": "ofb.mv2/unbalanced: Unexpected )"},
+    {"job": "owl-primer-family/T4/001 × turtle, loop", "model": "deepseek/deepseek-v4.1-flash-1017", "provider": "PrimeIntellect", "temperature": 0,
+     "prompt_chars": 4077, "tokens_in": 1382, "tokens_out": 913, "reasoning_tokens": 733, "usd": 0.000907208, "parsed": true, "contract_ok": true, "correct": true, "rounds": 1}
+  ],
+  "total_usd": 0.052814648,
+  "proxy_calibration": {
+    "description": "Native prompt tokens (provider-reported) over the proxy tokenizer's count of the same prompt text (tools/count_tokens.py proxies).",
+    "anthropic/claude-sonnet-5.5": {"proxy": "o200k_base", "native_over_proxy": [1.819]},
+    "x-ai/grok-4.7": {"proxy": "Xenova/grok-1-tokenizer", "native_over_proxy": [1.526]},
+    "deepseek/deepseek-v4.1-flash-1017": {"proxy": "deepseek-ai/DeepSeek-V3", "native_over_proxy": [1.013, 1.022]}
+  },
+  "tokens_per_char": {"anthropic/claude-sonnet-5.5": 0.53, "x-ai/grok-4.7": 0.46, "deepseek/deepseek-v4.1-flash-1017": 0.33},
+  "reasoning_tokens": {"anthropic/claude-sonnet-5.5": 0, "x-ai/grok-4.7": 585, "deepseek/deepseek-v4.1-flash-1017": 735},
+  "loop_calls": 1.6,
+  "loop_calls_note": "Not measured (the one loop run was right first time). 1.6 assumes about 30 % of loop runs get checker feedback (syntax refusals, SHACL non-conformance; DatalogBench reports 27 % compile failures) and those take two repairs on average. The worst case (6 calls per loop run) is reported beside it."
+}

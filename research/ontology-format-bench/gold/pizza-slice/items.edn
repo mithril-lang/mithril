@@ -39,18 +39,18 @@
  :T4
  [{:data ["d:p3 rdf:type pizza:Pizza ." "d:p3 pizza:hasCalorificContentValue \"400\"^^xsd:integer ." "d:b4 rdf:type pizza:DeepPanBase ."]
    :add ["d:p3 pizza:hasBase d:b4 ."]
-   :nl "Repair the data so that it conforms to the shapes. Use the existing base d:b4."}
+   :nl "Repair the data so that it conforms to the shapes. Use the existing node d:b4."}
   {:data ["d:p4 rdf:type pizza:Pizza ." "d:p4 pizza:hasBase d:t1 ." "d:t1 rdf:type pizza:TomatoTopping ." "d:b5 rdf:type pizza:ThinAndCrispyBase ."]
    :remove ["d:p4 pizza:hasBase d:t1 ."] :add ["d:p4 pizza:hasBase d:b5 ."]
-   :nl "Repair the data so that it conforms to the shapes. The pizza's base is d:b5."}
+   :nl "Repair the data so that it conforms to the shapes. Use d:b5 in place of d:t1."}
   {:data ["d:p5 rdf:type pizza:Pizza ." "d:p5 pizza:hasBase d:b6 ." "d:b6 rdf:type pizza:ThinAndCrispyBase ."
           "d:p5 pizza:hasCalorificContentValue \"500\"^^xsd:integer ." "d:p5 pizza:hasCalorificContentValue \"520\"^^xsd:integer ."]
    :remove ["d:p5 pizza:hasCalorificContentValue \"520\"^^xsd:integer ."]
-   :nl "Repair the data so that it conforms to the shapes. The pizza has 500 calories."}
+   :nl "Repair the data so that it conforms to the shapes. Keep the value 500."}
   {:data ["d:p6 rdf:type pizza:Pizza ." "d:p6 pizza:hasBase d:b7 ." "d:b7 rdf:type pizza:Food ."]
    :add ["d:b7 rdf:type pizza:DeepPanBase ."]
-   :nl "Repair the data so that it conforms to the shapes. d:b7 is a deep-pan base."}
+   :nl "Repair the data so that it conforms to the shapes. Keep every existing triple."}
   {:data ["d:p7 rdf:type pizza:Pizza ." "d:p7 pizza:hasBase d:b8 ." "d:b8 rdf:type pizza:DeepPanBase ."
           "d:p7 pizza:hasCalorificContentValue \"high\" ."]
    :remove ["d:p7 pizza:hasCalorificContentValue \"high\" ."]
-   :nl "Repair the data so that it conforms to the shapes. The calorie count is unknown."}]}
+   :nl "Repair the data so that it conforms to the shapes. The value \"high\" is wrong and no correct value is known."}]}

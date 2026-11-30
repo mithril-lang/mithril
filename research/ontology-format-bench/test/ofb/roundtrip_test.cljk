@@ -40,10 +40,32 @@
                       "linkml" {:residual-quads 74 :axioms []}
                       "datalog" {:residual-quads 74 :axioms []}}
    "twin-v1" {"owl-functional" {:residual-quads 116}
+              "manchester" {:residual-quads 116}
+              "obo" {:residual-quads 116 :axioms []}
+              "linkml" {:residual-quads 116 :axioms []}
               "datalog" {:residual-quads 116 :axioms []}}
    "state-graph-v1" {"owl-functional" {:residual-quads 90}
+                     "manchester" {:residual-quads 90}
+                     "obo" {:residual-quads 90 :axioms []}
+                     "linkml" {:residual-quads 90 :axioms []}
                      "datalog" {:residual-quads 90 :axioms []}}
    "owl-primer-family" {"owl-functional" {:residual-quads 19}
+                        "manchester" {:residual-quads 19}
+                        ;; 18 rdfs:label annotations
+                        "obo" {:residual-quads 19
+                               :axioms (concat (repeat 18 "AnnotationAssertion")
+                                               ["ClassAssertion" "DataPropertyAssertion" "DataPropertyDomain"
+                                                "DataPropertyRange" "Declaration" "DifferentIndividuals"
+                                                "EquivalentClasses" "EquivalentClasses" "EquivalentClasses"
+                                                "FunctionalDataProperty" "SubClassOf" "SubClassOf"])}
+                        "linkml" {:residual-quads 19
+                                  :axioms (concat (repeat 18 "AnnotationAssertion")
+                                                  ["ClassAssertion" "ClassAssertion" "ClassAssertion"
+                                                   "DataPropertyAssertion" "DifferentIndividuals"
+                                                   "FunctionalDataProperty" "FunctionalObjectProperty"
+                                                   "SubClassOf" "SubClassOf" "SubObjectPropertyOf"]
+                                                  (repeat 7 "Declaration") (repeat 5 "EquivalentClasses")
+                                                  (repeat 4 "ObjectPropertyAssertion"))}
                         "datalog" {:residual-quads 19
                                    :axioms ["ClassAssertion" "DataPropertyRange" "DifferentIndividuals"
                                             "EquivalentClasses" "EquivalentClasses" "EquivalentClasses"
@@ -55,12 +77,14 @@
   (is (= 8 (count formats/phase-2-ids))))
 
 (deftest roundtrips
-  (doseq [{:keys [subject opts]} u/subjects
-          id formats/all-ids]
+  ;; masked variants (gold/subjects.json variant_of) are renamings of a public
+  ;; subject: Phase 1 conditions only, with the base subject's out-of-scope sets
+  (doseq [{:keys [subject opts variant_of]} u/subjects
+          id (if variant_of formats/phase-1-ids formats/all-ids)]
     (testing (str subject " × " id)
       (let [g (u/gold subject)
             {:keys [ok? diff out-of-scope]} (formats/roundtrip id g opts)
-            expected-out (get-in declared-out-of-scope [subject id] {:residual-quads 0 :axioms []})]
+            expected-out (get-in declared-out-of-scope [(or variant_of subject) id] {:residual-quads 0 :axioms []})]
         (is ok? (pr-str diff))
         (is (= (:residual-quads expected-out 0) (count (filter #(= :residual-quad (:kind %)) out-of-scope))))
         (is (= (sort (or (:axioms expected-out) []))
@@ -69,7 +93,8 @@
 
 (deftest gold-is-format-independent
   (testing "every condition's rendering of the gold reads back to the same identity"
-    (doseq [{:keys [subject opts]} u/subjects
+    (doseq [{:keys [subject opts variant_of]} u/subjects
+            :when (not variant_of)
             id ["turtle" "jsonld" "m-v1" "m-v2c" "m-v2s" "nquads" "edn"]]
       (let [g (u/gold subject)
             {:keys [actual]} (formats/roundtrip id g opts)]

@@ -181,8 +181,12 @@
   (seq (filter #(= 'ReflexiveObjectProperty (sf/head %)) axioms)))
 
 (def t4-out
+  "Conditions whose conditions/<id>.json marks T4 out of scope (no SHACL)."
   {"owl-functional" "SHACL shapes graphs are not expressible in OWL Functional-Style."
-   "datalog" "SHACL shapes graphs are not expressible in the DLP Datalog condition."})
+   "datalog" "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+   "manchester" "SHACL shapes graphs are not expressible in Manchester Syntax."
+   "obo" "SHACL shapes graphs are not expressible in the OBO 1.4 subset."
+   "linkml" "SHACL shapes graphs are not expressible in the LinkML schema subset."})
 
 (defn axioms-out-of-scope
   "condition id → reason, for T1 / T2 axioms a condition cannot express."
