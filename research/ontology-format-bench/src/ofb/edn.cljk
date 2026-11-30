@@ -13,8 +13,9 @@
     the keyword is the OWL 2 Functional-Style name (`:SubClassOf`,
     `:ObjectSomeValuesFrom`, `:Class`, …).
   - A string is an IRI. `\"p:local\"` is expanded when `p` is in `:prefixes`
-    or is one of rdf, rdfs, xsd, owl, sh; any other string must already be an
-    absolute IRI. In `:quads`, `\"_:label\"` is a blank node.
+    or is one of rdf, rdfs, xsd, owl, sh; any other string must be an
+    absolute IRI with `://` or a `urn:` / `tag:` / `mailto:` IRI (anything
+    else with a colon is an undeclared prefix, `:ofb.edn/unknown-prefix`). In `:quads`, `\"_:label\"` is a blank node.
   - A map is a literal: `{:value \"263\" :datatype \"xsd:integer\"}`,
     `{:value \"Margherita\" :lang \"it\"}`, or `{:value \"Pizza\"}` (xsd:string).
   - An integer is a cardinality.
@@ -45,8 +46,10 @@
           p (when i (subs s 0 i))]
       (cond
         (and p (contains? table p)) (str (table p) (subs s (inc i)))
-        (re-find #"^[A-Za-z][A-Za-z0-9+.-]*:" s) s
-        :else (refuse :not-absolute-iri (str "Not an absolute IRI and no such prefix: " s) {:value s})))))
+        (re-find #"^[A-Za-z][A-Za-z0-9+.-]*://" s) s
+        (re-find #"^(?:urn|tag|mailto):" s) s
+        p (refuse :unknown-prefix (str "Undeclared prefix '" p ":' (and not a hierarchical or urn: IRI)") {:value s})
+        :else (refuse :not-absolute-iri (str "Not an absolute IRI: " s) {:value s})))))
 
 (defn- lit [table m]
   (let [ks (set (keys m))]

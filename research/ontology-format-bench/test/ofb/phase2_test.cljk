@@ -97,12 +97,13 @@ Class: ex:A
   (testing "EDN"
     (is (= :ofb.edn/syntax (refusal #(edn/parse "{:axioms ["))))
     (is (= :ofb.edn/unknown-key (refusal #(edn/parse "{:axiom []}"))))
-    (is (= :ofb.edn/not-absolute-iri (refusal #(edn/parse "{:axioms [[:Declaration [:Class \"zz:A\"]]]}"))))
+    (is (= :ofb.edn/unknown-prefix (refusal #(edn/parse "{:axioms [[:Declaration [:Class \"zz:A\"]]]}"))))
+    (is (= :ofb.edn/not-absolute-iri (refusal #(edn/parse "{:axioms [[:Declaration [:Class \"A\"]]]}"))))
     (is (= :ofb.edn/malformed-literal (refusal #(edn/parse "{:axioms [[:DataHasValue [:DataProperty \"ex:d\"] {:value 5}]]}")))))
   (testing "RDF/XML"
     (is (= :ofb.rdfxml/syntax (refusal #(rdfxml/parse "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description>"))))
     (is (= :ofb.rdfxml/unsupported
-           (refusal #(rdfxml/parse "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns:ex=\"https://ex.org/\"><rdf:Description rdf:about=\"https://ex.org/a\"><ex:p rdf:parseType=\"Literal\"><b/></ex:p></rdf:Description></rdf:RDF>"))))
+           (refusal #(rdfxml/parse "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns:ex=\"https://ex.org/\"><rdf:Description rdf:about=\"https://ex.org/a\"><ex:p rdf:parseType=\"Literal\"><ex:b/></ex:p></rdf:Description></rdf:RDF>"))))
     (is (= :ofb.rdfxml/unsupported
            (refusal #(rdfxml/parse "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"rel\"/></rdf:RDF>")))))
   (testing "Manchester"
@@ -124,7 +125,7 @@ Class: ex:A
         "an ID without an idspace takes the OBO default purl"))
   (testing "LinkML"
     (is (= :ofb.linkml/yaml (refusal #(linkml/parse "id: https://ex.org/o\nclasses:\n  A: &x\n    class_uri: https://ex.org/A"))))
-    (is (= :ofb.linkml/unsupported (refusal #(linkml/parse "id: https://ex.org/o\nclasses:\n  A:\n    class_uri: https://ex.org/A\n    slot_usage: {}"))))
+    (is (= :ofb.linkml/unsupported (refusal #(linkml/parse "id: https://ex.org/o\nclasses:\n  A:\n    class_uri: https://ex.org/A\n    slot_usage:\n      p:\n        required: true"))))
     (is (= :ofb.linkml/unknown-element (refusal #(linkml/parse "id: https://ex.org/o\nclasses:\n  A:\n    class_uri: https://ex.org/A\n    is_a: B")))))
   (testing "CLIF"
     (is (= :ofb.clif/syntax (refusal #(clif/parse "(forall (x) (if (ex:A x) (ex:B x))" {:prefixes ex}))))
