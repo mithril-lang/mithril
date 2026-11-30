@@ -84,11 +84,16 @@
 
 (defn shacl-validate
   "SHACL Core (src/mithril/shacl.cljk) of `data` against the shapes in the
-  model's residual, over data ∪ T(ontology) so sh:class follows the
-  ontology's rdfs:subClassOf edges. Returns the W3C-shaped report as data."
+  model's residual, over data ∪ T(TBox) so sh:class follows the
+  ontology's rdfs:subClassOf edges (the ontology's own individuals are left
+  out, so they are never focus nodes). Returns the W3C-shaped report as data."
   [m data-qs]
   (let [shapes (shacl/compile-shapes (shacl-triples (:residual m)))
-        onto (owl/->rdf {:iri (:iri m) :axioms (:axioms m)})
+        ;; TBox only: the ontology's own individuals must not become focus nodes
+        abox? #(or (#{'ClassAssertion 'ObjectPropertyAssertion 'DataPropertyAssertion
+                      'AnnotationAssertion} (sf/head %))
+                   (= 'NamedIndividual (sf/head (second %))))
+        onto (owl/->rdf {:iri nil :axioms (remove abox? (:axioms m))})
         result (shacl/validate shapes (shacl-triples (concat data-qs onto)))]
     {:conforms (:conforms result)
      :results (mapv #(select-keys % [:focus-node :result-path :value :source-constraint-component :result-message])
@@ -118,7 +123,9 @@
     (case fam
       "T1" nil
       ("T2" "T3") (cond-> {:ontology (write gold opts)}
-                    (= "T3" fam) (assoc :query (write (model/make nil [(parse-term (get-in task [:input :query]))] []) opts)))
+                    (= "T3" fam) (assoc :query (write (model/make (str (:iri gold) "/query")
+                                                                     [(parse-term (get-in task [:input :query]))] [])
+                                                         opts)))
       "T4" {:shapes (write (model/make (:iri gold) [] (:residual gold)) opts)
             :data (write (data-model gold (get-in task [:input :data-nquads])) opts)})))
 

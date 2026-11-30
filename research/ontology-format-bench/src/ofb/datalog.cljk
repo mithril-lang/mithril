@@ -348,7 +348,20 @@
                     (expect :dot)))
           (recur)))
       (let [kinds @kinds
-            kind-of (fn [p] (or (get kinds p)
+            all-atoms (mapcat (fn [{:keys [head body]}] (if head (cons head body) body)) @clauses)
+            ;; an undeclared predicate is typed from use, like an undeclared IRI
+            ;; in Turtle; it gets no Declaration axiom (README, Datalog notes)
+            inferred (reduce (fn [m a]
+                               (let [k (case (count (:args a))
+                                         1 'Class
+                                         2 (if (:lit (second (:args a))) 'DataProperty 'ObjectProperty)
+                                         (sf/refuse! :ofb.datalog/arity
+                                                     (str "Atoms have one or two arguments: " (:pred a)) {:predicate (:pred a)}))]
+                                 (if (and (contains? m (:pred a)) (not= k (m (:pred a))) (not= 'DataProperty (m (:pred a))))
+                                   (assoc m (:pred a) (if (= k 'DataProperty) k (m (:pred a))))
+                                   (update m (:pred a) #(or % k)))))
+                             {} all-atoms)
+            kind-of (fn [p] (or (get kinds p) (get inferred p)
                                 (sf/refuse! :ofb.datalog/undeclared-predicate (str "Predicate is not declared: " p) {:predicate p})))
             ent (fn [p] (owl/entity (kind-of p) p))
             ind (fn [t] (if (:iri t) (owl/entity 'NamedIndividual (:iri t))

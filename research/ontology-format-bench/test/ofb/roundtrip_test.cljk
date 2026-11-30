@@ -65,12 +65,15 @@
   (testing "OWL Functional"
     (is (= :ofb.ofn/unknown-prefix (refusal #(ofn/parse "Ontology(SubClassOf(ex:A ex:B))"))))
     (is (= :ofb.ofn/syntax (refusal #(ofn/parse "Ontology(SubClassOf(<https://ex.org/A> <https://ex.org/B>)"))))
-    (is (= :ofb.ofn/unsupported (refusal #(ofn/parse "Ontology(HasKey(<https://ex.org/A> () ()))")))))
+    (is (= :ofb.ofn/unsupported (refusal #(ofn/parse "Ontology(HasKey(<https://ex.org/A> <https://ex.org/p>))")))))
   (testing "JSON-LD"
     (is (= :ofb.jsonld/syntax (refusal #(jsonld/parse "{\"@id\": "))))
     (is (not= :no-refusal (refusal #(jsonld/parse "{\"@context\": \"https://remote.example/ctx\", \"@id\": \"https://ex.org/a\"}")))))
   (testing "Datalog"
-    (is (= :ofb.datalog/undeclared-predicate (refusal #(dl/parse ".prefix ex <https://ex.org/>\nex:B(X) :- ex:A(X)."))))
+    (is (= :ofb.datalog/arity (refusal #(dl/parse ".prefix ex <https://ex.org/>\nex:B(X) :- ex:r(X, Y, Z)."))))
+    (is (= '[(SubClassOf (Class (iri "https://ex.org/A")) (Class (iri "https://ex.org/B")))]
+           (:axioms (dl/parse ".prefix ex <https://ex.org/>\nex:B(X) :- ex:A(X).")))
+        "undeclared predicates are typed from use and get no Declaration")
     (is (= :ofb.datalog/outside-dlp
            (refusal #(dl/parse ".prefix ex <https://ex.org/>\n.decl ex:A(x)\n.decl ex:B(x)\n.decl ex:p(x, y)\nex:B(X) :- ex:p(X, Y), ex:p(Y, X)."))))
     (is (= :ofb.datalog/unsafe-rule
@@ -122,6 +125,6 @@
       (is (= (:axioms a) (:axioms b) (:axioms c)))))
   (testing "Turtle collections, long strings, numbers and booleans"
     (let [qs (ttl/parse "@prefix ex: <https://ex.org/> . ex:a ex:p (1 2.5 3e1 true) ; ex:q \"\"\"multi\nline\"\"\" , 'single' .")]
-      (is (= 10 (count qs)))
+      (is (= 11 (count qs)))
       (is (some #(= "2.5" (:value (:object %))) qs))
       (is (some #(= "multi\nline" (:value (:object %))) qs)))))
