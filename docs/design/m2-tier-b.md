@@ -273,7 +273,8 @@ safe-integer range cannot be proven (`js-unsafe-int`). That would refuse almost
 every `add` in the corpus, so this design uses `bigint` for `i64` instead.
 `bigint` is exact, and with the range check it matches Rust and Python
 semantics. The cost is that JS callers pass `1n` rather than `1` at module
-boundaries. The `.d.ts` file states this. Owner question Q1 (§7).
+boundaries. The `.d.ts` file states this. This representation is the design
+decision adopted by Mithril Language Core for Q1, pending owner review (§7).
 
 The DOM / Node split stays at module level through declared `host-import`.
 An unavailable host fails with `:mithril.transpiler-js/host-unavailable` as a
@@ -607,14 +608,15 @@ the R-a + R-b subset; every unhandled node is a named refusal in every backend.
 
 ---
 
-## 7. Owner questions: decisions and what stays open
+## 7. Owner questions and design decisions
 
-Jun decided Q2–Q4 on 2026-11-27. Q1 is still open. Where a decision differs
-from the text above, the decision wins.
+Jun decided Q2–Q4 on 2026-11-27. For Q1, Mithril Language Core adopted the
+recommended design on 2026-11-30; that choice remains subject to owner review.
+Where a decision differs from the text above, the decision wins.
 
 | # | Question | Status | Decision and effect |
 |---|---|---|---|
-| Q1 | **JS i64 representation.** Use `bigint` with a range check (§3.1, exact) instead of transpiler design §5.1's "refuse unless safe-integer range is provable" (which refuses most arithmetic)? | **Open** | Not decided. §3.1 and M2.1 keep `bigint` as the working assumption. If Q1 is decided otherwise, the M2.1 emitter and its JS goldens change. |
+| Q1 | **JS i64 representation.** Use `bigint` with a range check (§3.1, exact) instead of transpiler design §5.1's "refuse unless safe-integer range is provable" (which refuses most arithmetic)? | **Design decision 2026-11-30; pending owner review** | Mithril Language Core adopted `bigint` with an explicit i64 range check based on the rationale above. The §3.1 table and M2.1 requirement reflect this choice. The M2.1 emitter and its JS goldens implement it. |
 | Q2 | **Rust M2 exit scope.** | **Decided 2026-11-27** | Rust in M2 covers the **scalar + string** subset (§4.7 R-a and R-b, M2.4). Everything else moves to **M3**: closures (R-c), records / sums / vectors / `match` (R-d) and the optional R-e. In M2 those programs refuse with `:mithril.transpiler-rust/tier-b`, never with a silent fallback (§4.8). |
 | Q3 | **Runtime error identity.** | **Decided 2026-11-27** | A runtime error is identified by the triple **(code, Definition CID, node path)**, not by source spans. Triples survive reformatting and renames. The differential suite compares these triples (§5.1). |
 | Q4 | **Checker extensions.** | **Decided 2026-11-27** | Check support for records, vectors, `match` and `dispatch-call` belongs to **M2.0** (§6), not to a separate language milestone. Emitters depend on it. |
