@@ -1,0 +1,549 @@
+(ns ofb.clif
+  "Common Logic Interchange Format (ISO/IEC 24707:2018, Annex A) reader and
+  writer, with the standard direct first-order translation of OWL 2 axioms
+  and the Hayes RDF-in-CL reading of the residual RDF.
+
+  Names. An IRI is written `prefix:local` (the subject namespace table plus
+  rdf, rdfs, xsd, owl, sh; passed out of band, as for M-v2s, README Q2) or as
+  an enclosed name `\"<full IRI>\"`. A bare name without a colon is a
+  variable and must be bound by `forall` / `exists`. Literals are terms:
+  `'Pizza'` (xsd:string), `(xsd:integer '263')` (datatype applied to the
+  lexical form), `(rdf:langString 'Margherita' 'it')`.
+
+  Mapping (forward; the reader recognises exactly these shapes up to
+  variable renaming and fails closed otherwise, `:ofb.clif/unrecognized`):
+  - RDF level, ground atoms: a triple `s rdf:type C` is `(C s)`, any other
+    triple `s p o` is `(p s o)`. Declarations are type triples
+    (`(owl:Class pizza:Pizza)`); named class assertions, property assertions
+    and annotation assertions are triples too and are typed by the reverse
+    OWL mapping, as in the RDF conditions. Residual triples with blank nodes
+    are one sentence `(exists (b0 b1 …) (and …))`.
+  - Class expression C over a variable v, C(v): `(A v)`; `(and …)`, `(or …)`,
+    `(not …)`; `{a}` → `(= v a)`, `{a b}` → `(or (= v a) (= v b))`;
+    `p some C` → `(exists (y) (and (p v y) C(y)))`; `p only C` →
+    `(forall (y) (if (p v y) C(y)))`; `p value a` → `(p v a)`; `p Self` →
+    `(p v v)`; `p min n C` → `(exists (y1…yn) (and (p v yi)… C(yi)…
+    (not (= yi yj))…))`; `p max n C` → `(forall (y1…yn+1) (if (and (p v yi)…
+    C(yi)…) (or (= yi yj)…)))` (n = 0: `(forall (y1) (not (and (p v y1) C(y1))))`);
+    `p exactly n C` → `(and min max)`. `inverse p` swaps the arguments.
+    Data restrictions are the same with a datatype as a unary predicate.
+  - Axioms: SubClassOf → `(forall (x) (if C(x) D(x)))`; EquivalentClasses →
+    `iff`; DisjointClasses → `(forall (x) (not (and C1(x) C2(x))))`, n-ary as
+    the conjunction over all pairs; property inclusion / chains →
+    `(forall (x0…xn) (if (and (p1 x0 x1)…) (q x0 xn)))`; equivalent /
+    inverse properties → `iff`; disjoint properties → `not and`; domain /
+    range → `(forall (x y) (if (p x y) C(x)))` / `C(y)`; Functional →
+    `(forall (x y z) (if (and (p x y) (p x z)) (= y z)))`; InverseFunctional,
+    Reflexive `(forall (x) (p x x))`, Irreflexive, Symmetric, Asymmetric,
+    Transitive in the usual way; SameIndividual → `(= a b)`;
+    DifferentIndividuals → `(not (= a b))` (n-ary: conjunction over pairs);
+    ClassAssertion of a complex class → C(a), a ground sentence.
+
+  The translation identifies some distinct OWL axioms (they have the same
+  first-order sentence); the reader picks one, and `scope` reports the
+  others as out of scope: `p min 1 C` vs `p some C`, chain `p o p ⊑ p` vs
+  Transitive, `p ⊑ inverse p` vs Symmetric, min / max conjunctions vs
+  exactly, unions of singletons vs one nominal, `min 0` (vacuous), and
+  ground class assertions whose sentence is also an RDF graph or an
+  equality. Every axiom is checked by a write / read round trip in the
+  context of the model's declarations."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]))
+
+(defn- syntax! [msg] (sf/refuse! :ofb.clif/syntax msg {}))
+(defn- unrecognized! [msg] (sf/refuse! :ofb.clif/unrecognized msg {}))
+
+(def builtin-prefixes {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl "sh" r/sh})
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(defn- qstr [s] (str "'" (-> s (str/replace "\\" "\\\\") (str/replace "'" "\\'")) "'"))
+
+(defn- writer [table]
+  (let [nm (fn [iri] (or (r/short-iri table iri) (str "\"" (-> iri (str/replace "\\" "\\\\") (str/replace "\"" "\\\"")) "\"")))
+        counter (volatile! 0)
+        fresh (fn [] (str "y" (vswap! counter inc)))]
+    (letfn [(lit [[_ lex tag]]
+              (cond (= 'lang (sf/head tag)) (str "(rdf:langString " (qstr lex) " " (qstr (second tag)) ")")
+                    (= r/xsd-string (sf/iri-value tag)) (qstr lex)
+                    :else (str "(" (nm (sf/iri-value tag)) " " (qstr lex) ")")))
+            (term [t] (cond (string? t) t
+                            (sf/iri? t) (nm (sf/iri-value t))
+                            (owl/entity? t) (nm (owl/entity-iri t))
+                            (= 'lit (sf/head t)) (lit t)))
+            (atom [pe s o] (if (= 'ObjectInverseOf (sf/head pe))
+                             (str "(" (nm (owl/entity-iri (second pe))) " " (term o) " " (term s) ")")
+                             (str "(" (nm (owl/entity-iri pe)) " " (term s) " " (term o) ")")))
+            (conj* [fs] (if (= 1 (count fs)) (first fs) (str "(and " (str/join " " fs) ")")))
+            (disj* [fs] (if (= 1 (count fs)) (first fs) (str "(or " (str/join " " fs) ")")))
+            (pairs [xs] (for [i (range (count xs)) j (range (inc i) (count xs))] [(nth xs i) (nth xs j)]))
+            (filler [f y] (when f (if (= 'Datatype (sf/head f)) (str "(" (nm (owl/entity-iri f)) " " y ")") (ce f y))))
+            (ce [t v]
+              (let [h (sf/head t) a (vec (rest t))]
+                (case h
+                  Class (str "(" (nm (owl/entity-iri t)) " " (term v) ")")
+                  ObjectIntersectionOf (str "(and " (str/join " " (map #(ce % v) a)) ")")
+                  ObjectUnionOf (str "(or " (str/join " " (map #(ce % v) a)) ")")
+                  ObjectComplementOf (str "(not " (ce (a 0) v) ")")
+                  ObjectOneOf (disj* (map #(str "(= " (term v) " " (term %) ")") a))
+                  (ObjectSomeValuesFrom DataSomeValuesFrom)
+                  (let [y (fresh)] (str "(exists (" y ") (and " (atom (a 0) v y) " " (filler (a 1) y) "))"))
+                  (ObjectAllValuesFrom DataAllValuesFrom)
+                  (let [y (fresh)] (str "(forall (" y ") (if " (atom (a 0) v y) " " (filler (a 1) y) "))"))
+                  (ObjectHasValue DataHasValue) (atom (a 0) v (a 1))
+                  ObjectHasSelf (atom (a 0) v v)
+                  (ObjectMinCardinality DataMinCardinality) (min-card (a 0) (a 1) (get a 2) v)
+                  (ObjectMaxCardinality DataMaxCardinality) (max-card (a 0) (a 1) (get a 2) v)
+                  (ObjectExactCardinality DataExactCardinality)
+                  (str "(and " (min-card (a 0) (a 1) (get a 2) v) " " (max-card (a 0) (a 1) (get a 2) v) ")")
+                  (sf/refuse! :ofb.clif/unprintable (str "Cannot translate " (sf/print-term t)) {}))))
+            (min-card [n pe f v]
+              (if (zero? n)
+                (str "(forall (" (fresh) ") (or))") ; vacuous; out of scope (no reader shape)
+                (let [ys (vec (repeatedly n fresh))]
+                  (str "(exists (" (str/join " " ys) ") "
+                       (conj* (concat (map #(atom pe v %) ys) (when f (map #(filler f %) ys))
+                                      (map (fn [[i j]] (str "(not (= " i " " j "))")) (pairs ys))))
+                       ")"))))
+            (max-card [n pe f v]
+              (if (zero? n)
+                (let [y (fresh)] (str "(forall (" y ") (not " (conj* (cons (atom pe v y) (when f [(filler f y)]))) "))"))
+                (let [ys (vec (repeatedly (inc n) fresh))]
+                  (str "(forall (" (str/join " " ys) ") (if "
+                       (conj* (concat (map #(atom pe v %) ys) (when f (map #(filler f %) ys))))
+                       " " (disj* (map (fn [[i j]] (str "(= " i " " j ")")) (pairs ys))) "))"))))
+            (pairwise-not-and [fs] (conj* (map (fn [[a b]] (str "(not (and " a " " b "))")) (pairs fs))))
+            (axiom [t]
+              (let [h (sf/head t) a (vec (rest t))]
+                (case h
+                  Declaration (str "(" (nm (owl/declaration-type (first (a 0)))) " " (term (a 0)) ")")
+                  SubClassOf (str "(forall (x) (if " (ce (a 0) "x") " " (ce (a 1) "x") "))")
+                  EquivalentClasses (str "(forall (x) (iff " (ce (a 0) "x") " " (ce (a 1) "x") "))")
+                  DisjointClasses (str "(forall (x) " (pairwise-not-and (map #(ce % "x") a)) ")")
+                  (SubObjectPropertyOf SubDataPropertyOf)
+                  (if (= 'ObjectPropertyChain (sf/head (a 0)))
+                    (let [ps (vec (rest (a 0))) xs (mapv #(str "x" %) (range (inc (count ps))))]
+                      (str "(forall (" (str/join " " xs) ") (if "
+                           (conj* (map-indexed (fn [i p] (atom p (xs i) (xs (inc i)))) ps))
+                           " " (atom (a 1) (first xs) (peek xs)) "))"))
+                    (str "(forall (x y) (if " (atom (a 0) "x" "y") " " (atom (a 1) "x" "y") "))"))
+                  (EquivalentObjectProperties EquivalentDataProperties)
+                  (str "(forall (x y) (iff " (atom (a 0) "x" "y") " " (atom (a 1) "x" "y") "))")
+                  (DisjointObjectProperties DisjointDataProperties)
+                  (str "(forall (x y) " (pairwise-not-and (map #(atom % "x" "y") a)) ")")
+                  InverseObjectProperties (str "(forall (x y) (iff " (atom (a 0) "x" "y") " " (atom (a 1) "y" "x") "))")
+                  (ObjectPropertyDomain DataPropertyDomain) (str "(forall (x y) (if " (atom (a 0) "x" "y") " " (ce (a 1) "x") "))")
+                  ObjectPropertyRange (str "(forall (x y) (if " (atom (a 0) "x" "y") " " (ce (a 1) "y") "))")
+                  DataPropertyRange (str "(forall (x y) (if " (atom (a 0) "x" "y") " " (filler (a 1) "y") "))")
+                  (FunctionalObjectProperty FunctionalDataProperty)
+                  (str "(forall (x y z) (if (and " (atom (a 0) "x" "y") " " (atom (a 0) "x" "z") ") (= y z)))")
+                  InverseFunctionalObjectProperty
+                  (str "(forall (x y z) (if (and " (atom (a 0) "y" "x") " " (atom (a 0) "z" "x") ") (= y z)))")
+                  ReflexiveObjectProperty (str "(forall (x) " (atom (a 0) "x" "x") ")")
+                  IrreflexiveObjectProperty (str "(forall (x) (not " (atom (a 0) "x" "x") "))")
+                  SymmetricObjectProperty (str "(forall (x y) (if " (atom (a 0) "x" "y") " " (atom (a 0) "y" "x") "))")
+                  AsymmetricObjectProperty (str "(forall (x y) (if " (atom (a 0) "x" "y") " (not " (atom (a 0) "y" "x") ")))")
+                  TransitiveObjectProperty
+                  (str "(forall (x y z) (if (and " (atom (a 0) "x" "y") " " (atom (a 0) "y" "z") ") " (atom (a 0) "x" "z") "))")
+                  SameIndividual (str "(= " (term (a 0)) " " (term (a 1)) ")")
+                  DifferentIndividuals (conj* (map (fn [[i j]] (str "(not (= " (term i) " " (term j) "))")) (pairs a)))
+                  ClassAssertion (ce (a 0) (a 1))
+                  (ObjectPropertyAssertion DataPropertyAssertion) (atom (a 0) (a 1) (a 2))
+                  AnnotationAssertion (str "(" (nm (owl/entity-iri (a 0))) " " (term (a 1)) " " (term (a 2)) ")")
+                  (sf/refuse! :ofb.clif/unprintable (str "Cannot translate " (sf/print-term t)) {}))))]
+      {:axiom axiom :nm nm :lit lit})))
+
+(defn write
+  "Model `{:iri :axioms :residual}` → CLIF text (one sentence per line)."
+  [{:keys [iri axioms residual]} {:keys [prefixes]}]
+  (let [table (merge builtin-prefixes prefixes)
+        {:keys [axiom nm lit]} (writer table)
+        qs (r/canonical-statements residual)
+        bvars (into {} (map-indexed (fn [i b] [b (str "b" i)]) (distinct (filter r/blank? (mapcat (juxt :subject :object) qs)))))
+        t (fn [x] (case (:type x) :iri (nm (:value x)) :blank (bvars x) :literal (lit (r/term->sform x))))
+        triple (fn [{:keys [subject predicate object graph]}]
+                 (when graph (sf/refuse! :ofb.clif/unprintable "Named graphs have no CLIF form in the bench" {}))
+                 (if (and (= r/rdf-type (:value predicate)) (r/iri? object))
+                   (str "(" (t object) " " (t subject) ")")
+                   (str "(" (t predicate) " " (t subject) " " (t object) ")")))
+        {blank true ground false} (group-by #(boolean (or (r/blank? (:subject %)) (r/blank? (:object %)))) qs)]
+    (str "(cl:text\n"
+         (when iri (str "  (owl:Ontology " (nm iri) ")\n"))
+         (str/join "" (map #(str "  " (axiom %) "\n") (sf/sort-dedup (map owl/canonical-expr axioms))))
+         (str/join "" (map #(str "  " (triple %) "\n") ground))
+         (when (seq blank)
+           (str "  (exists (" (str/join " " (sort-by #(js/parseInt (subs % 1)) (vals bvars))) ")\n    (and "
+                (str/join "\n         " (map triple blank)) "))\n"))
+         ")\n")))
+
+;; ── s-expression reader ──────────────────────────────────────────────────────
+
+(defn- read-sexprs [text]
+  (let [s (str text) n (count s) pos (volatile! 0)]
+    (letfn [(skip []
+              (loop []
+                (when (< @pos n)
+                  (let [c (.charAt s @pos)]
+                    (cond (re-matches #"\s" c) (do (vswap! pos inc) (recur))
+                          (= "/*" (subs s @pos (min n (+ 2 @pos))))
+                          (let [j (str/index-of s "*/" @pos)] (when-not j (syntax! "Unterminated comment")) (vreset! pos (+ j 2)) (recur))
+                          (= "//" (subs s @pos (min n (+ 2 @pos))))
+                          (do (vreset! pos (or (str/index-of s "\n" @pos) n)) (recur)))))))
+            (quoted [q]
+              (vswap! pos inc)
+              (loop [out []]
+                (when (>= @pos n) (syntax! "Unterminated quoted string or name"))
+                (let [c (.charAt s @pos)]
+                  (cond (= c "\\") (do (vswap! pos + 2) (recur (conj out (.charAt s (dec @pos)))))
+                        (= c q) (do (vswap! pos inc) (apply str out))
+                        :else (do (vswap! pos inc) (recur (conj out c)))))))
+            (form []
+              (skip)
+              (when (>= @pos n) (syntax! "Unexpected end of input"))
+              (let [c (.charAt s @pos)]
+                (cond
+                  (= c "(") (do (vswap! pos inc)
+                                (loop [items []]
+                                  (skip)
+                                  (when (>= @pos n) (syntax! "Unclosed ("))
+                                  (if (= ")" (.charAt s @pos))
+                                    (do (vswap! pos inc) items)
+                                    (recur (conj items (form))))))
+                  (= c ")") (syntax! (str "Unexpected ) at offset " @pos))
+                  (= c "'") {:str (quoted "'")}
+                  (= c "\"") {:enc (quoted "\"")}
+                  :else (let [m (re-find #"^[^\s()'\"]+" (subs s @pos))]
+                          (vswap! pos + (count m))
+                          {:tok m}))))]
+      (loop [out []]
+        (skip)
+        (if (>= @pos n) out (recur (conj out (form))))))))
+
+;; ── resolution: s-expressions → formulas ─────────────────────────────────────
+
+(def ^:private connectives #{"and" "or" "not" "if" "iff" "forall" "exists" "="})
+
+(defn- resolver [table]
+  (letfn [(name-iri [x bound]
+            (cond
+              (:enc x) {:iri (:enc x)}
+              (:tok x) (let [t (:tok x)]
+                         (cond
+                           (contains? bound t) {:var t}
+                           (str/includes? t ":")
+                           (let [i (str/index-of t ":") p (subs t 0 i)]
+                             (when (= p "cl") (syntax! (str "Reserved name " t)))
+                             (if-let [ns (get table p)] {:iri (str ns (subs t (inc i)))}
+                                     (sf/refuse! :ofb.clif/unknown-prefix (str "Undeclared prefix '" p ":'") {:prefix p})))
+                           :else (sf/refuse! :ofb.clif/unbound-name (str "Unbound name " t " (constants are IRIs)") {:name t})))
+              :else nil))
+          (term [x bound]
+            (cond
+              (:str x) {:lit (list 'lit (:str x) (sf/iri r/xsd-string))}
+              (vector? x)
+              (let [[f & args] x
+                    fi (name-iri f #{})]
+                (cond
+                  (and fi (= (:iri fi) r/rdf-lang-string) (= 2 (count args)) (every? :str args))
+                  {:lit (list 'lit (:str (first args)) (list 'lang (:str (second args))))}
+                  (and fi (= 1 (count args)) (:str (first args))) {:lit (list 'lit (:str (first args)) (sf/iri (:iri fi)))}
+                  :else (syntax! "Function terms other than literals are outside the bench mapping")))
+              :else (or (name-iri x bound) (syntax! "Expected a term"))))
+          (formula [x bound]
+            (when-not (and (vector? x) (seq x)) (syntax! "Expected a sentence"))
+            (let [[h & args] x
+                  op (when (and (:tok h) (contains? connectives (:tok h))) (:tok h))
+                  sub #(formula % bound)]
+              (case op
+                "and" {:op :and :args (mapv sub args)}
+                "or" {:op :or :args (mapv sub args)}
+                "not" (do (when-not (= 1 (count args)) (syntax! "not takes one sentence")) {:op :not :arg (sub (first args))})
+                ("if" "iff") (do (when-not (= 2 (count args)) (syntax! (str op " takes two sentences")))
+                                 {:op (keyword op) :a (sub (first args)) :b (sub (second args))})
+                "=" (do (when-not (= 2 (count args)) (syntax! "= takes two terms"))
+                        {:op :eq :a (term (first args) bound) :b (term (second args) bound)})
+                ("forall" "exists")
+                (let [[vs body & more] args]
+                  (when (or more (not (vector? vs)) (empty? vs) (not (every? #(and (:tok %) (not (str/includes? (:tok %) ":"))) vs)))
+                    (syntax! (str op " takes (vars…) and one sentence")))
+                  (let [names (mapv :tok vs)]
+                    {:op (keyword op) :vars names :body (formula body (into bound names))}))
+                (let [p (name-iri h #{})]
+                  (when-not p (syntax! "Expected a predicate"))
+                  (when (#{"cl:comment"} (:tok h)) (syntax! "cl:comment"))
+                  {:op :atom :pred (:iri p) :args (mapv #(term % bound) args)}))))]
+    formula))
+
+;; ── recognisers ──────────────────────────────────────────────────────────────
+
+(defn- builtin-datatype? [iri]
+  (or (str/starts-with? iri r/xsd) (= iri (str r/rdfs "Literal")) (= iri r/rdf-lang-string)
+      (= iri (str r/rdf "PlainLiteral"))))
+
+(defn- recogniser [kinds]
+  (let [has? (fn [iri k] (contains? (get kinds iri) k))
+        datatype? (fn [iri] (or (has? iri 'Datatype) (builtin-datatype? iri)))
+        dprop? (fn [iri] (has? iri 'DataProperty))]
+    (letfn [(conjuncts [f] (if (= :and (:op f)) (:args f) [f]))
+            (binary? [f] (and (= :atom (:op f)) (= 2 (count (:args f)))))
+            (unary? [f] (and (= :atom (:op f)) (= 1 (count (:args f)))))
+            ;; a role atom between v and w: [pe data?] with pe oriented v → w
+            (role [f v w]
+              (when (binary? f)
+                (let [[a b] (:args f) p (:pred f)]
+                  (cond (and (= a v) (= b w)) (if (dprop? p) [(owl/entity 'DataProperty p) true] [(owl/entity 'ObjectProperty p) false])
+                        (and (= a w) (= b v) (not (dprop? p))) [(list 'ObjectInverseOf (owl/entity 'ObjectProperty p)) false]))))
+            (free [f]
+              (case (:op f)
+                :atom (set (keep :var (:args f)))
+                :eq (set (keep :var [(:a f) (:b f)]))
+                (:and :or) (reduce into #{} (map free (:args f)))
+                :not (free (:arg f))
+                (:if :iff) (into (free (:a f)) (free (:b f)))
+                (:forall :exists) (reduce disj (free (:body f)) (:vars f))))
+            (dr-of [f y] (when (and (unary? f) (= [y] (:args f)) (datatype? (:pred f))) (owl/entity 'Datatype (:pred f))))
+            (filler-of [f y] (or (dr-of f y) (ce f y)))
+            (const? [t] (or (:iri t) (:lit t)))
+            (ind [t] (when (:iri t) (owl/entity 'NamedIndividual (:iri t))))
+            (all-pairs? [ys eqs neg?]
+              (let [want (set (for [i (range (count ys)) j (range (inc i) (count ys))] #{(ys i) (ys j)}))
+                    got (map (fn [e] (let [e (if neg? (when (= :not (:op e)) (:arg e)) e)]
+                                       (when (and (= :eq (:op e)) (:var (:a e)) (:var (:b e)))
+                                         #{(:var (:a e)) (:var (:b e))})))
+                             eqs)]
+                (and (every? some? got) (= (count got) (count want)) (= want (set got)))))
+            ;; shared analysis of `role(v,yi)… filler(yi)… extra…`
+            (card-parts [fs v ys]
+              (let [yv (mapv (fn [y] {:var y}) ys)
+                    roles (map (fn [y] (some (fn [f] (when-let [r (role f v y)] [f r])) fs)) yv)]
+                (when (every? some? roles)
+                  (let [pes (distinct (map (comp first second) roles))
+                        data? (second (second (first roles)))
+                        used (set (map first roles))
+                        rest-fs (remove used fs)
+                        {fill true extra false} (group-by #(let [fv (free %)] (and (= 1 (count fv)) (contains? (set ys) (first fv))
+                                                                                  (not= :eq (:op %)) (not (and (= :not (:op %)) (= :eq (:op (:arg %)))))))
+                                                          rest-fs)
+                        by-y (group-by #(first (free %)) fill)]
+                    (when (and (= 1 (count pes)) (or (empty? fill) (= (count ys) (count fill) (count by-y))))
+                      (let [fillers (when (seq fill) (map (fn [y] (filler-of (first (by-y y)) {:var y})) ys))]
+                        (when (and (every? some? (or fillers [true])) (or (empty? fill) (apply = fillers)))
+                          (let [pe (first pes)
+                                data? (or data? (and fillers (= 'Datatype (sf/head (first fillers)))))
+                                pe (if (and data? (= 'ObjectProperty (sf/head pe))) (owl/entity 'DataProperty (owl/entity-iri pe)) pe)]
+                            (when-not (and data? (= 'ObjectInverseOf (sf/head pe)))
+                              {:pe pe :data? data? :filler (first fillers) :extra (vec extra)})))))))))
+            (card-term [kind n {:keys [pe data? filler]}]
+              (apply list (symbol (str (if data? "Data" "Object") kind "Cardinality")) n pe (when filler [filler])))
+            (ce [f v]
+              (case (:op f)
+                :atom (let [args (:args f)]
+                        (cond
+                          (and (unary? f) (= [v] args) (not (datatype? (:pred f)))) (owl/entity 'Class (:pred f))
+                          (and (binary? f) (= v (first args)) (= v (second args)) (not (dprop? (:pred f))))
+                          (list 'ObjectHasSelf (owl/entity 'ObjectProperty (:pred f)))
+                          (and (binary? f) (= v (first args)) (:lit (second args)))
+                          (list 'DataHasValue (owl/entity 'DataProperty (:pred f)) (:lit (second args)))
+                          (and (binary? f) (= v (first args)) (:iri (second args)) (not (dprop? (:pred f))))
+                          (list 'ObjectHasValue (owl/entity 'ObjectProperty (:pred f)) (ind (second args)))
+                          (and (binary? f) (= v (second args)) (:iri (first args)) (not (dprop? (:pred f))))
+                          (list 'ObjectHasValue (list 'ObjectInverseOf (owl/entity 'ObjectProperty (:pred f))) (ind (first args)))))
+                :and (let [[a b] (:args f)
+                           ex (when (and (= 2 (count (:args f))) (= :exists (:op a)) (= :forall (:op b)))
+                                (let [mn (ce a v) mx (ce b v)]
+                                  (when (and mn mx (str/includes? (str (sf/head mn)) "Min") (str/includes? (str (sf/head mx)) "Max")
+                                             (= (rest mn) (rest mx)))
+                                    (apply list (symbol (str/replace (str (sf/head mn)) "Min" "Exact")) (rest mn)))))]
+                       (or ex (let [cs (map #(ce % v) (:args f))]
+                                (when (and (>= (count cs) 2) (every? some? cs)) (apply list 'ObjectIntersectionOf cs)))))
+                :or (if (and (seq (:args f)) (every? #(and (= :eq (:op %)) (= v (:a %)) (:iri (:b %))) (:args f)))
+                      (apply list 'ObjectOneOf (map (comp ind :b) (:args f)))
+                      (let [cs (map #(ce % v) (:args f))]
+                        (when (and (>= (count cs) 2) (every? some? cs)) (apply list 'ObjectUnionOf cs))))
+                :not (when-let [c (ce (:arg f) v)] (list 'ObjectComplementOf c))
+                :eq (when (and (= v (:a f)) (:iri (:b f))) (list 'ObjectOneOf (ind (:b f))))
+                :exists (let [ys (:vars f) fs (conjuncts (:body f))]
+                          (when-let [{:keys [extra filler] :as cp} (card-parts fs v ys)]
+                            (let [neqs extra]
+                              (cond
+                                (and (= 1 (count ys)) (empty? neqs) filler)
+                                (list (if (:data? cp) 'DataSomeValuesFrom 'ObjectSomeValuesFrom) (:pe cp) filler)
+                                (and (= 1 (count ys)) (empty? neqs)) (card-term "Min" 1 cp)
+                                (and (> (count ys) 1) (all-pairs? (vec ys) neqs true)) (card-term "Min" (count ys) cp)))))
+                :forall (let [ys (:vars f) body (:body f)]
+                          (cond
+                            (and (= 1 (count ys)) (= :if (:op body)))
+                            (when-let [[pe data?] (role (:a body) v {:var (first ys)})]
+                              (when-let [fl (filler-of (:b body) {:var (first ys)})]
+                                (if (or data? (= 'Datatype (sf/head fl)))
+                                  (when (= 'Datatype (sf/head fl))
+                                    (list 'DataAllValuesFrom (owl/entity 'DataProperty (owl/entity-iri pe)) fl))
+                                  (list 'ObjectAllValuesFrom pe fl))))
+                            (and (= 1 (count ys)) (= :not (:op body)))
+                            (when-let [cp (card-parts (conjuncts (:arg body)) v ys)]
+                              (when (empty? (:extra cp)) (card-term "Max" 0 cp)))
+                            (and (> (count ys) 1) (= :if (:op body)))
+                            (when-let [cp (card-parts (conjuncts (:a body)) v ys)]
+                              (when (and (empty? (:extra cp))
+                                         (all-pairs? (vec ys) (if (= :or (:op (:b body))) (:args (:b body)) [(:b body)]) false))
+                                (card-term "Max" (dec (count ys)) cp)))))
+                nil))
+            ;; property-level atoms over x, y (oriented)
+            (prop [f x y] (role f x y))
+            (prop-axiom [vars body]
+              (let [[x y z] (map (fn [n] {:var n}) vars)]
+                (case (count vars)
+                  1 (cond
+                      (= :if (:op body)) (when-let [a (ce (:a body) x)] (when-let [b (ce (:b body) x)] (list 'SubClassOf a b)))
+                      (= :iff (:op body)) (when-let [a (ce (:a body) x)] (when-let [b (ce (:b body) x)] (list 'EquivalentClasses a b)))
+                      (and (binary? body) (= [x x] (:args body))) (list 'ReflexiveObjectProperty (owl/entity 'ObjectProperty (:pred body)))
+                      (and (= :not (:op body)) (binary? (:arg body)) (= [x x] (:args (:arg body))))
+                      (list 'IrreflexiveObjectProperty (owl/entity 'ObjectProperty (:pred (:arg body))))
+                      :else (disjoint body #(ce % x) 'DisjointClasses))
+                  2 (or
+                     (when (#{:if :iff} (:op body))
+                       (when-let [[p data?] (prop (:a body) x y)]
+                         (let [b (:b body) iff? (= :iff (:op body))
+                               base (fn [pe] (when (= 'ObjectInverseOf (sf/head pe)) (second pe)))]
+                           (or
+                            (when-let [[q qd] (prop b x y)]
+                              (cond
+                                (and data? qd) (list (if iff? 'EquivalentDataProperties 'SubDataPropertyOf) p q)
+                                (or data? qd) nil
+                                (and iff? (base q) (not (base p))) (list 'InverseObjectProperties p (base q))
+                                (and (not iff?) (base q) (= (base q) p)) (list 'SymmetricObjectProperty p)
+                                :else (list (if iff? 'EquivalentObjectProperties 'SubObjectPropertyOf) p q)))
+                            (when (and (not iff?) (= :not (:op b)) (not data?) (not (base p)))
+                              (when-let [[q _] (prop (:arg b) x y)]
+                                (when (= q (list 'ObjectInverseOf p)) (list 'AsymmetricObjectProperty p))))
+                            (when-not iff?
+                              (when-let [c (ce b x)] (list (if data? 'DataPropertyDomain 'ObjectPropertyDomain) p c)))
+                            (when-not iff?
+                              (if data?
+                                (when-let [d (dr-of b y)] (list 'DataPropertyRange p d))
+                                (when-let [c (ce b y)] (list 'ObjectPropertyRange p c))))))))
+                     (disjoint body (fn [f] (when-let [[p d] (prop f x y)] (with-meta [p] {:data d})))
+                               'DisjointProperties))
+                  3 (when (and (= :if (:op body)) (= :and (:op (:a body))) (= 2 (count (:args (:a body)))))
+                      (let [[f1 f2] (:args (:a body)) b (:b body)]
+                        (or
+                         (when (= :eq (:op b))
+                           (or
+                           (let [[p d] (prop f1 x y) [q _] (prop f2 x z)]
+                             (when (and p (= p q) (= #{y z} #{(:a b) (:b b)}))
+                               (if d (list 'FunctionalDataProperty p) (when (= 'ObjectProperty (sf/head p)) (list 'FunctionalObjectProperty p)))))
+                           (let [[p _] (prop f1 y x) [q _] (prop f2 z x)]
+                             (when (and p (= p q) (= 'ObjectProperty (sf/head p)) (= #{y z} #{(:a b) (:b b)}))
+                               (list 'InverseFunctionalObjectProperty p)))))
+                         (let [[p _] (prop f1 x y) [q _] (prop f2 y z) [s _] (prop b x z)]
+                           (when (and p (= p q s) (= 'ObjectProperty (sf/head p))) (list 'TransitiveObjectProperty p)))
+                         (chain vars body))))
+                  (chain vars body))))
+            (chain [vars body]
+              (when (and (= :if (:op body)) (>= (count vars) 3))
+                (let [xs (mapv (fn [n] {:var n}) vars)
+                      fs (conjuncts (:a body))
+                      [q qd] (prop (:b body) (first xs) (peek xs))]
+                  (when (and q (not qd) (= (count fs) (dec (count xs))))
+                    (let [ps (map-indexed (fn [i f] (first (prop f (xs i) (xs (inc i))))) fs)]
+                      (when (every? some? ps)
+                        (list 'SubObjectPropertyOf (apply list 'ObjectPropertyChain ps) q)))))))
+            (disjoint [body f kind]
+              (let [pairs* (if (= :and (:op body)) (:args body) [body])
+                    ps (map (fn [g] (when (and (= :not (:op g)) (= :and (:op (:arg g))) (= 2 (count (:args (:arg g)))))
+                                      (let [[a b] (map f (:args (:arg g)))] (when (and a b) [a b]))))
+                            pairs*)]
+                (when (every? some? ps)
+                  (let [members (vec (distinct (mapcat identity ps)))
+                        n (count members)]
+                    (when (and (>= n 2) (= (count ps) (/ (* n (dec n)) 2))
+                               (= (set (map set ps)) (set (for [i (range n) j (range (inc i) n)] #{(members i) (members j)}))))
+                      (if (= kind 'DisjointClasses)
+                        (apply list 'DisjointClasses members)
+                        (let [data? (every? #(:data (meta %)) members)]
+                          (when (or data? (not-any? #(:data (meta %)) members))
+                            (apply list (if data? 'DisjointDataProperties 'DisjointObjectProperties) (map first members))))))))))]
+      {:prop-axiom prop-axiom :ce ce :free free})))
+
+(defn parse
+  "CLIF text → `{:iri … :axioms […] :quads […]}` (fail closed). `prefixes`
+  is the subject namespace table."
+  [text {:keys [prefixes]}]
+  (let [table (merge builtin-prefixes prefixes)
+        forms (read-sexprs text)
+        forms (if (and (= 1 (count forms)) (vector? (first forms)) (= "cl:text" (:tok (first (first forms)))))
+                (vec (rest (first forms))) forms)
+        resolve (resolver table)
+        fs (mapv (fn [x] (resolve (if (and (vector? x) (= "cl:comment" (:tok (first x))) (= 3 (count x))) (nth x 2) x) #{})) forms)
+        type-iri (fn [f] (when (and (= :atom (:op f)) (= 1 (count (:args f))) (:iri (first (:args f)))) [(:pred f) (:iri (first (:args f)))]))
+        kinds (reduce (fn [m f] (if-let [[c s] (type-iri f)]
+                                  (if-let [k (owl/type->declaration c)] (update m s (fnil conj #{}) k) m) m))
+                      {} fs)
+        {:keys [prop-axiom ce free]} (recogniser kinds)
+        rdf-term (fn [t bmap] (cond (:iri t) (r/iri (:iri t))
+                                    (:var t) (bmap (:var t))
+                                    (:lit t) (let [[_ lex tag] (:lit t)]
+                                               (if (= 'lang (sf/head tag)) (r/lang-literal lex (second tag)) (r/literal lex (sf/iri-value tag))))))
+        atom-quad (fn [f bmap]
+                    (let [[a b] (:args f)]
+                      (when (or (:lit a) (and b (nil? (rdf-term b bmap)))) (unrecognized! "A literal cannot be a subject"))
+                      (if b
+                        (r/quad (rdf-term a bmap) (r/iri (:pred f)) (rdf-term b bmap))
+                        (r/quad (rdf-term a bmap) (r/iri r/rdf-type) (r/iri (:pred f))))))
+        rdf-atom? (fn [f] (and (= :atom (:op f)) (<= 1 (count (:args f)) 2)))
+        consts (fn consts [f] (case (:op f)
+                                :atom (filter :iri (:args f))
+                                :eq (filter :iri [(:a f) (:b f)])
+                                (:and :or) (mapcat consts (:args f))
+                                :not (consts (:arg f))
+                                (:if :iff) (concat (consts (:a f)) (consts (:b f)))
+                                (:forall :exists) (consts (:body f))))
+        out-axioms (volatile! []) out-quads (volatile! []) iri (volatile! nil)
+        add! #(vswap! out-axioms conj %)]
+    (doseq [f fs]
+      (cond
+        (and (rdf-atom? f) (= 1 (count (:args f))) (= (:pred f) (str r/owl "Ontology")) (:iri (first (:args f))))
+        (vreset! iri (:iri (first (:args f))))
+        (rdf-atom? f) (do (when (seq (free f)) (unrecognized! "Free variable in an atom"))
+                          (vswap! out-quads conj (atom-quad f {})))
+        (and (= :eq (:op f)) (:iri (:a f)) (:iri (:b f)))
+        (add! (list 'SameIndividual (owl/entity 'NamedIndividual (:iri (:a f))) (owl/entity 'NamedIndividual (:iri (:b f)))))
+        (let [ds (if (= :and (:op f)) (:args f) [f])]
+          (and (every? #(and (= :not (:op %)) (= :eq (:op (:arg %))) (:iri (:a (:arg %))) (:iri (:b (:arg %)))) ds)))
+        (let [ds (if (= :and (:op f)) (:args f) [f])
+              ms (vec (distinct (mapcat #(vector (:iri (:a (:arg %))) (:iri (:b (:arg %)))) ds)))
+              n (count ms)]
+          (when-not (= (count ds) (/ (* n (dec n)) 2)) (unrecognized! "DifferentIndividuals needs every pair"))
+          (add! (apply list 'DifferentIndividuals (map #(owl/entity 'NamedIndividual %) ms))))
+        (= :forall (:op f))
+        (add! (or (prop-axiom (:vars f) (:body f))
+                  (unrecognized! "This universal sentence is not the translation of an axiom in the bench fragment")))
+        (and (= :exists (:op f)) (every? rdf-atom? (if (= :and (:op (:body f))) (:args (:body f)) [(:body f)])))
+        (let [bmap (into {} (map (fn [v] [v (r/blank (str "e" (count @out-quads) "_" v))]) (:vars f)))]
+          (vswap! out-quads into (map #(atom-quad % bmap) (if (= :and (:op (:body f))) (:args (:body f)) [(:body f)]))))
+        :else
+        (let [c (some (fn [k] (when-let [t (ce f k)] [t k])) (distinct (consts f)))]
+          (if c
+            (add! (list 'ClassAssertion (first c) (owl/entity 'NamedIndividual (:iri (second c)))))
+            (unrecognized! "This sentence is not the translation of an axiom in the bench fragment")))))
+    {:iri @iri :axioms @out-axioms :quads @out-quads}))
+
+;; ── scope ────────────────────────────────────────────────────────────────────
+
+(defn scope
+  "Each axiom is written and read back with the model's declarations; the
+  ones that come back as a different axiom (the identifications listed in
+  the namespace docstring) are out of scope."
+  [axioms]
+  (let [decls (filter #(= 'Declaration (sf/head %)) axioms)
+        canon (fn [as] (set (map (comp sf/print-term owl/canonical-expr) as)))
+        rt (fn [a] (try
+                     (let [{:keys [axioms quads]} (parse (write {:iri nil :axioms (cons a decls) :residual []} nil) nil)
+                           back (:axioms (owl/from-rdf (into (owl/->rdf {:axioms axioms}) quads)))]
+                       (= (canon (cons a decls)) (canon back)))
+                     (catch :default _ false)))]
+    (reduce (fn [acc a] (if (or (= 'Declaration (sf/head a)) (rt a)) (update acc :in conj a)
+                            (update acc :out conj [a "its first-order translation is shared with another axiom, or has no reader shape"])))
+            {:in [] :out []} axioms)))
