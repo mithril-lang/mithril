@@ -1,0 +1,29 @@
+{
+  "id": "owl-functional",
+  "name": "OWL 2 Functional-Style Syntax",
+  "phase": 1,
+  "converter": "owl-functional",
+  "media_type": "text/owl-functional",
+  "spec": [
+    "https://www.w3.org/TR/owl2-syntax/"
+  ],
+  "covers": {
+    "ontology": "full",
+    "residual_rdf": false
+  },
+  "reader": "ofb.ofn/parse (text layer over the vendored owl.functional tree shape)",
+  "families": {
+    "T1": "in-scope",
+    "T2": "in-scope",
+    "T3": "in-scope",
+    "T4": "out-of-scope"
+  },
+  "out_of_scope": [
+    "SHACL shapes graphs and other non-OWL RDF (T4)"
+  ],
+  "prompt": {
+    "grammar_summary": "conditions/owl-functional.grammar.md",
+    "examples": 2,
+    "prefixes": "The task text names every namespace; M-v2s receives the same table as its declared prefixes (README Q2)."
+  }
+}

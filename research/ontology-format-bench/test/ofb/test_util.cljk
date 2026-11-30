@@ -1,0 +1,24 @@
+(ns ofb.test-util
+  (:require ["fs" :as fs]
+            [cljs.reader :as edn]
+            [ofb.sform :as sf]
+            [ofb.model :as model]))
+
+(def root "research/ontology-format-bench/")
+
+(defn slurp* [path] (str (fs/readFileSync (str root path))))
+
+(defn refusal
+  "The `:mithril/error` code `f` throws, :no-refusal when it returns, or
+  [:other message] for a throwable without a code."
+  [f]
+  (try (f) :no-refusal
+       (catch :default e (or (sf/error-code e) [:other (ex-message e)]))))
+
+(defn gold [subject] (model/from-gold (edn/read-string (slurp* (str "gold/" subject "/model.edn")))))
+
+(defn tasks [subject] (:tasks (js->clj (js/JSON.parse (slurp* (str "gold/" subject "/tasks.json"))) :keywordize-keys true)))
+
+(def subjects
+  [{:subject "pizza-slice" :opts {:prefixes {"pizza" "http://www.co-ode.org/ontologies/pizza/pizza.owl#"}}}
+   {:subject "jev-decision-v2" :opts {:prefixes {}}}])

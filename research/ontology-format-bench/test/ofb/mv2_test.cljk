@@ -1,0 +1,202 @@
+(ns ofb.mv2-test
+  "Conformance: docs/language/spec/rdf-owl-shacl-sform.md §2–§6 for the
+  scoring-only M-v2c / M-v2s reader (ofb.mv2)."
+  (:require [cljs.test :refer [deftest is testing]]
+            [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.model :as model]
+            [ofb.mv2 :as mv2]
+            [ofb.test-util :refer [refusal]]))
+
+(def xsd "http://www.w3.org/2001/XMLSchema#")
+(def foaf "http://xmlns.com/foaf/0.1/")
+
+(defn- quads-of [text opts] (model/rdf-view (mv2/read-document text opts)))
+(defn- nq [text opts] (r/nquads (quads-of text opts)))
+
+(def example-2-4-sugar
+  "(graph default
+     (node (iri \"https://ex.org/alice\")
+       ((iri \"http://xmlns.com/foaf/0.1/knows\") (bnode \"b\"))
+       ((iri \"http://xmlns.com/foaf/0.1/name\") (lit \"Alice\" (lang \"en\"))))
+     (node (bnode \"b\")
+       ((iri \"http://xmlns.com/foaf/0.1/age\") (lit \"42\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))))")
+
+(def example-2-4-canonical
+  "(dataset
+     (quad (iri \"https://ex.org/alice\") (iri \"http://xmlns.com/foaf/0.1/knows\") (bnode \"c14n0\") default)
+     (quad (iri \"https://ex.org/alice\") (iri \"http://xmlns.com/foaf/0.1/name\") (lit \"Alice\" (lang \"en\")) default)
+     (quad (bnode \"c14n0\") (iri \"http://xmlns.com/foaf/0.1/age\") (lit \"42\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")) default))")
+
+(deftest dataset-2
+  (testing "§2.1/§2.2 the §2.4 canonical example reads, and is canonical under :strict?"
+    (is (= :no-refusal (refusal #(mv2/read-document example-2-4-canonical {:strict? true})))))
+  (testing "§2.3/§2.4 the display sugar denotes the same canonical dataset"
+    (is (= (nq example-2-4-canonical nil) (nq example-2-4-sugar {:sugar? true})))
+    (is (= (sf/print-term (first (sf/read-terms example-2-4-canonical)))
+           (sf/print-term (r/dataset-term (quads-of example-2-4-sugar {:sugar? true}))))))
+  (testing "§2.3 node/graph are not canonical: M-v2c refuses them"
+    (is (= :ofb.mv2/sugar-in-canonical (refusal #(mv2/read-document example-2-4-sugar nil)))))
+  (testing "§2.3 any nesting/order/repetition of node blocks denoting the same quads is one dataset"
+    (is (= (nq example-2-4-sugar {:sugar? true})
+           (nq (str "(node (bnode \"x\") ((iri \"http://xmlns.com/foaf/0.1/age\") (lit \"42\" (iri \"" xsd "integer\"))))"
+                    "(graph default (node (iri \"https://ex.org/alice\") ((iri \"" foaf "name\") (lit \"Alice\" (lang \"en\")))))"
+                    "(node (iri \"https://ex.org/alice\") ((iri \"" foaf "knows\") (bnode \"x\")) ((iri \"" foaf "name\") (lit \"Alice\" (lang \"en\"))))")
+               {:sugar? true}))))
+  (testing "§2.4 conformance case where N-Quads line order and §2.3 term order differ"
+    ;; N-Quads order puts the IRI subject (<) before the blank subject (_);
+    ;; DAG-CBOR term order puts the shorter (bnode \"c14n0\") quad first.
+    (let [ds (first (sf/read-terms example-2-4-canonical))
+          quads (rest ds)]
+      (is (= quads (map #(first (sf/read-terms (sf/print-term %))) quads)))
+      (is (not= (map sf/print-term quads) (map sf/print-term (sf/sort-dedup quads))))))
+  (testing "§2.2 rule 1/2: non-canonical labels or order are refused under :strict?"
+    (is (= :ofb.mv2/non-canonical-dataset
+           (refusal #(mv2/read-document (str/replace example-2-4-canonical "c14n0" "b0") {:strict? true}))))
+    (is (= :no-refusal (refusal #(mv2/read-document (str/replace example-2-4-canonical "c14n0" "b0") nil)))))
+  (testing "§2.2 rule 3: duplicates are removed (a dataset is a set)"
+    (let [q "(quad (iri \"https://ex.org/a\") (iri \"https://ex.org/p\") (iri \"https://ex.org/b\") default)"]
+      (is (= 1 (count (:residual (mv2/read-document (str "(dataset " q " " q ")") nil)))))
+      (is (= :ofb.mv2/non-canonical-dataset (refusal #(mv2/read-document (str "(dataset " q " " q ")") {:strict? true}))))))
+  (testing "§2.1 quad shape: predicate must be an IRI, graph default|iri|bnode"
+    (is (= :ofb.mv2/invalid-rdf-term
+           (refusal #(mv2/read-document "(dataset (quad (iri \"https://ex.org/a\") (bnode \"p\") (iri \"https://ex.org/b\") default))" nil))))
+    (is (= :ofb.mv2/invalid-quad (refusal #(mv2/read-document "(dataset (quad (iri \"https://ex.org/a\")))" nil))))))
+
+(deftest literals-3
+  (testing "§3.1 explicit literals are required in M-v2c"
+    (is (= :ofb.mv2/invalid-rdf-term
+           (refusal #(mv2/read-document "(dataset (quad (iri \"https://ex.org/a\") (iri \"https://ex.org/p\") \"abc\" default))" nil)))))
+  (testing "§3.2 scalar sugar in object position (M-v2s)"
+    (is (= (nq (str "(dataset (quad (iri \"https://ex.org/a\") (iri \"https://ex.org/p\") (lit \"abc\" (iri \"" xsd "string\")) default)"
+                    "(quad (iri \"https://ex.org/a\") (iri \"https://ex.org/q\") (lit \"42\" (iri \"" xsd "integer\")) default)"
+                    "(quad (iri \"https://ex.org/a\") (iri \"https://ex.org/r\") (lit \"true\" (iri \"" xsd "boolean\")) default))") nil)
+           (nq "(node (iri \"https://ex.org/a\") ((iri \"https://ex.org/p\") \"abc\") ((iri \"https://ex.org/q\") 42) ((iri \"https://ex.org/r\") true))"
+               {:sugar? true}))))
+  (testing "§3.4 lexical space checks: xsd:integer, xsd:boolean, bounded integer types"
+    (doseq [[lex dt] [["1.5" "integer"] ["yes" "boolean"] ["256" "unsignedByte"] ["-1" "nonNegativeInteger"]]]
+      (is (= :mithril.rdf/ill-typed-literal
+             (refusal #(mv2/read-document (str "(dataset (quad (iri \"https://ex.org/a\") (iri \"https://ex.org/p\") (lit \"" lex "\" (iri \"" xsd dt "\")) default))") nil)))
+          (str lex "^^" dt))))
+  (testing "§3.3/§3.4 decimal/double are carried as lexical strings, unchecked"
+    (is (= :no-refusal (refusal #(mv2/read-document (str "(dataset (quad (iri \"https://ex.org/a\") (iri \"https://ex.org/p\") (lit \"1.50\" (iri \"" xsd "decimal\")) default))") nil)))))
+  (testing "§2.5 lexical forms are kept: \"01\" and \"1\" are different terms"
+    (is (not= (nq (str "(dataset (quad (iri \"https://ex.org/a\") (iri \"https://ex.org/p\") (lit \"01\" (iri \"" xsd "integer\")) default))") nil)
+              (nq (str "(dataset (quad (iri \"https://ex.org/a\") (iri \"https://ex.org/p\") (lit \"1\" (iri \"" xsd "integer\")) default))") nil))))
+  (testing "§3.5 language tags must be well-formed (README Q9: no spec error name)"
+    (is (= :ofb.mv2/ill-formed-language-tag
+           (refusal #(mv2/read-document "(dataset (quad (iri \"https://ex.org/a\") (iri \"https://ex.org/p\") (lit \"x\" (lang \"en us\")) default))" nil))))))
+
+(def pets-4-3
+  "(Ontology (iri \"https://ex.org/pets\")
+     (Declaration (Class (iri \"https://ex.org/Animal\")))
+     (Declaration (Class (iri \"https://ex.org/Cat\")))
+     (SubClassOf (Class (iri \"https://ex.org/Cat\")) (Class (iri \"https://ex.org/Animal\"))))")
+
+(deftest owl-4
+  (testing "§4.3 example reads; the header IRI comes first"
+    (let [m (mv2/read-document pets-4-3 nil)]
+      (is (= "https://ex.org/pets" (:iri m)))
+      (is (= 3 (count (:axioms m))))))
+  (testing "README Q16: the §4.3 example is not in §2.3 order (SubClassOf's shorter head sorts before Declaration; Cat before Animal)"
+    (is (= :ofb.mv2/non-canonical-ontology (refusal #(mv2/read-document pets-4-3 {:strict? true}))))
+    (let [canonical (sf/print-term (apply list 'Ontology (sf/iri "https://ex.org/pets")
+                                          (sf/sort-dedup (rest (rest (first (sf/read-terms pets-4-3)))))))]
+      (is (str/starts-with? (str/replace canonical #"\s+" " ") "(Ontology (iri \"https://ex.org/pets\") (SubClassOf"))
+      (is (= :no-refusal (refusal #(mv2/read-document canonical {:strict? true}))))))
+  (testing "§4.3 the sugar spelling (SubClassOf (Class :ex/Cat) (Class :ex/Animal)) is the same ontology"
+    (is (model/same? (mv2/read-document pets-4-3 nil)
+                     (mv2/read-document "(Ontology (iri \"https://ex.org/pets\")
+                                           (Declaration (Class :ex/Animal)) (Declaration (Class :ex/Cat))
+                                           (SubClassOf (Class :ex/Cat) (Class :ex/Animal)))"
+                                        {:sugar? true :prefixes {"ex" "https://ex.org/"}}))))
+  (testing "§4.2 rule 1: axioms are a set — order and duplicates do not change the model"
+    (is (model/same? (mv2/read-document pets-4-3 nil)
+                     (mv2/read-document "(Ontology (iri \"https://ex.org/pets\")
+                                           (SubClassOf (Class (iri \"https://ex.org/Cat\")) (Class (iri \"https://ex.org/Animal\")))
+                                           (Declaration (Class (iri \"https://ex.org/Cat\")))
+                                           (Declaration (Class (iri \"https://ex.org/Cat\")))
+                                           (Declaration (Class (iri \"https://ex.org/Animal\"))))" nil))))
+  (testing "§4.2 rule 1: a non-canonical axiom order is refused under :strict?"
+    (is (= :ofb.mv2/non-canonical-ontology
+           (refusal #(mv2/read-document "(Ontology (iri \"https://ex.org/pets\")
+                                            (SubClassOf (Class (iri \"https://ex.org/Cat\")) (Class (iri \"https://ex.org/Animal\")))
+                                            (Declaration (Class (iri \"https://ex.org/Cat\"))))" {:strict? true})))))
+  (testing "§4.2 rule 2: set-valued arguments are sorted; sequences (chains) keep order"
+    (let [a (mv2/read-document "(Ontology (DisjointClasses (Class (iri \"https://ex.org/B\")) (Class (iri \"https://ex.org/A\"))))" nil)
+          b (mv2/read-document "(Ontology (DisjointClasses (Class (iri \"https://ex.org/A\")) (Class (iri \"https://ex.org/B\"))))" nil)]
+      (is (= (:axioms a) (:axioms b))))
+    (let [chain (fn [p q] (str "(Ontology (Declaration (ObjectProperty (iri \"https://ex.org/p\"))) (Declaration (ObjectProperty (iri \"https://ex.org/q\"))) (Declaration (ObjectProperty (iri \"https://ex.org/r\")))"
+                               " (SubObjectPropertyOf (ObjectPropertyChain (ObjectProperty (iri \"https://ex.org/" p "\")) (ObjectProperty (iri \"https://ex.org/" q "\"))) (ObjectProperty (iri \"https://ex.org/r\"))))"))]
+      (is (not (model/same? (mv2/read-document (chain "p" "q") nil) (mv2/read-document (chain "q" "p") nil))))))
+  (testing "§4.1 heads are the Functional-Style names; unknown heads are refused"
+    (is (= :ofb.owl/unsupported (refusal #(mv2/read-document "(Ontology (SubClassOff (Class (iri \"https://ex.org/A\")) (Class (iri \"https://ex.org/B\"))))" nil))))
+    (is (= :ofb.owl/expected-entity (refusal #(mv2/read-document "(Ontology (Declaration (iri \"https://ex.org/A\")))" nil)))))
+  (testing "§4.1 literals inside OWL use §3 and are checked"
+    (is (= :mithril.rdf/ill-typed-literal
+           (refusal #(mv2/read-document (str "(Ontology (DataPropertyAssertion (DataProperty (iri \"https://ex.org/p\")) (NamedIndividual (iri \"https://ex.org/i\")) (lit \"x\" (iri \"" xsd "integer\"))))") nil)))))
+  (testing "§4.4 OWL ↔ RDF: the ontology's RDF mapping reads back to the same axioms"
+    (let [m (mv2/read-document pets-4-3 nil)]
+      (is (= (:axioms m) (:axioms (model/from-rdf (model/rdf-view m))))))))
+
+(def shapes-5-5
+  "(shapes
+     (NodeShape (iri \"https://ex.org/PersonShape\")
+       (targetClass (iri \"https://ex.org/Person\"))
+       (property (PropertyShape (bnode \"p\")
+         (path (iri \"http://xmlns.com/foaf/0.1/name\"))
+         (minCount 1)
+         (datatype (iri \"http://www.w3.org/2001/XMLSchema#string\"))))))")
+
+(deftest shacl-5
+  (testing "§5.5 example reads into a shapes graph; minCount 1 is an xsd:integer literal"
+    (let [text (nq shapes-5-5 nil)]
+      (is (str/includes? text (str "<http://www.w3.org/ns/shacl#minCount> \"1\"^^<" xsd "integer>")))
+      (is (str/includes? text "<https://ex.org/PersonShape> <http://www.w3.org/ns/shacl#targetClass> <https://ex.org/Person>"))))
+  (testing "§5.2 the shapes graph is the identity: a (dataset …) spelling of it is the same model"
+    (let [m (mv2/read-document shapes-5-5 nil)]
+      (is (model/same? m (mv2/read-document (sf/print-term (r/dataset-term (model/rdf-view m))) nil)))))
+  (testing "§5.2 paths: seq/alt/inverse/zeroOrMore desugar to SHACL path nodes"
+    (let [text (nq "(shapes (NodeShape (iri \"https://ex.org/S\") (property (PropertyShape (bnode \"p\") (path (seq (iri \"https://ex.org/a\") (zeroOrMore (inverse (iri \"https://ex.org/b\")))))))))" nil)]
+      (is (str/includes? text "http://www.w3.org/ns/shacl#zeroOrMorePath"))
+      (is (str/includes? text "http://www.w3.org/ns/shacl#inversePath"))
+      (is (str/includes? text "http://www.w3.org/1999/02/22-rdf-syntax-ns#first"))))
+  (testing "§5.2 SHACL-SPARQL and non-Core parameters are refused by name"
+    (is (= :mithril.shacl/unsupported-sparql
+           (refusal #(mv2/read-document "(shapes (NodeShape (iri \"https://ex.org/S\") (sparql (lit \"ASK {}\" (iri \"http://www.w3.org/2001/XMLSchema#string\")))))" nil))))
+    (is (= :mithril.shacl/unsupported-constraint
+           (refusal #(mv2/read-document "(shapes (NodeShape (iri \"https://ex.org/S\") (rule (iri \"https://ex.org/r\"))))" nil)))))
+  (testing "§5.3 recursive shapes are refused at admission"
+    (is (= :mithril.shacl/recursive-shape
+           (refusal #(mv2/read-document "(shapes (NodeShape (iri \"https://ex.org/A\") (node (iri \"https://ex.org/B\")))
+                                                  (NodeShape (iri \"https://ex.org/B\") (node (iri \"https://ex.org/A\"))))" nil))))
+    (is (= :mithril.shacl/recursive-shape
+           (refusal #(mv2/read-document "(shapes (NodeShape (iri \"https://ex.org/A\") (and (iri \"https://ex.org/A\") (iri \"https://ex.org/C\"))))" nil)))))
+  (testing "§5.4 shapes graph → (shapes …) printing is the partial inverse"
+    (let [m (mv2/read-document shapes-5-5 nil)
+          printed (mv2/write-document m)]
+      (is (str/includes? printed "(shapes"))
+      (is (model/same? m (mv2/read-document printed nil)))))
+  (testing "M-v2c needs explicit literals in shape arguments other than integers (README Q3/Q10)"
+    (is (= :ofb.shapes/invalid-argument
+           (refusal #(mv2/read-document "(shapes (NodeShape (iri \"https://ex.org/S\") (message \"hi\")))" nil))))
+    (is (= :no-refusal (refusal #(mv2/read-document "(shapes (NodeShape (iri \"https://ex.org/S\") (message \"hi\")))" {:sugar? true}))))))
+
+(deftest sparql-6
+  (testing "§6.3 the algebra example is a canonical term; ?n sugar gives the same term"
+    (let [canonical "(project ((var \"n\"))
+                       (filter (= (lang (var \"n\")) (lit \"en\" (iri \"http://www.w3.org/2001/XMLSchema#string\")))
+                         (bgp (triple (var \"p\") (iri \"http://xmlns.com/foaf/0.1/name\") (var \"n\")))))"
+          sugared "(project (?n) (filter (= (lang ?n) (lit \"en\" :xsd/string)) (bgp (triple ?p (iri \"http://xmlns.com/foaf/0.1/name\") ?n))))"]
+      (is (= (sf/print-term (first (sf/read-terms canonical {:canonical? true})))
+             (sf/print-term (first (sf/read-terms sugared)))))))
+  (testing "§6.2 variables are not alpha-normalized"
+    (is (not= (sf/print-term (first (sf/read-terms "(bgp (triple ?a ?p ?b))")))
+              (sf/print-term (first (sf/read-terms "(bgp (triple ?x ?p ?b))")))))))
+
+(deftest documents
+  (testing "a document holds at most one (Ontology …) (README Q1)"
+    (is (= :ofb.mv2/multiple-ontologies (refusal #(mv2/read-document "(Ontology) (Ontology)" nil)))))
+  (testing "unknown top-level forms are refused"
+    (is (= :ofb.mv2/unexpected-top-level (refusal #(mv2/read-document "(mithril/ontology :id \"x\")" {:sugar? true}))))))

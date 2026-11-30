@@ -1,0 +1,303 @@
+(ns ofb.harness
+  "Scoring harness skeleton (README §Harness I/O): tasks, prompts, checkers,
+  scores, the checker-feedback loop and run records.
+
+  No model is called here. A run takes a `model-fn`:
+
+    (fn [{:keys [messages temperature]}]
+      {:text \"…\" :tokens-in n :tokens-out n
+       :model {:id \"…\" :version \"…\" :provider \"…\"}})
+
+  so Phase 1 plugs in API clients without touching scoring. The gold answer
+  is never part of a prompt or of loop feedback; feedback is the checker
+  output only (parse errors, SHACL report, inconsistency), as the plan says."
+  (:require [clojure.string :as str]
+            [rdf-canon.core :as rdf-canon]
+            [mithril.reason :as reason]
+            [mithril.shacl :as shacl]
+            [oak.semantic :as oak]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]
+            [ofb.model :as model]
+            [ofb.formats :as formats]))
+
+(def harness-version "ofb-harness/0.1")
+(def max-rounds 5)
+
+(defn digest [text] (str "sha256:" (rdf-canon/sha256-hex (str text))))
+
+;; ── tasks ────────────────────────────────────────────────────────────────────
+
+(def families {"T1" :generate "T2" :diff-edit "T3" :entailment "T4" :shacl-repair})
+
+(defn parse-term
+  "A canonical S-form term stored as a string in a task file."
+  [s]
+  (let [ts (sf/read-terms s)]
+    (when-not (= 1 (count ts)) (sf/refuse! :ofb.task/invalid-term "Expected exactly one term" {:text s}))
+    (first ts)))
+
+(defn check-task!
+  "Structural validation of one task map (JSON-decoded, keyword keys) against
+  schemas/task.schema.json's required fields; returns the task."
+  [t]
+  (doseq [k [:id :family :subject :instruction :expected]]
+    (when-not (contains? t k) (sf/refuse! :ofb.task/missing-field (str "Task lacks " (name k)) {:id (:id t)})))
+  (when-not (contains? families (:family t))
+    (sf/refuse! :ofb.task/unknown-family (str "Unknown family " (:family t)) {:id (:id t)}))
+  (case (:family t)
+    "T1" (doseq [a (get-in t [:expected :axioms])] (parse-term a))
+    "T2" (doseq [a (concat (get-in t [:expected :add]) (get-in t [:expected :remove]))] (parse-term a))
+    "T3" (do (parse-term (get-in t [:input :query])) (boolean? (get-in t [:expected :entailed])))
+    "T4" (when-not (string? (get-in t [:input :data-nquads]))
+           (sf/refuse! :ofb.task/missing-field "T4 needs input.data-nquads" {:id (:id t)})))
+  t)
+
+;; ── reasoning and validation (checkers) ──────────────────────────────────────
+
+(defn rl-entailed?
+  "Is every triple of T(query axiom) in the OWL 2 RL closure of the ontology?
+  (vendored oak.semantic/entail, the engine mithril.reason runs). Returns
+  `{:entailed? bool :consistent? bool}`. RL is sound; for the T3 items the
+  gold set uses (atomic class / property assertions over RL axioms) it is
+  also complete. HermiT cross-checks are left to Phase 1 (README)."
+  [m query]
+  (let [onto (owl/->rdf {:iri (:iri m) :axioms (:axioms m)})
+        q (owl/->rdf {:iri nil :axioms [query]})
+        rl (oak/entail :owl2-rl (set (reason/quads->triples "o" onto)))
+        graph (set (:graph rl))]
+    {:entailed? (every? #(contains? graph %) (reason/quads->triples "o" q))
+     :consistent? (:consistent? rl)}))
+
+(defn- shacl-term [{:keys [type value datatype language]}]
+  (case type
+    :iri value
+    :blank (str "_:" value)
+    :literal (cond-> {:literal value :datatype (if language r/rdf-lang-string (or datatype r/xsd-string))}
+               language (assoc :language language))))
+
+(defn- shacl-triples [qs]
+  (mapv (fn [{:keys [subject predicate object]}]
+          {:s (shacl-term subject) :p (shacl-term predicate) :o (shacl-term object)})
+        qs))
+
+(defn shacl-validate
+  "SHACL Core (src/mithril/shacl.cljk) of `data` against the shapes in the
+  model's residual, over data ∪ T(ontology) so sh:class follows the
+  ontology's rdfs:subClassOf edges. Returns the W3C-shaped report as data."
+  [m data-qs]
+  (let [shapes (shacl/compile-shapes (shacl-triples (:residual m)))
+        onto (owl/->rdf {:iri (:iri m) :axioms (:axioms m)})
+        result (shacl/validate shapes (shacl-triples (concat data-qs onto)))]
+    {:conforms (:conforms result)
+     :results (mapv #(select-keys % [:focus-node :result-path :value :source-constraint-component :result-message])
+                    (:results result))}))
+
+;; ── prompts ──────────────────────────────────────────────────────────────────
+
+(def family-instructions
+  {"T1" "Write the ontology fragment that states exactly the requirements below. Output only the fragment."
+   "T2" "Apply the change below to the ontology and output the complete edited ontology. Change nothing else."
+   "T3" "Decide whether the ontology entails the query axiom. Answer on the first line with ENTAILED or NOT-ENTAILED, then give the reason."
+   "T4" "The data below violates the shapes. Output the complete repaired data graph so that it conforms, changing as little as possible."})
+
+(defn data-model
+  "A T4 data graph as a model. It carries `<O>/data` as its ontology IRI so
+  that M-v1 (which needs a mithril.fund ontology IRI) can render it; the
+  header triple is ignored when changes are counted."
+  [gold nquads]
+  (let [m (model/from-rdf (r/parse-nquads nquads))]
+    (assoc m :iri (str (:iri gold) "/data"))))
+
+(defn render-input
+  "The task's inputs rendered in the condition's format."
+  [task condition-id gold opts]
+  (let [{:keys [write]} (formats/converter condition-id)
+        fam (:family task)]
+    (case fam
+      "T1" nil
+      ("T2" "T3") (cond-> {:ontology (write gold opts)}
+                    (= "T3" fam) (assoc :query (write (model/make nil [(parse-term (get-in task [:input :query]))] []) opts)))
+      "T4" {:shapes (write (model/make (:iri gold) [] (:residual gold)) opts)
+            :data (write (data-model gold (get-in task [:input :data-nquads])) opts)})))
+
+(defn render-prompt
+  "`{:text … :digest …}` for one task × condition. `grammar` is the
+  condition's grammar summary text (conditions/<id>.grammar.md); token
+  matching across conditions is a Phase 1 preparation step (README)."
+  [task condition-id gold grammar opts]
+  (let [inputs (render-input task condition-id gold opts)
+        text (str/join "\n\n"
+                       (remove nil?
+                               [(str "# Task (" (:family task) ")\n" (family-instructions (:family task)))
+                                (str "# Format: " condition-id "\n" grammar)
+                                (str "# Requirements\n" (:instruction task))
+                                (when inputs
+                                  (str/join "\n\n" (for [[k v] (sort-by key inputs)]
+                                                     (str "# " (str/capitalize (name k)) "\n" v))))
+                                "# Output\nReply with the output only, in the format above, with no explanation unless the task asks for one."]))]
+    {:text text :digest (digest text)}))
+
+;; ── checking and scoring ─────────────────────────────────────────────────────
+
+(defn check
+  "Parse one output under the condition and run the task's checker.
+  `{:parsed? bool :error {:code :message}? :model m? :answer? :feedback str}`
+  The feedback is what the loop returns to the agent."
+  [task condition-id gold output opts]
+  (if (= "T3" (:family task))
+    (let [first-line (str/upper-case (str/trim (first (str/split-lines (str output " ")))))]
+      (cond
+        (str/starts-with? first-line "NOT-ENTAILED") {:parsed? true :answer false :feedback ""}
+        (str/starts-with? first-line "ENTAILED") {:parsed? true :answer true :feedback ""}
+        :else {:parsed? false :error {:code "ofb.harness/unparsed-answer" :message "First line must be ENTAILED or NOT-ENTAILED"}
+               :feedback "The first line must be ENTAILED or NOT-ENTAILED."}))
+    (try
+      (let [m ((:read (formats/converter condition-id)) output opts)]
+        (if (= "T4" (:family task))
+          (let [report (try (shacl-validate gold (model/rdf-view m))
+                            (catch :default e {:conforms false :results [] :error (ex-message e)}))]
+            {:parsed? true :model m :report report
+             :feedback (if (:conforms report) ""
+                           (str "SHACL validation failed:\n"
+                                (str/join "\n" (map #(str "- focus " (:focus-node %) " path " (:result-path %)
+                                                          " " (:source-constraint-component %)
+                                                          (when (:result-message %) (str ": " (:result-message %))))
+                                                    (:results report)))))})
+          {:parsed? true :model m :feedback ""}))
+      (catch :default e
+        (let [code (sf/error-code e)]
+          {:parsed? false
+           :error {:code (if code (subs (str code) 1) "ofb.harness/reader-crash") :message (ex-message e)}
+           :feedback (str "The output was refused by the " condition-id " reader: "
+                          (when code (str code " ")) (ex-message e))})))))
+
+(defn- prf [expected actual]
+  (let [e (set expected) a (set actual)
+        tp (count (filter e a))
+        p (if (seq a) (/ tp (count a)) (if (seq e) 0 1))
+        rc (if (seq e) (/ tp (count e)) 1)]
+    {:precision p :recall rc :f1 (if (pos? (+ p rc)) (/ (* 2 p rc) (+ p rc)) 0)}))
+
+(defn- skeleton
+  "An axiom with every IRI (or every literal) masked, for error classes."
+  [s what]
+  (case what
+    :iri (str/replace s #"\(iri \"[^\"]*\"\)" "(iri ?)")
+    :literal (str/replace s #"\(lit \"(?:[^\"\\\\]|\\\\.)*\" \([a-z]+ \"[^\"]*\"\)\)" "(lit ?)")))
+
+(defn classify-errors
+  "The plan's error classes over an axiom diff: :iri (an extra axiom matches
+  a missing one with IRIs masked), :literal (matches with literals masked),
+  :axiom (unpaired excess or deficit)."
+  [{:keys [missing-axioms extra-axioms]}]
+  (let [pair (fn [what extra missing]
+               (reduce (fn [[n ms] x]
+                         (if-let [m (first (filter #(= (skeleton % what) (skeleton x what)) ms))]
+                           [(inc n) (vec (remove #{m} ms))] [n ms]))
+                       [0 missing] extra))
+        [lit-n missing'] (pair :literal extra-axioms missing-axioms)
+        extra' (drop lit-n extra-axioms)
+        [iri-n missing''] (pair :iri extra' missing')]
+    {:literal lit-n :iri iri-n
+     :axiom (+ (count missing'') (max 0 (- (count extra') iri-n)))}))
+
+(defn applicable?
+  "False when the task declares the condition out of scope (plan: 対象外,
+  counted apart from wrong answers)."
+  [task condition-id]
+  (not (contains? (set (map name (keys (:out_of_scope task)))) condition-id)))
+
+(defn score
+  "Family-specific scores for a checked output. Expected models are first
+  restricted to what the condition can express (its converter's :scope)."
+  [task condition-id gold checked]
+  (let [fam (:family task)
+        scoped (fn [m] (:model ((:scope (formats/converter condition-id)) m)))]
+    (if-not (:parsed? checked)
+      {:syntax-ok false :correct false :error-class {:syntax 1}}
+      (case fam
+        "T1" (let [expected (scoped (model/make (:iri gold) (map parse-term (get-in task [:expected :axioms])) []))
+                   actual (model/ontology-only (:model checked))
+                   e (map sf/print-term (:axioms (model/normalize expected)))
+                   a (map sf/print-term (:axioms (model/normalize actual)))
+                   d (model/diff expected (assoc actual :iri (:iri expected)))]
+               (merge {:syntax-ok true :correct (= (set e) (set a))
+                       :error-class (classify-errors d)}
+                      (prf e a)))
+        "T2" (let [rm (set (map (comp sf/print-term owl/canonical-expr parse-term) (get-in task [:expected :remove])))
+                   add (map parse-term (get-in task [:expected :add]))
+                   base (scoped gold)
+                   target (scoped (model/make (:iri base)
+                                              (concat (remove #(contains? rm (sf/print-term %)) (:axioms base)) add)
+                                              (:residual base)))
+                   actual (model/normalize (:model checked))
+                   untouched (remove #(contains? rm (sf/print-term %)) (:axioms base))
+                   kept (set (map sf/print-term (:axioms actual)))
+                   d (model/diff target actual)]
+               {:syntax-ok true
+                :correct (model/same? target actual)
+                :locality (if (seq untouched)
+                            (/ (count (filter #(contains? kept (sf/print-term %)) untouched)) (count untouched))
+                            1)
+                :identity-match (= (:graph-digest (model/identity-of target)) (:graph-digest (model/identity-of actual)))
+                :error-class (classify-errors d)})
+        "T3" (let [ok (= (:answer checked) (get-in task [:expected :entailed]))]
+               {:syntax-ok true :correct ok :error-class (if ok {} {:inference 1})})
+        "T4" (let [input (set (r/parse-nquads (get-in task [:input :data-nquads])))
+                   header? #(and (= r/rdf-type (:value (:predicate %))) (= (str r/owl "Ontology") (:value (:object %))))
+                   out (set (remove header? (r/statements (model/rdf-view (:model checked)))))
+                   changes (+ (count (remove input out)) (count (remove out input)))
+                   minimal (get-in task [:expected :min-changes])
+                   conforms (get-in checked [:report :conforms])]
+               {:syntax-ok true :conforms (boolean conforms) :changes changes :min-changes minimal
+                :correct (boolean (and conforms (<= changes minimal)))})))))
+
+;; ── the loop and run records (schemas/run-record.schema.json) ────────────────
+
+(declare run*)
+
+(defn run
+  "Run one task × condition with `model-fn`. `loop?` false = one shot.
+  Returns the run records, one per round."
+  [{:keys [task condition-id gold grammar opts model-fn temperature loop? run-id] :as args}]
+  (if-not (applicable? task condition-id)
+    [{:run-id run-id :harness-version harness-version :task-id (:id task) :family (:family task)
+      :condition-id condition-id :out-of-scope true
+      :out-of-scope-reason (get (:out_of_scope task) (keyword condition-id))}]
+    (run* args)))
+
+(defn- run*
+  [{:keys [task condition-id gold grammar opts model-fn temperature loop? run-id]}]
+  (let [prompt (render-prompt task condition-id gold grammar opts)
+        limit (if loop? max-rounds 1)]
+    (loop [round 1 messages [{:role "user" :content (:text prompt)}] records []]
+      (let [reply (model-fn {:messages messages :temperature temperature})
+            checked (check task condition-id gold (:text reply) opts)
+            scores (score task condition-id gold checked)
+            m (:model checked)
+            ident (when m (model/identity-of m))
+            record {:run-id run-id :harness-version harness-version
+                    :task-id (:id task) :family (:family task) :condition-id condition-id
+                    :model (:model reply) :temperature temperature
+                    :loop {:enabled (boolean loop?) :round round :max-rounds limit}
+                    :prompt {:digest (:digest prompt) :tokens-in (:tokens-in reply)}
+                    :output {:digest (digest (:text reply)) :tokens-out (:tokens-out reply) :text (:text reply)}
+                    :checker {:parsed (:parsed? checked) :error (:error checked) :feedback (:feedback checked)}
+                    :parsed-canonical (when m {:graph-digest (:graph-digest ident) :dataset-cid (:dataset-cid ident)
+                                               :axioms (count (:axioms m)) :residual-quads (count (:residual m))})
+                    :scores scores}
+            records (conj records record)]
+        (if (or (:correct scores) (>= round limit) (str/blank? (:feedback checked)))
+          records
+          (recur (inc round)
+                 (conj messages {:role "assistant" :content (:text reply)}
+                       {:role "user" :content (str "Checker output:\n" (:feedback checked) "\nReply with the corrected output only.")})
+                 records))))))
+
+(defn ->json
+  "A run record as JSON, snake_case keys (schemas/run-record.schema.json)."
+  [record]
+  (js/JSON.stringify
+   (clj->js record :keyword-fn (fn [k] (str/replace (name k) "-" "_")))))

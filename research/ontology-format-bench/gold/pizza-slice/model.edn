@@ -1,0 +1,89 @@
+;; Canonical model: public subject "pizza-slice".
+;; A small hand-written slice in the style of the Manchester Pizza tutorial
+;; ontology (entity IRIs in its namespace, no axiom copied verbatim). The
+;; ontology IRI is a bench IRI under mithril.fund because the M-v1 compiler
+;; only admits mithril.fund ontology identifiers (README, M-v1 notes).
+;;
+;; Format-independent: OWL 2 structural axioms as canonical S-form terms read
+;; by the EDN reader (lists / symbols / strings / integers), plus the residual
+;; RDF (a SHACL shapes graph) as N-Quads lines. Loaded by ofb.model/from-gold.
+{:subject "pizza-slice"
+ :kind :public
+ :source "Hand-written slice modelled on the Pizza tutorial ontology (co-ode.org); bench-owned ontology IRI."
+ :ontology-iri "https://mithril.fund/research/ontology-format-bench/pizza-slice"
+ :axioms
+ [(Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Food")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#NamedPizza")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#VegetarianPizza")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaBase")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#ThinAndCrispyBase")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#DeepPanBase")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaTopping")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseTopping")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#MozzarellaTopping")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#TomatoTopping")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#MeatTopping")))
+  (Declaration (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#HamTopping")))
+  (Declaration (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasIngredient")))
+  (Declaration (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping")))
+  (Declaration (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#isToppingOf")))
+  (Declaration (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase")))
+  (Declaration (DataProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue")))
+  (Declaration (NamedIndividual (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMargherita")))
+  (Declaration (NamedIndividual (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMozzarella")))
+  
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Food")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaBase")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Food")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Food")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#ThinAndCrispyBase")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaBase")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#DeepPanBase")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaBase")))
+  (DisjointClasses (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#ThinAndCrispyBase")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#DeepPanBase")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaTopping")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#MozzarellaTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseTopping")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#TomatoTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaTopping")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#MeatTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaTopping")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#HamTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#MeatTopping")))
+  (DisjointClasses (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#MeatTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#TomatoTopping")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#NamedPizza")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza")))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#NamedPizza")))
+  
+  (SubObjectPropertyOf (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping")) (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasIngredient")))
+  (SubObjectPropertyOf (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase")) (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasIngredient")))
+  (TransitiveObjectProperty (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasIngredient")))
+  (InverseObjectProperties (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping")) (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#isToppingOf")))
+  (ObjectPropertyDomain (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza")))
+  (ObjectPropertyRange (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaTopping")))
+  (FunctionalObjectProperty (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase")))
+  (DataPropertyDomain (DataProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Food")))
+  (DataPropertyRange (DataProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue")) (Datatype (iri "http://www.w3.org/2001/XMLSchema#integer")))
+  (FunctionalDataProperty (DataProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue")))
+  
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza")) (ObjectSomeValuesFrom (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaBase"))))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita")) (ObjectSomeValuesFrom (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#MozzarellaTopping"))))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita")) (ObjectSomeValuesFrom (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#TomatoTopping"))))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita")) (ObjectAllValuesFrom (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping")) (ObjectUnionOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#MozzarellaTopping")) (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#TomatoTopping")))))
+  (SubClassOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita")) (ObjectMinCardinality 2 (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping"))))
+  (EquivalentClasses (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#VegetarianPizza")) (ObjectIntersectionOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza")) (ObjectAllValuesFrom (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping")) (ObjectComplementOf (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#MeatTopping"))))))
+  
+  (ClassAssertion (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita")) (NamedIndividual (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMargherita")))
+  (ClassAssertion (Class (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#MozzarellaTopping")) (NamedIndividual (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMozzarella")))
+  (ObjectPropertyAssertion (ObjectProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping")) (NamedIndividual (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMargherita")) (NamedIndividual (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMozzarella")))
+  (DataPropertyAssertion (DataProperty (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue")) (NamedIndividual (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMargherita")) (lit "263" (iri "http://www.w3.org/2001/XMLSchema#integer")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita") (lit "Margherita" (lang "it")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza") (lit "Pizza" (iri "http://www.w3.org/2001/XMLSchema#string")))]
+ :residual-nquads
+ ["<http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaShape> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> ."
+  "<http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaShape> <http://www.w3.org/ns/shacl#targetClass> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> ."
+  "<http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaShape> <http://www.w3.org/ns/shacl#property> _:base ."
+  "_:base <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#PropertyShape> ."
+  "_:base <http://www.w3.org/ns/shacl#path> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> ."
+  "_:base <http://www.w3.org/ns/shacl#class> <http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaBase> ."
+  "_:base <http://www.w3.org/ns/shacl#minCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+  "_:base <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+  "<http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaShape> <http://www.w3.org/ns/shacl#property> _:kcal ."
+  "_:kcal <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#PropertyShape> ."
+  "_:kcal <http://www.w3.org/ns/shacl#path> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> ."
+  "_:kcal <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#integer> ."
+  "_:kcal <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> ."]}

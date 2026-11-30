@@ -1,0 +1,103 @@
+{
+  "subject": "jev-decision-v2",
+  "schema": "../../schemas/task.schema.json",
+  "tasks": [
+    {
+      "id": "jev-decision-v2/T1/001",
+      "family": "T1",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "instruction": "Use these IRIs: the Mithril namespace is https://mithril.fund/ns/v1# (prefix mith:). Declare the classes mith:JevDecision and mith:SemanticDecision, with every JevDecision being a SemanticDecision.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"https://mithril.fund/ns/v1#JevDecision\")))",
+          "(Declaration (Class (iri \"https://mithril.fund/ns/v1#SemanticDecision\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/v1#JevDecision\")) (Class (iri \"https://mithril.fund/ns/v1#SemanticDecision\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "jev-decision-v2/T1/002",
+      "family": "T1",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "instruction": "Use these IRIs: the Mithril namespace is https://mithril.fund/ns/v1# (prefix mith:). Declare the class mith:JevRun and the object property mith:decidedIn, whose domain is mith:JevDecision and whose range is mith:JevRun.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"https://mithril.fund/ns/v1#JevRun\")))",
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/ns/v1#decidedIn\")))",
+          "(ObjectPropertyDomain (ObjectProperty (iri \"https://mithril.fund/ns/v1#decidedIn\")) (Class (iri \"https://mithril.fund/ns/v1#JevDecision\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/ns/v1#decidedIn\")) (Class (iri \"https://mithril.fund/ns/v1#JevRun\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "jev-decision-v2/T2/001",
+      "family": "T2",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "instruction": "Add a class mith:ReviewedJevDecision that is a subclass of mith:JevDecision.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (Class (iri \"https://mithril.fund/ns/v1#ReviewedJevDecision\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/v1#ReviewedJevDecision\")) (Class (iri \"https://mithril.fund/ns/v1#JevDecision\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "jev-decision-v2/T3/001",
+      "family": "T3",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "instruction": "Is every mith:JevDecision a mith:SemanticDecision?",
+      "input": {
+        "query": "(SubClassOf (Class (iri \"https://mithril.fund/ns/v1#JevDecision\")) (Class (iri \"https://mithril.fund/ns/v1#SemanticDecision\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic)"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "jev-decision-v2/T3/002",
+      "family": "T3",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "instruction": "Is every mith:SemanticDecision a mith:JevDecision?",
+      "input": {
+        "query": "(SubClassOf (Class (iri \"https://mithril.fund/ns/v1#SemanticDecision\")) (Class (iri \"https://mithril.fund/ns/v1#JevDecision\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic)"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "jev-decision-v2/T4/001",
+      "family": "T4",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "instruction": "Repair the data so that it conforms to the shapes. Use \"model-1\" for any value you must add.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#d1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/v1#JevDecision> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#step> \"3\"^^<http://www.w3.org/2001/XMLSchema#string> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#confidence> \"80\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#runId> \"runId-1\"^^<http://www.w3.org/2001/XMLSchema#string> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#stateDigest> \"stateDigest-1\"^^<http://www.w3.org/2001/XMLSchema#string> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#decisionStateDigest> \"decisionStateDigest-1\"^^<http://www.w3.org/2001/XMLSchema#string> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#domainGraphDigest> \"domainGraphDigest-1\"^^<http://www.w3.org/2001/XMLSchema#string> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#domainOntologyDigest> \"domainOntologyDigest-1\"^^<http://www.w3.org/2001/XMLSchema#string> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#modelResultDigest> \"modelResultDigest-1\"^^<http://www.w3.org/2001/XMLSchema#string> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#selectedAction> \"selectedAction-1\"^^<http://www.w3.org/2001/XMLSchema#string> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#effectId> \"effectId-1\"^^<http://www.w3.org/2001/XMLSchema#string> .\n<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#requestId> \"requestId-1\"^^<http://www.w3.org/2001/XMLSchema#string> .\n"
+      },
+      "expected": {
+        "min-changes": 3,
+        "violations": [
+          "sh:DatatypeConstraintComponent on mith:step",
+          "sh:MinCountConstraintComponent on mith:modelId"
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+(ns ofb.harness-test
+  "Harness skeleton: task files, machine-checked gold answers, and an
+  end-to-end oracle run over every task × Phase 1 condition (proves the
+  prompt → output → reader → scorer plumbing for all seven formats without a
+  model API)."
+  (:require [cljs.test :refer [deftest is testing]]
+            [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.model :as model]
+            [ofb.formats :as formats]
+            [ofb.harness :as h]
+            [ofb.test-util :as u :refer [refusal]]))
+
+(def reference-repairs
+  "A minimal repair for each T4 item, as N-Quads lines to remove / add."
+  {"pizza-slice/T4/001" {:remove ["<https://example.org/bench/data#p1> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b2> ."]
+                         :add []}
+   "pizza-slice/T4/002" {:remove ["<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"263\"^^<http://www.w3.org/2001/XMLSchema#string> ."]
+                         :add ["<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"263\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+                               "<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b3> ."]}
+   "jev-decision-v2/T4/001" {:remove ["<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#step> \"3\"^^<http://www.w3.org/2001/XMLSchema#string> ."]
+                             :add ["<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#step> \"3\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+                                   "<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#modelId> \"model-1\" ."]}})
+
+(defn- repaired-nquads [task]
+  (let [{:keys [remove add]} (reference-repairs (:id task))
+        lines (str/split-lines (get-in task [:input :data-nquads]))]
+    (str (str/join "\n" (concat (clojure.core/remove (set remove) lines) add)) "\n")))
+
+(deftest task-files
+  (doseq [{:keys [subject]} u/subjects
+          t (u/tasks subject)]
+    (is (= :no-refusal (refusal #(h/check-task! t))) (:id t)))
+  (testing "Phase 0 gold covers T1–T4 for both subjects"
+    (doseq [{:keys [subject]} u/subjects]
+      (is (= #{"T1" "T2" "T3" "T4"} (set (map :family (u/tasks subject)))) subject))))
+
+(deftest t3-answers-are-machine-checked
+  (doseq [{:keys [subject]} u/subjects
+          t (filter #(= "T3" (:family %)) (u/tasks subject))]
+    (let [{:keys [entailed? consistent?]} (h/rl-entailed? (u/gold subject) (h/parse-term (get-in t [:input :query])))]
+      (is consistent? (:id t))
+      (is (= (get-in t [:expected :entailed]) entailed?) (:id t)))))
+
+(deftest t4-inputs-violate-and-reference-repairs-conform
+  (doseq [{:keys [subject]} u/subjects
+          t (filter #(= "T4" (:family %)) (u/tasks subject))]
+    (let [g (u/gold subject)
+          before (h/shacl-validate g (r/parse-nquads (get-in t [:input :data-nquads])))
+          after (h/shacl-validate g (r/parse-nquads (repaired-nquads t)))
+          {:keys [remove add]} (reference-repairs (:id t))]
+      (is (false? (:conforms before)) (:id t))
+      (is (= (count (get-in t [:expected :violations])) (count (:results before))) (:id t))
+      (is (true? (:conforms after)) (pr-str (:id t) (:results after)))
+      (is (= (get-in t [:expected :min-changes]) (+ (count remove) (count add))) (:id t)))))
+
+(defn- oracle
+  "A model-fn that answers correctly in the condition's format (round 1),
+  or garbage first when `stumble?`."
+  [task condition-id gold opts stumble?]
+  (let [calls (atom 0)
+        {:keys [write]} (formats/converter condition-id)
+        answer (case (:family task)
+                 "T1" (write (model/make (:iri gold) (map h/parse-term (get-in task [:expected :axioms])) []) opts)
+                 "T2" (let [rm (set (map (comp sf/print-term h/parse-term) (get-in task [:expected :remove])))
+                            base (model/normalize gold)]
+                        (write (model/make (:iri base)
+                                           (concat (remove #(contains? rm (sf/print-term %)) (:axioms base))
+                                                   (map h/parse-term (get-in task [:expected :add])))
+                                           (:residual base))
+                               opts))
+                 "T3" (if (get-in task [:expected :entailed]) "ENTAILED\nbecause …" "NOT-ENTAILED\nbecause …")
+                 "T4" (write (h/data-model gold (repaired-nquads task)) opts))]
+    (fn [_]
+      (swap! calls inc)
+      {:text (if (and stumble? (= 1 @calls)) "this is ( not valid" answer)
+       :tokens-in 100 :tokens-out 50
+       :model {:id "oracle" :version "test" :provider "bench"}})))
+
+(deftest oracle-end-to-end
+  (doseq [{:keys [subject opts]} u/subjects
+          t (u/tasks subject)
+          cid formats/phase-1-ids]
+    (let [g (u/gold subject)
+          records (h/run {:task t :condition-id cid :gold g :grammar "(grammar summary)" :opts opts
+                          :model-fn (oracle t cid g opts false) :temperature 0 :loop? false :run-id "test"})
+          rec (last records)]
+      (if (h/applicable? t cid)
+        (do (is (= 1 (count records)) (str (:id t) " " cid))
+            (is (true? (get-in rec [:scores :correct])) (pr-str (:id t) cid (:scores rec) (:checker rec))))
+        (is (true? (:out-of-scope rec)) (str (:id t) " " cid))))))
+
+(deftest loop-feeds-back-checker-output
+  (let [{:keys [subject opts]} (first u/subjects)
+        g (u/gold subject)]
+    (doseq [cid formats/phase-1-ids
+            t (filter #(#{"pizza-slice/T1/001" "pizza-slice/T4/002"} (:id %)) (u/tasks subject))
+            :when (h/applicable? t cid)]
+      (let [records (h/run {:task t :condition-id cid :gold g :grammar "" :opts opts
+                            :model-fn (oracle t cid g opts true) :temperature 0 :loop? true :run-id "loop"})]
+        (is (= 2 (count records)) (str (:id t) " " cid))
+        (is (false? (get-in (first records) [:checker :parsed])) cid)
+        (is (seq (get-in (first records) [:checker :feedback])) cid)
+        (is (true? (get-in (last records) [:scores :correct])) (str (:id t) " " cid))))))
+
+(deftest prompts-and-records
+  (let [{:keys [subject opts]} (first u/subjects)
+        g (u/gold subject)
+        t (first (filter #(= "T2" (:family %)) (u/tasks subject)))
+        p1 (h/render-prompt t "turtle" g "G" opts)
+        p2 (h/render-prompt t "turtle" g "G" opts)]
+    (testing "prompt digests are deterministic and differ by condition"
+      (is (= (:digest p1) (:digest p2)))
+      (is (not= (:digest p1) (:digest (h/render-prompt t "m-v2s" g "G" opts)))))
+    (testing "the expected edit is not in the prompt"
+      (is (not (str/includes? (:text p1) "pizza:Food ."))))
+    (testing "a run record has the run-record.schema.json required fields"
+      (let [rec (first (h/run {:task t :condition-id "turtle" :gold g :grammar "G" :opts opts
+                               :model-fn (oracle t "turtle" g opts false) :temperature 0 :loop? false :run-id "r1"}))
+            json (js->clj (js/JSON.parse (h/->json rec)))]
+        (doseq [k ["run_id" "harness_version" "task_id" "family" "condition_id" "model" "temperature"
+                   "loop" "prompt" "output" "checker" "parsed_canonical" "scores"]]
+          (is (contains? json k) k))
+        (is (str/starts-with? (get-in json ["prompt" "digest"]) "sha256:"))
+        (is (str/starts-with? (get-in json ["parsed_canonical" "dataset_cid"]) "b"))))))
+
+(deftest error-classes
+  (testing "IRI and literal mix-ups are told apart from missing / extra axioms"
+    (is (= {:literal 0 :iri 1 :axiom 0}
+           (h/classify-errors {:missing-axioms ["(SubClassOf (Class (iri \"https://ex.org/A\")) (Class (iri \"https://ex.org/B\")))"]
+                               :extra-axioms ["(SubClassOf (Class (iri \"https://ex.org/A\")) (Class (iri \"https://ex.org/Bee\")))"]})))
+    (is (= {:literal 1 :iri 0 :axiom 1}
+           (h/classify-errors {:missing-axioms ["(DataPropertyAssertion (DataProperty (iri \"https://ex.org/p\")) (NamedIndividual (iri \"https://ex.org/i\")) (lit \"1\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"
+                                                "(Declaration (Class (iri \"https://ex.org/A\")))"]
+                               :extra-axioms ["(DataPropertyAssertion (DataProperty (iri \"https://ex.org/p\")) (NamedIndividual (iri \"https://ex.org/i\")) (lit \"1\" (iri \"http://www.w3.org/2001/XMLSchema#string\")))"]})))))

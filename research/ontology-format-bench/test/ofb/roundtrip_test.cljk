@@ -1,0 +1,127 @@
+(ns ofb.roundtrip-test
+  "canonical → format → canonical for every registered converter and every
+  gold subject (isomorphism of the RDF view modulo blank nodes, and equality
+  of the canonical axiom set), plus reader refusals and cross-format checks."
+  (:require [cljs.test :refer [deftest is testing]]
+            [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.model :as model]
+            [ofb.formats :as formats]
+            [ofb.mv1 :as mv1]
+            [ofb.turtle :as ttl]
+            [ofb.ofn :as ofn]
+            [ofb.jsonld :as jsonld]
+            [ofb.datalog :as dl]
+            [ofb.mv2 :as mv2]
+            [ofb.test-util :as u :refer [refusal]]))
+
+(def declared-out-of-scope
+  "What each condition cannot express, per subject (README, conditions/*.json).
+  Values are the heads of the out-of-scope axioms, or a residual-quad count."
+  {"pizza-slice" {"owl-functional" {:residual-quads 13}
+                  "datalog" {:residual-quads 13
+                             :axioms ["DataPropertyRange" "EquivalentClasses" "FunctionalDataProperty"
+                                      "FunctionalObjectProperty" "SubClassOf" "SubClassOf" "SubClassOf"
+                                      "SubClassOf" "SubClassOf"]}}
+   "jev-decision-v2" {"owl-functional" {:residual-quads 74}
+                      "datalog" {:residual-quads 74 :axioms []}}})
+
+(deftest phase-1-registry
+  (is (= (set formats/phase-1-ids) (set (keys @formats/registry)))))
+
+(deftest roundtrips
+  (doseq [{:keys [subject opts]} u/subjects
+          id formats/phase-1-ids]
+    (testing (str subject " × " id)
+      (let [g (u/gold subject)
+            {:keys [ok? diff out-of-scope]} (formats/roundtrip id g opts)
+            expected-out (get-in declared-out-of-scope [subject id] {:residual-quads 0 :axioms []})]
+        (is ok? (pr-str diff))
+        (is (= (:residual-quads expected-out 0) (count (filter #(= :residual-quad (:kind %)) out-of-scope))))
+        (is (= (sort (or (:axioms expected-out) []))
+               (sort (map #(str (sf/head (first (sf/read-terms (:axiom %)))))
+                          (filter #(= :axiom (:kind %)) out-of-scope)))))))))
+
+(deftest gold-is-format-independent
+  (testing "every condition's rendering of the gold reads back to the same identity"
+    (doseq [{:keys [subject opts]} u/subjects
+            id ["turtle" "jsonld" "m-v1" "m-v2c" "m-v2s"]]
+      (let [g (u/gold subject)
+            {:keys [actual]} (formats/roundtrip id g opts)]
+        (is (= (model/identity-of g) (model/identity-of actual)) (str subject " " id))))))
+
+(deftest internal-gold-is-the-m-v1-meaning
+  (testing "gold/jev-decision-v2/model.edn equals ontology/jev-decision-v2.mith read through the M-v1 compiler path"
+    (let [fs (js/require "fs")
+          source (mv1/read-model (str (.readFileSync fs "ontology/jev-decision-v2.mith")))]
+      (is (model/same? (u/gold "jev-decision-v2") source))
+      (is (= (:axioms (u/gold "jev-decision-v2")) (:axioms source))))))
+
+(deftest reader-refusals
+  (testing "Turtle"
+    (is (= :ofb.turtle/syntax (refusal #(ttl/parse "<https://ex.org/a> <https://ex.org/p> ."))))
+    (is (= :ofb.turtle/unknown-prefix (refusal #(ttl/parse "ex:a ex:p ex:b .")))))
+  (testing "OWL Functional"
+    (is (= :ofb.ofn/unknown-prefix (refusal #(ofn/parse "Ontology(SubClassOf(ex:A ex:B))"))))
+    (is (= :ofb.ofn/syntax (refusal #(ofn/parse "Ontology(SubClassOf(<https://ex.org/A> <https://ex.org/B>)"))))
+    (is (= :ofb.ofn/unsupported (refusal #(ofn/parse "Ontology(HasKey(<https://ex.org/A> () ()))")))))
+  (testing "JSON-LD"
+    (is (= :ofb.jsonld/syntax (refusal #(jsonld/parse "{\"@id\": "))))
+    (is (not= :no-refusal (refusal #(jsonld/parse "{\"@context\": \"https://remote.example/ctx\", \"@id\": \"https://ex.org/a\"}")))))
+  (testing "Datalog"
+    (is (= :ofb.datalog/undeclared-predicate (refusal #(dl/parse ".prefix ex <https://ex.org/>\nex:B(X) :- ex:A(X)."))))
+    (is (= :ofb.datalog/outside-dlp
+           (refusal #(dl/parse ".prefix ex <https://ex.org/>\n.decl ex:A(x)\n.decl ex:B(x)\n.decl ex:p(x, y)\nex:B(X) :- ex:p(X, Y), ex:p(Y, X)."))))
+    (is (= :ofb.datalog/unsafe-rule
+           (refusal #(dl/parse ".prefix ex <https://ex.org/>\n.decl ex:A(x)\n.decl ex:p(x, y)\nex:p(X, Z) :- ex:A(X).")))))
+  (testing "M-v1 keeps the form reader's own refusal names"
+    (is (= :mithril.form/unknown-tag
+           (refusal #(mv1/read-model "(mithril/ontology :id \"https://mithril.fund/x\" :profile [\"https://www.w3.org/TR/rdf11-concepts/\" \"https://www.w3.org/TR/owl2-profiles/#OWL_2_RL\" \"https://www.w3.org/TR/shacl/\"] :graph [(owl/klass :id \"https://ex.org/A\")])")))))
+  (testing "M-v1 writer refuses what M-v1 cannot express"
+    (is (= :ofb.mv1/inexpressible (refusal #(mv1/write (model/make "https://ex.org/onto" [] [])))))))
+
+(def ttl-snippet
+  "@prefix ex: <https://ex.org/> .
+   @prefix owl: <http://www.w3.org/2002/07/owl#> .
+   @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+   ex:o a owl:Ontology .
+   ex:A a owl:Class . ex:B a owl:Class . ex:C a owl:Class .
+   ex:p a owl:ObjectProperty .
+   ex:A rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:p ; owl:someValuesFrom ex:B ] ,
+                        [ a owl:Class ; owl:unionOf ( ex:B ex:C ) ] .
+   ex:A rdfs:label \"A\"@en .")
+
+(def ofn-snippet
+  "Prefix(ex:=<https://ex.org/>)
+   Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+   Ontology(<https://ex.org/o>
+     Declaration(Class(ex:A)) Declaration(Class(ex:B)) Declaration(Class(ex:C))
+     Declaration(ObjectProperty(ex:p))
+     SubClassOf(ex:A ObjectSomeValuesFrom(ex:p ex:B))
+     SubClassOf(ex:A ObjectUnionOf(ex:C ex:B))
+     AnnotationAssertion(rdfs:label ex:A \"A\"@en))")
+
+(def mv2s-snippet
+  "(Ontology (iri \"https://ex.org/o\")
+     (Declaration (Class :ex/A)) (Declaration (Class :ex/B)) (Declaration (Class :ex/C))
+     (Declaration (ObjectProperty :ex/p))
+     (SubClassOf (Class :ex/A) (ObjectSomeValuesFrom (ObjectProperty :ex/p) (Class :ex/B)))
+     (SubClassOf (Class :ex/A) (ObjectUnionOf (Class :ex/B) (Class :ex/C)))
+     (AnnotationAssertion (AnnotationProperty :rdfs/label) :ex/A (lit \"A\" (lang \"en\"))))")
+
+(deftest cross-format
+  (testing "hand-written Turtle, OFN and M-v2s spellings of one ontology give one canonical model"
+    (let [a (model/from-rdf (ttl/parse ttl-snippet))
+          b (let [{:keys [iri axioms]} (ofn/parse ofn-snippet)] (model/make iri axioms []))
+          c (mv2/read-document mv2s-snippet {:sugar? true :prefixes {"ex" "https://ex.org/"}})]
+      (is (= 7 (count (:axioms a))))
+      (is (empty? (:residual a)))
+      (is (model/same? a b))
+      (is (model/same? a c))
+      (is (= (:axioms a) (:axioms b) (:axioms c)))))
+  (testing "Turtle collections, long strings, numbers and booleans"
+    (let [qs (ttl/parse "@prefix ex: <https://ex.org/> . ex:a ex:p (1 2.5 3e1 true) ; ex:q \"\"\"multi\nline\"\"\" , 'single' .")]
+      (is (= 10 (count qs)))
+      (is (some #(= "2.5" (:value (:object %))) qs))
+      (is (some #(= "multi\nline" (:value (:object %))) qs)))))
