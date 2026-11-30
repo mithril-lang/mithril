@@ -99,7 +99,7 @@ Class: ex:A
     (is (= :ofb.edn/unknown-key (refusal #(edn/parse "{:axiom []}"))))
     (is (= :ofb.edn/unknown-prefix (refusal #(edn/parse "{:axioms [[:Declaration [:Class \"zz:A\"]]]}"))))
     (is (= :ofb.edn/not-absolute-iri (refusal #(edn/parse "{:axioms [[:Declaration [:Class \"A\"]]]}"))))
-    (is (= :ofb.edn/malformed-literal (refusal #(edn/parse "{:axioms [[:DataHasValue [:DataProperty \"ex:d\"] {:value 5}]]}")))))
+    (is (= :ofb.edn/malformed-literal (refusal #(edn/parse "{:axioms [[:DataHasValue [:DataProperty \"https://ex.org/d\"] {:value 5}]]}")))))
   (testing "RDF/XML"
     (is (= :ofb.rdfxml/syntax (refusal #(rdfxml/parse "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description>"))))
     (is (= :ofb.rdfxml/unsupported
