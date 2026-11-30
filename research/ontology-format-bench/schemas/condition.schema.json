@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mithril.fund/research/ontology-format-bench/schemas/condition.schema.json",
+  "title": "Ontology-format bench condition",
+  "description": "conditions/<id>.json. One representation format under test. The converter with the same id in ofb.formats implements canonical → format (prompt rendering) and format → canonical (scoring).",
+  "type": "object",
+  "required": ["id", "name", "phase", "converter", "covers", "reader", "families"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "name": {"type": "string"},
+    "phase": {"enum": [1, 2]},
+    "converter": {"type": "string", "description": "ofb.formats registry id."},
+    "media_type": {"type": "string"},
+    "spec": {"type": "array", "items": {"type": "string"}, "description": "Normative references for the format."},
+    "covers": {
+      "type": "object",
+      "required": ["ontology", "residual_rdf"],
+      "properties": {
+        "ontology": {"enum": ["full", "fragment", "dlp", "none"], "description": "How much of the OWL 2 bench fragment the format expresses."},
+        "residual_rdf": {"type": "boolean", "description": "Whether non-OWL RDF (SHACL shapes graphs, instance data) is expressible."}
+      }
+    },
+    "reader": {"type": "string", "description": "What parses model output (fail closed; refusal codes are recorded in run records)."},
+    "families": {"type": "object", "additionalProperties": {"enum": ["in-scope", "out-of-scope", "partial"]},
+                 "description": "T1…T7 → scope of the family in this condition."},
+    "out_of_scope": {"type": "array", "items": {"type": "string"}, "description": "Constructs the format cannot express (reported by the converter's :scope)."},
+    "prompt": {
+      "type": "object",
+      "properties": {
+        "grammar_summary": {"type": "string", "description": "Path of the grammar summary given in every prompt (token-matched across conditions before Phase 1)."},
+        "examples": {"type": "integer", "description": "Number of worked examples in the prompt (plan: 2 for every condition)."},
+        "prefixes": {"type": "string", "description": "How subject namespaces are given (all conditions get the same table)."}
+      }
+    }
+  }
+}

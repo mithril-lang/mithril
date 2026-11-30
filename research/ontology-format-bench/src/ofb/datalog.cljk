@@ -1,0 +1,516 @@
+(ns ofb.datalog
+  "Datalog condition: an OWL 2 ontology written as Horn clauses in the
+  Description Logic Programs style (Grosof et al. 2003; the OWL 2 RL rule
+  reading), with a Soufflé-like surface:
+
+      .prefix pizza <http://www.co-ode.org/ontologies/pizza/pizza.owl#>
+      .ontology <https://…/pizza-slice>
+      .decl pizza:Pizza(x)                                  // class
+      .decl pizza:hasTopping(x, y)                          // object property
+      .decl pizza:hasCalorificContentValue(x, v: literal)   // data property
+      .decl rdfs:label(x, v: annotation)                    // annotation property
+      .individual pizza:exampleMargherita
+      .datatype xsd:integer
+      pizza:Food(X) :- pizza:Pizza(X).                      // SubClassOf
+      :- pizza:CheeseTopping(X), pizza:MeatTopping(X).      // DisjointClasses
+      pizza:Margherita(pizza:exampleMargherita).            // ClassAssertion
+
+  Variables start with an upper-case letter or `_` and contain no `:`.
+  Constants are IRIs (`<…>` or prefixed names) and literals (`\"…\"`,
+  `\"…\"@en`, `\"…\"^^xsd:integer`).
+
+  Scope (README, Datalog section): only axioms with a one-clause Horn reading
+  are expressible. `dlp-normalize` first splits axioms that are conjunctions
+  of such readings (EquivalentClasses, intersections on the right, unions on
+  the left, inverse/equivalent properties, n-ary disjointness); what is left
+  outside the fragment (cardinalities, functional and inverse-functional
+  properties, existentials on the right, data ranges, nominals, equality) is
+  reported by `scope` and never written. Round trips are compared on
+  `(dlp-normalize gold)` restricted to the fragment."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]))
+
+(def owl-thing (str r/owl "Thing"))
+
+;; ── normalization and scope ──────────────────────────────────────────────────
+
+(defn- cls? [t] (= 'Class (sf/head t)))
+(defn- thing? [t] (and (cls? t) (= owl-thing (owl/entity-iri t))))
+(defn- named-op? [t] (= 'ObjectProperty (sf/head t)))
+
+(defn dlp-normalize
+  "Axiom → seq of axioms with the same models, each closer to one clause."
+  [ax]
+  (let [h (sf/head ax) a (vec (rest ax))]
+    (case h
+      EquivalentClasses (if (= 2 (count a))
+                          (mapcat dlp-normalize [(list 'SubClassOf (a 0) (a 1)) (list 'SubClassOf (a 1) (a 0))])
+                          [ax])
+      SubClassOf
+      (let [[x y] a]
+        (cond
+          (= 'ObjectIntersectionOf (sf/head y)) (mapcat #(dlp-normalize (list 'SubClassOf x %)) (rest y))
+          (= 'ObjectUnionOf (sf/head x)) (mapcat #(dlp-normalize (list 'SubClassOf % y)) (rest x))
+          (and (cls? x) (= 'ObjectComplementOf (sf/head y)) (cls? (second y)))
+          [(owl/canonical-expr (list 'DisjointClasses x (second y)))]
+          (and (= 'ObjectSomeValuesFrom (sf/head x)) (named-op? (second x)) (thing? (nth x 2)) (cls? y))
+          [(list 'ObjectPropertyDomain (second x) y)]
+          (and (thing? x) (= 'ObjectAllValuesFrom (sf/head y)) (named-op? (second y)) (cls? (nth y 2)))
+          [(list 'ObjectPropertyRange (second y) (nth y 2))]
+          :else [ax]))
+      DisjointClasses (for [[i x] (map-indexed vector a) y (drop (inc i) a)]
+                        (owl/canonical-expr (list 'DisjointClasses x y)))
+      InverseObjectProperties (mapcat dlp-normalize
+                                      [(list 'SubObjectPropertyOf (list 'ObjectInverseOf (a 0)) (a 1))
+                                       (list 'SubObjectPropertyOf (list 'ObjectInverseOf (a 1)) (a 0))])
+      EquivalentObjectProperties (if (= 2 (count a))
+                                   (mapcat dlp-normalize [(list 'SubObjectPropertyOf (a 0) (a 1))
+                                                          (list 'SubObjectPropertyOf (a 1) (a 0))])
+                                   [ax])
+      EquivalentDataProperties (if (= 2 (count a))
+                                 [(list 'SubDataPropertyOf (a 0) (a 1)) (list 'SubDataPropertyOf (a 1) (a 0))]
+                                 [ax])
+      SubObjectPropertyOf
+      (let [[x y] a]
+        (cond
+          (and (= 'ObjectPropertyChain (sf/head x)) (= 3 (count x))
+               (= y (second x)) (= y (nth x 2)) (named-op? y))
+          [(list 'TransitiveObjectProperty y)]
+          (and (= 'ObjectInverseOf (sf/head x)) (= y (second x)) (named-op? y))
+          [(list 'SymmetricObjectProperty y)]
+          (and (= 'ObjectInverseOf (sf/head x)) (= 'ObjectInverseOf (sf/head y)))
+          (dlp-normalize (list 'SubObjectPropertyOf (second x) (second y)))
+          :else [ax]))
+      [ax])))
+
+(defn- sub-ce? [t]
+  (case (sf/head t)
+    Class (not (thing? t))
+    ObjectIntersectionOf (every? #(and (not= 'ObjectIntersectionOf (sf/head %)) (sub-ce? %)) (rest t))
+    ObjectSomeValuesFrom (let [[_ p f] t]
+                           (and (or (named-op? p) (and (= 'ObjectInverseOf (sf/head p)) (named-op? (second p))))
+                                (cls? f)))
+    ObjectHasValue (and (named-op? (second t)) (= 'NamedIndividual (sf/head (nth t 2))))
+    DataHasValue true
+    false))
+
+(defn- sup-ce? [t]
+  (case (sf/head t)
+    Class (not (thing? t))
+    ObjectAllValuesFrom (and (named-op? (second t)) (cls? (nth t 2)) (not (thing? (nth t 2))))
+    ObjectHasValue (and (named-op? (second t)) (= 'NamedIndividual (sf/head (nth t 2))))
+    DataHasValue true
+    false))
+
+(defn expressible?
+  "True for an axiom (already dlp-normalized) with a one-clause reading."
+  [ax]
+  (let [h (sf/head ax) a (vec (rest ax))]
+    (case h
+      Declaration true
+      ClassAssertion (and (cls? (a 0)) (= 'NamedIndividual (sf/head (a 1))))
+      ObjectPropertyAssertion (and (named-op? (a 0)) (every? #(= 'NamedIndividual (sf/head %)) (rest a)))
+      DataPropertyAssertion (= 'NamedIndividual (sf/head (a 1)))
+      AnnotationAssertion true
+      SubClassOf (and (sub-ce? (a 0)) (sup-ce? (a 1)))
+      DisjointClasses (and (= 2 (count a)) (every? #(and (cls? %) (not (thing? %))) a))
+      SubObjectPropertyOf (and (named-op? (a 1))
+                               (or (named-op? (a 0))
+                                   (and (= 'ObjectInverseOf (sf/head (a 0))) (named-op? (second (a 0))))
+                                   (and (= 'ObjectPropertyChain (sf/head (a 0))) (every? named-op? (rest (a 0))))))
+      (TransitiveObjectProperty SymmetricObjectProperty AsymmetricObjectProperty IrreflexiveObjectProperty)
+      (named-op? (a 0))
+      DisjointObjectProperties (and (= 2 (count a)) (every? named-op? a))
+      (ObjectPropertyDomain ObjectPropertyRange) (and (named-op? (a 0)) (cls? (a 1)) (not (thing? (a 1))))
+      DataPropertyDomain (and (cls? (a 1)) (not (thing? (a 1))))
+      SubDataPropertyOf true
+      false)))
+
+(defn scope
+  "`{:in [axiom…] :out [axiom…]}`: the dlp-normalized axioms the condition
+  can express, and the original axioms it cannot (declared out of scope)."
+  [axioms]
+  (let [parts (map (fn [ax] [ax (map owl/canonical-expr (dlp-normalize ax))]) axioms)]
+    {:in (vec (sf/sort-dedup (filter expressible? (mapcat second parts))))
+     :out (vec (sf/sort-dedup (map first (filter (fn [[_ ns]] (not-every? expressible? ns)) parts))))}))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(def builtin-prefixes {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl})
+
+(defn- esc [s] (-> s (str/replace "\\" "\\\\") (str/replace "\"" "\\\"") (str/replace "\n" "\\n")))
+
+(defn write
+  "Model ontology → Datalog text. Returns `{:text … :out-of-scope [axiom…]}`."
+  ([onto] (write onto nil))
+  ([{:keys [iri axioms]} {:keys [prefixes]}]
+   (let [table (merge builtin-prefixes prefixes)
+         {:keys [in out]} (scope axioms)
+         c (fn [v] (or (r/short-iri table v) (str "<" v ">")))
+         e (fn [t] (c (owl/entity-iri t)))
+         lit (fn [[_ lex tag]]
+               (cond (= 'lang (sf/head tag)) (str "\"" (esc lex) "\"@" (second tag))
+                     (= r/xsd-string (sf/iri-value tag)) (str "\"" (esc lex) "\"")
+                     :else (str "\"" (esc lex) "\"^^" (c (sf/iri-value tag)))))
+         atom (fn [p & args] (str p "(" (str/join ", " args) ")"))
+         counter (volatile! 0)
+         fresh (fn [] (str "Y" (vswap! counter inc)))]
+     (letfn [(body [ce v]
+               (case (sf/head ce)
+                 Class [(atom (e ce) v)]
+                 ObjectIntersectionOf (mapcat #(body % v) (rest ce))
+                 ObjectSomeValuesFrom (let [[_ p f] ce y (fresh)
+                                            rel (if (named-op? p) (atom (e p) v y) (atom (e (second p)) y v))]
+                                        (if (thing? f) [rel] [rel (atom (e f) y)]))
+                 ObjectHasValue [(atom (e (second ce)) v (e (nth ce 2)))]
+                 DataHasValue [(atom (e (second ce)) v (lit (nth ce 2)))]))
+             (rule [hd bs] (str hd " :- " (str/join ", " bs) "."))
+             (clause [ax]
+               (vreset! counter 0)
+               (let [h (sf/head ax) a (vec (rest ax))]
+                 (case h
+                   Declaration nil
+                   SubClassOf (let [[x y] a bs (body x "X")]
+                                (case (sf/head y)
+                                  Class (rule (atom (e y) "X") bs)
+                                  ObjectAllValuesFrom (rule (atom (e (nth y 2)) "Z") (concat bs [(atom (e (second y)) "X" "Z")]))
+                                  ObjectHasValue (rule (atom (e (second y)) "X" (e (nth y 2))) bs)
+                                  DataHasValue (rule (atom (e (second y)) "X" (lit (nth y 2))) bs)))
+                   DisjointClasses (str ":- " (atom (e (a 0)) "X") ", " (atom (e (a 1)) "X") ".")
+                   SubObjectPropertyOf
+                   (let [[x y] a]
+                     (case (sf/head x)
+                       ObjectProperty (rule (atom (e y) "X" "Y") [(atom (e x) "X" "Y")])
+                       ObjectInverseOf (rule (atom (e y) "X" "Y") [(atom (e (second x)) "Y" "X")])
+                       ObjectPropertyChain
+                       (let [ps (vec (rest x)) n (count ps)
+                             vars (vec (concat ["X"] (map #(str "Y" %) (range 1 n)) ["Z"]))]
+                         (rule (atom (e y) "X" "Z") (map-indexed (fn [i p] (atom (e p) (vars i) (vars (inc i)))) ps)))))
+                   TransitiveObjectProperty (let [p (e (a 0))] (rule (atom p "X" "Z") [(atom p "X" "Y") (atom p "Y" "Z")]))
+                   SymmetricObjectProperty (let [p (e (a 0))] (rule (atom p "Y" "X") [(atom p "X" "Y")]))
+                   AsymmetricObjectProperty (let [p (e (a 0))] (str ":- " (atom p "X" "Y") ", " (atom p "Y" "X") "."))
+                   IrreflexiveObjectProperty (str ":- " (atom (e (a 0)) "X" "X") ".")
+                   DisjointObjectProperties (str ":- " (atom (e (a 0)) "X" "Y") ", " (atom (e (a 1)) "X" "Y") ".")
+                   ObjectPropertyDomain (rule (atom (e (a 1)) "X") [(atom (e (a 0)) "X" "Y")])
+                   ObjectPropertyRange (rule (atom (e (a 1)) "Y") [(atom (e (a 0)) "X" "Y")])
+                   DataPropertyDomain (rule (atom (e (a 1)) "X") [(atom (e (a 0)) "X" "V")])
+                   SubDataPropertyOf (rule (atom (e (a 1)) "X" "V") [(atom (e (a 0)) "X" "V")])
+                   ClassAssertion (str (atom (e (a 0)) (e (a 1))) ".")
+                   ObjectPropertyAssertion (str (atom (e (a 0)) (e (a 1)) (e (a 2))) ".")
+                   DataPropertyAssertion (str (atom (e (a 0)) (e (a 1)) (lit (a 2))) ".")
+                   AnnotationAssertion (str (atom (e (a 0)) (c (sf/iri-value (a 1)))
+                                                  (if (sf/iri? (a 2)) (c (sf/iri-value (a 2))) (lit (a 2)))) "."))))
+             (decl [ax]
+               (when (= 'Declaration (sf/head ax))
+                 (let [en (second ax) n (e en)]
+                   (case (first en)
+                     Class (str ".decl " n "(x)")
+                     ObjectProperty (str ".decl " n "(x, y)")
+                     DataProperty (str ".decl " n "(x, v: literal)")
+                     AnnotationProperty (str ".decl " n "(x, v: annotation)")
+                     NamedIndividual (str ".individual " n)
+                     Datatype (str ".datatype " n)))))]
+       (let [;; built-in annotation properties are used without a declaration; declare them for the reader
+             used-ann (->> in (filter #(= 'AnnotationAssertion (sf/head %))) (map second) distinct
+                           (remove (fn [ap] (some #(= (list 'Declaration ap) %) in))))
+             lines (concat (for [[p ns] (sort table)] (str ".prefix " p " <" ns ">"))
+                           (when iri [(str ".ontology <" iri ">")])
+                           (keep decl in)
+                           (map #(str ".decl " (e %) "(x, v: annotation)  // built-in annotation property") used-ann)
+                           (keep clause in))]
+         {:text (str (str/join "\n" lines) "\n")
+          :out-of-scope out})))))
+
+;; ── reader ───────────────────────────────────────────────────────────────────
+
+(defn- syntax! [msg] (sf/refuse! :ofb.datalog/syntax msg))
+
+(defn- tokenize [text]
+  (let [s (str text) n (count s)]
+    (loop [i 0 out []]
+      (if (>= i n) out
+          (let [c (.charAt s i) rest-s (subs s i)]
+            (cond
+              (re-matches #"\s" c) (recur (inc i) out)
+              (or (str/starts-with? rest-s "//") (= c "%"))
+              (recur (or (some-> (str/index-of s "\n" i) inc) n) out)
+              (str/starts-with? rest-s ":-") (recur (+ i 2) (conj out {:t :if}))
+              (= c "(") (recur (inc i) (conj out {:t :lparen}))
+              (= c ")") (recur (inc i) (conj out {:t :rparen}))
+              (= c ",") (recur (inc i) (conj out {:t :comma}))
+              (and (= c ".") (re-matches #"[a-z]" (or (get s (inc i)) "")))
+              (let [m (re-find #"^\.[a-z]+" rest-s)] (recur (+ i (count m)) (conj out {:t :directive :v (subs m 1)})))
+              (= c ".") (recur (inc i) (conj out {:t :dot}))
+              (= c "<") (let [j (str/index-of s ">" i)]
+                          (when-not j (syntax! "Unterminated IRI"))
+                          (recur (inc j) (conj out {:t :iri :v (subs s (inc i) j)})))
+              (= c "\"")
+              (let [sb (array)
+                    j (loop [j (inc i)]
+                        (when (>= j n) (syntax! "Unterminated string"))
+                        (let [d (.charAt s j)]
+                          (cond (= d "\"") (inc j)
+                                (= d "\\") (let [x (.charAt s (inc j))]
+                                             (.push sb (case x "n" "\n" "t" "\t" x)) (recur (+ j 2)))
+                                :else (do (.push sb d) (recur (inc j))))))]
+                (recur j (conj out {:t :string :v (.join sb "")})))
+              (= c "@") (let [m (re-find #"^@[A-Za-z]+(?:-[A-Za-z0-9]+)*" rest-s)]
+                          (when-not m (syntax! "Bad language tag"))
+                          (recur (+ i (count m)) (conj out {:t :lang :v (subs m 1)})))
+              (str/starts-with? rest-s "^^") (recur (+ i 2) (conj out {:t :dt}))
+              :else
+              (let [m (re-find #"^[A-Za-z_][A-Za-z0-9_\-]*(?::[A-Za-z0-9_\-.]*[A-Za-z0-9_\-])?:?" rest-s)]
+                (when-not m (syntax! (str "Unexpected character '" c "'")))
+                (recur (+ i (count m))
+                       (conj out (if (str/includes? m ":") {:t :pname :v m} {:t :word :v m}))))))))))
+
+(defn parse
+  "Datalog text → `{:iri … :axioms […]}`. Clauses outside the one-clause DLP
+  reading are refused (`:ofb.datalog/outside-dlp`)."
+  [text]
+  (let [toks (vec (tokenize text)) n (count toks) pos (volatile! 0)
+        prefixes (volatile! {}) kinds (volatile! {}) decls (volatile! []) clauses (volatile! [])
+        iri (volatile! nil)]
+    (letfn [(peek-t [] (when (< @pos n) (toks @pos)))
+            (next-t [] (let [t (peek-t)] (when-not t (syntax! "Unexpected end of input")) (vswap! pos inc) t))
+            (expect [k] (let [t (next-t)] (when-not (= k (:t t)) (syntax! (str "Expected " (name k) ", got " (pr-str t)))) t))
+            (expand [t]
+              (case (:t t)
+                :iri (:v t)
+                :pname (let [v (:v t) i (str/index-of v ":") p (subs v 0 i)]
+                         (if-let [ns (get @prefixes p)] (str ns (subs v (inc i)))
+                                 (sf/refuse! :ofb.datalog/unknown-prefix (str "Undeclared prefix '" p "'") {:prefix p})))
+                (syntax! (str "Expected an IRI, got " (pr-str t)))))
+            (term []
+              (let [t (next-t)]
+                (case (:t t)
+                  :word (if (re-matches #"[A-Z_].*" (:v t)) {:var (:v t)}
+                            (syntax! (str "Lower-case bare word '" (:v t) "' is neither a variable nor an IRI")))
+                  (:iri :pname) {:iri (expand t)}
+                  :string (let [nx (peek-t)]
+                            (cond
+                              (= :lang (:t nx)) (do (next-t) {:lit (list 'lit (:v t) (list 'lang (:v nx)))})
+                              (= :dt (:t nx)) (do (next-t) {:lit (list 'lit (:v t) (sf/iri (expand (next-t))))})
+                              :else {:lit (list 'lit (:v t) (sf/iri r/xsd-string))}))
+                  (syntax! (str "Expected a term, got " (pr-str t))))))
+            (atom* []
+              (let [p (expand (next-t))]
+                (expect :lparen)
+                (loop [args [(term)]]
+                  (let [t (next-t)]
+                    (case (:t t)
+                      :comma (recur (conj args (term)))
+                      :rparen {:pred p :args args}
+                      (syntax! "Expected , or ) in an atom"))))))
+            (atoms []
+              (loop [as [(atom*)]]
+                (if (= :comma (:t (peek-t))) (do (next-t) (recur (conj as (atom*)))) as)))
+            (directive [d]
+              (case d
+                "prefix" (let [p (next-t) i (expect :iri)]
+                           (vswap! prefixes assoc (str/replace (:v p) #":$" "") (:v i)))
+                "ontology" (vreset! iri (expand (next-t)))
+                "individual" (vswap! decls conj (owl/entity 'NamedIndividual (expand (next-t))))
+                "datatype" (vswap! decls conj (owl/entity 'Datatype (expand (next-t))))
+                "decl" (let [p (expand (next-t))]
+                         (expect :lparen)
+                         (let [params (loop [ps []]
+                                        (let [t (next-t)]
+                                          (case (:t t)
+                                            :rparen ps
+                                            :comma (recur ps)
+                                            (:word :pname) (recur (conj ps (:v t)))
+                                            (syntax! "Bad .decl parameter list"))))
+                               kind (cond
+                                      (= 1 (count params)) 'Class
+                                      (some #{"annotation"} params) 'AnnotationProperty
+                                      (some #{"literal"} params) 'DataProperty
+                                      (= 2 (count params)) 'ObjectProperty
+                                      :else (syntax! "A .decl has one or two parameters"))]
+                           (when (and (contains? @kinds p) (not= kind (@kinds p)))
+                             (sf/refuse! :ofb.datalog/conflicting-decl (str "Predicate declared twice with different kinds: " p) {}))
+                           (vswap! kinds assoc p kind)
+                           (when (or (not= 'AnnotationProperty kind)
+                                     (not (contains? owl/builtin-annotation-properties p)))
+                             (vswap! decls conj (owl/entity kind p)))))
+                (syntax! (str "Unknown directive ." d))))]
+      (loop []
+        (when-let [t (peek-t)]
+          (cond
+            (= :directive (:t t)) (do (next-t) (directive (:v t)))
+            (= :if (:t t)) (do (next-t) (vswap! clauses conj {:head nil :body (atoms)}) (expect :dot))
+            :else (let [hd (atom*)]
+                    (if (= :if (:t (peek-t)))
+                      (do (next-t) (vswap! clauses conj {:head hd :body (atoms)}))
+                      (vswap! clauses conj {:head hd :body []}))
+                    (expect :dot)))
+          (recur)))
+      (let [kinds @kinds
+            all-atoms (mapcat (fn [{:keys [head body]}] (if head (cons head body) body)) @clauses)
+            ;; an undeclared predicate is typed from use, like an undeclared IRI
+            ;; in Turtle; it gets no Declaration axiom (README, Datalog notes)
+            inferred (reduce (fn [m a]
+                               (let [k (case (count (:args a))
+                                         1 'Class
+                                         2 (if (:lit (second (:args a))) 'DataProperty 'ObjectProperty)
+                                         (sf/refuse! :ofb.datalog/arity
+                                                     (str "Atoms have one or two arguments: " (:pred a)) {:predicate (:pred a)}))]
+                                 (if (and (contains? m (:pred a)) (not= k (m (:pred a))) (not= 'DataProperty (m (:pred a))))
+                                   (assoc m (:pred a) (if (= k 'DataProperty) k (m (:pred a))))
+                                   (update m (:pred a) #(or % k)))))
+                             {} all-atoms)
+            kind-of (fn [p] (or (get kinds p) (get inferred p)
+                                (sf/refuse! :ofb.datalog/undeclared-predicate (str "Predicate is not declared: " p) {:predicate p})))
+            ent (fn [p] (owl/entity (kind-of p) p))
+            ind (fn [t] (if (:iri t) (owl/entity 'NamedIndividual (:iri t))
+                            (sf/refuse! :ofb.datalog/outside-dlp "Expected an individual constant" {})))
+            const-val (fn [p t] (if (= 'DataProperty (kind-of p))
+                                  (or (:lit t) (sf/refuse! :ofb.datalog/outside-dlp "A data property value is a literal" {}))
+                                  (ind t)))
+            var? (fn [t] (contains? t :var))
+            outside! (fn [cl] (sf/refuse! :ofb.datalog/outside-dlp
+                                          "Clause has no one-axiom OWL 2 reading in the bench fragment"
+                                          {:clause (pr-str cl)}))
+            arity (fn [a] (count (:args a)))
+            ;; class expression of variable v from a set of atoms (all must be used), or nil
+            ce-of (fn [v atoms]
+                    (let [occurrences (frequencies (mapcat (fn [a] (keep :var (:args a))) atoms))
+                          parts
+                          (loop [todo (vec atoms) out [] used #{}]
+                            (if-let [a (first todo)]
+                              (cond
+                                (contains? used a) (recur (rest todo) out used)
+                                (and (= 1 (arity a)) (= v (:var (first (:args a)))))
+                                (recur (rest todo) (conj out (ent (:pred a))) (conj used a))
+                                (and (= 2 (arity a)) (= v (:var (first (:args a)))) (not (var? (second (:args a)))))
+                                (recur (rest todo)
+                                       (conj out (if (= 'DataProperty (kind-of (:pred a)))
+                                                   (list 'DataHasValue (ent (:pred a)) (const-val (:pred a) (second (:args a))))
+                                                   (list 'ObjectHasValue (ent (:pred a)) (ind (second (:args a))))))
+                                       (conj used a))
+                                (and (= 2 (arity a)) (= 'ObjectProperty (kind-of (:pred a)))
+                                     (let [[s o] (:args a)] (and (var? s) (var? o) (not= (:var s) (:var o))
+                                                                 (or (= v (:var s)) (= v (:var o))))))
+                                (let [[s o] (:args a)
+                                      forward? (= v (:var s))
+                                      y (:var (if forward? o s))
+                                      fillers (filter #(and (= 1 (arity %)) (= y (:var (first (:args %))))) atoms)]
+                                  (if (and (= (get occurrences y) (inc (count fillers))) (<= (count fillers) 1))
+                                    (recur (rest todo)
+                                           (conj out (list 'ObjectSomeValuesFrom
+                                                           (if forward? (ent (:pred a)) (list 'ObjectInverseOf (ent (:pred a))))
+                                                           (if (seq fillers) (ent (:pred (first fillers))) (owl/entity 'Class owl-thing))))
+                                           (into (conj used a) fillers))
+                                    nil))
+                                :else nil)
+                              (when (= (count used) (count (distinct atoms))) out)))]
+                      (when (seq parts)
+                        (if (= 1 (count parts)) (first parts) (apply list 'ObjectIntersectionOf parts)))))
+            classify
+            (fn [{:keys [head body] :as cl}]
+              (let [hv (when head (:args head))]
+                (cond
+                  ;; facts
+                  (and head (empty? body))
+                  (do (when (some var? hv) (sf/refuse! :ofb.datalog/unsafe-rule "A fact must be ground" {:clause (pr-str cl)}))
+                      (case (kind-of (:pred head))
+                        Class (list 'ClassAssertion (ent (:pred head)) (ind (first hv)))
+                        ObjectProperty (list 'ObjectPropertyAssertion (ent (:pred head)) (ind (first hv)) (ind (second hv)))
+                        DataProperty (list 'DataPropertyAssertion (ent (:pred head)) (ind (first hv)) (const-val (:pred head) (second hv)))
+                        AnnotationProperty (list 'AnnotationAssertion (owl/entity 'AnnotationProperty (:pred head))
+                                                 (if (:iri (first hv)) (sf/iri (:iri (first hv))) (outside! cl))
+                                                 (if (:iri (second hv)) (sf/iri (:iri (second hv))) (:lit (second hv))))))
+                  ;; constraints
+                  (nil? head)
+                  (let [[a b] body]
+                    (cond
+                      (and (= 2 (count body)) (= 1 (arity a) (arity b)) (= (first (:args a)) (first (:args b))) (var? (first (:args a))))
+                      (owl/canonical-expr (list 'DisjointClasses (ent (:pred a)) (ent (:pred b))))
+                      (and (= 2 (count body)) (= 2 (arity a) (arity b)) (every? var? (concat (:args a) (:args b))))
+                      (cond
+                        (and (= (:pred a) (:pred b)) (= (:args a) (reverse (:args b))) (not= (first (:args a)) (second (:args a))))
+                        (list 'AsymmetricObjectProperty (ent (:pred a)))
+                        (and (not= (:pred a) (:pred b)) (= (:args a) (:args b)))
+                        (owl/canonical-expr (list 'DisjointObjectProperties (ent (:pred a)) (ent (:pred b))))
+                        :else (outside! cl))
+                      (and (= 1 (count body)) (= 2 (arity a)) (var? (first (:args a))) (= (first (:args a)) (second (:args a))))
+                      (list 'IrreflexiveObjectProperty (ent (:pred a)))
+                      :else (outside! cl)))
+                  ;; unary head: class
+                  (= 1 (count hv))
+                  (let [h (:var (first hv)) c (ent (:pred head))]
+                    (when-not h (outside! cl))
+                    (let [[a] body]
+                      (cond
+                        (and (= 1 (count body)) (= 2 (arity a)) (every? var? (:args a)) (apply not= (map :var (:args a)))
+                             (= h (:var (first (:args a)))))
+                        (list (if (= 'DataProperty (kind-of (:pred a))) 'DataPropertyDomain 'ObjectPropertyDomain) (ent (:pred a)) c)
+                        (and (= 1 (count body)) (= 2 (arity a)) (every? var? (:args a)) (apply not= (map :var (:args a)))
+                             (= h (:var (second (:args a)))) (= 'ObjectProperty (kind-of (:pred a))))
+                        (list 'ObjectPropertyRange (ent (:pred a)) c)
+                        :else
+                        (if-let [x (ce-of h body)]
+                          (list 'SubClassOf x c)
+                          ;; h only as the object of one P(x, h): an all-values-from superclass
+                          (let [links (filter #(and (= 2 (arity %)) (= h (:var (second (:args %))))
+                                                    (var? (first (:args %))) (not= h (:var (first (:args %))))) body)
+                                others-with-h (filter #(some (fn [t] (= h (:var t))) (:args %)) body)]
+                            (if (and (= 1 (count links)) (= 1 (count others-with-h)))
+                              (let [l (first links) xv (:var (first (:args l)))
+                                    sub (ce-of xv (remove #{l} body))]
+                                (if (and sub (= 'ObjectProperty (kind-of (:pred l))))
+                                  (list 'SubClassOf sub (list 'ObjectAllValuesFrom (ent (:pred l)) c))
+                                  (outside! cl)))
+                              (outside! cl)))))))
+                  ;; binary head: property axioms or has-value superclass
+                  (= 2 (count hv))
+                  (let [[ha hb] hv q (:pred head) qk (kind-of q)]
+                    (cond
+                      (and (var? ha) (not (var? hb)))
+                      (if-let [x (ce-of (:var ha) body)]
+                        (list 'SubClassOf x (if (= 'DataProperty qk)
+                                              (list 'DataHasValue (ent q) (const-val q hb))
+                                              (list 'ObjectHasValue (ent q) (ind hb))))
+                        (outside! cl))
+                      (and (var? ha) (var? hb) (not= ha hb) (= 1 (count body)) (every? var? (:args (first body))))
+                      (let [a (first body)]
+                        (cond
+                          (= (:args a) [ha hb])
+                          (if (and (= 'DataProperty qk) (= 'DataProperty (kind-of (:pred a))))
+                            (list 'SubDataPropertyOf (ent (:pred a)) (ent q))
+                            (list 'SubObjectPropertyOf (ent (:pred a)) (ent q)))
+                          (= (:args a) [hb ha])
+                          (if (= (:pred a) q)
+                            (list 'SymmetricObjectProperty (ent q))
+                            (list 'SubObjectPropertyOf (list 'ObjectInverseOf (ent (:pred a))) (ent q)))
+                          :else (outside! cl)))
+                      (and (var? ha) (var? hb) (not= ha hb) (>= (count body) 2)
+                           (every? #(and (= 2 (arity %)) (every? var? (:args %))) body))
+                      ;; a chain ha → … → hb through distinct variables
+                      (let [by-start (group-by #(first (:args %)) body)
+                            chain (loop [v ha acc [] seen #{ha}]
+                                    (if (= v hb) acc
+                                        (let [nexts (get by-start v)]
+                                          (when (= 1 (count nexts))
+                                            (let [a (first nexts) w (second (:args a))]
+                                              (when-not (contains? seen w)
+                                                (recur w (conj acc a) (conj seen w))))))))]
+                        (if (and chain (= (count chain) (count body)))
+                          (if (and (= 2 (count chain)) (every? #(= q (:pred %)) chain))
+                            (list 'TransitiveObjectProperty (ent q))
+                            (list 'SubObjectPropertyOf (apply list 'ObjectPropertyChain (map #(ent (:pred %)) chain)) (ent q)))
+                          (outside! cl)))
+                      :else (outside! cl)))
+                  :else (outside! cl))))]
+        ;; safety: every head variable occurs in the body
+        (doseq [{:keys [head body] :as cl} @clauses]
+          (when head
+            (let [bv (set (mapcat #(keep :var (:args %)) body))]
+              (when (and (seq body) (some #(and (:var %) (not (contains? bv (:var %)))) (:args head)))
+                (sf/refuse! :ofb.datalog/unsafe-rule "A head variable does not occur in the body" {:clause (pr-str cl)})))))
+        {:iri @iri
+         :axioms (vec (sf/sort-dedup (map owl/canonical-expr
+                                          (concat (map #(list 'Declaration %) @decls)
+                                                  (map classify @clauses)))))}))))

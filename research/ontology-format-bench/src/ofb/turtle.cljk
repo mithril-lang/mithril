@@ -1,0 +1,284 @@
+(ns ofb.turtle
+  "Turtle 1.1 (W3C REC 2014) reader and writer for the bench.
+
+  The reader covers the Turtle grammar the bench needs: @prefix/@base and
+  SPARQL-style PREFIX/BASE, IRIs with UCHAR escapes, prefixed names, `a`,
+  blank node labels, `[ … ]` property lists, `( … )` collections, short and
+  long strings in both quote styles with ECHAR/UCHAR, language tags, `^^`
+  datatypes, integer/decimal/double/boolean shorthand, `;` and `,` lists.
+  Relative IRIs resolve against the base for the cases Turtle documents use
+  (fragment, absolute, path-relative). Errors are `:ofb.turtle/syntax`."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]))
+
+(defn- syntax! [msg pos]
+  (sf/refuse! :ofb.turtle/syntax (str msg " at offset " pos) {:offset pos}))
+
+;; ── reader ───────────────────────────────────────────────────────────────────
+
+(def ^:private pn-chars-base-re "A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD")
+
+(defn- resolve-iri [base ref]
+  (cond
+    (re-find #"^[A-Za-z][A-Za-z0-9+.\-]*:" ref) ref
+    (nil? base) (sf/refuse! :ofb.turtle/relative-iri (str "Relative IRI <" ref "> without a base"))
+    (= ref "") (str/replace base #"#.*$" "")
+    (str/starts-with? ref "#") (str (str/replace base #"#.*$" "") ref)
+    (str/starts-with? ref "//") (str (re-find #"^[A-Za-z][A-Za-z0-9+.\-]*:" base) ref)
+    (str/starts-with? ref "/") (str (re-find #"^[A-Za-z][A-Za-z0-9+.\-]*://[^/]*" base) ref)
+    :else (str (str/replace (str/replace base #"#.*$" "") #"[^/]*$" "") ref)))
+
+(defn- decode-uchar [s]
+  (str/replace s #"\\u([0-9A-Fa-f]{4})|\\U([0-9A-Fa-f]{8})"
+               (fn [[_ a b]] (js/String.fromCodePoint (js/parseInt (or a b) 16)))))
+
+(defn parse
+  "Turtle text → N-Quads statements (default graph). Options: `:base`."
+  ([text] (parse text nil))
+  ([text {:keys [base]}]
+   (let [s (str text) n (count s)
+         pos (volatile! 0)
+         base* (volatile! base)
+         prefixes (volatile! {})
+         out (volatile! [])
+         fresh (r/fresh-blank-fn "t")]
+     (letfn [(ch [] (when (< @pos n) (.charAt s @pos)))
+             (ch-at [k] (when (< (+ @pos k) n) (.charAt s (+ @pos k))))
+             (looking-at? [lit] (= lit (subs s @pos (min n (+ @pos (count lit))))))
+             (ws []
+               (loop []
+                 (let [c (ch)]
+                   (cond
+                     (nil? c) nil
+                     (re-matches #"\s" c) (do (vswap! pos inc) (recur))
+                     (= c "#") (do (while (and (ch) (not= (ch) "\n")) (vswap! pos inc))
+                                   (recur))
+                     :else nil))))
+             (expect! [lit]
+               (ws)
+               (if (looking-at? lit) (vswap! pos + (count lit))
+                   (syntax! (str "Expected '" lit "'") @pos)))
+             (emit! [sub p o] (vswap! out conj (r/quad sub p o)))
+             (iriref []
+               (vswap! pos inc)
+               (let [start @pos]
+                 (while (and (ch) (not= (ch) ">"))
+                   (when (re-matches #"[\s<\"{}|^`]" (ch)) (syntax! "Illegal character in IRI" @pos))
+                   (vswap! pos inc))
+                 (when-not (ch) (syntax! "Unterminated IRI" start))
+                 (let [raw (decode-uchar (subs s start @pos))]
+                   (vswap! pos inc)
+                   (resolve-iri @base* raw))))
+             (pname-token []
+               (let [start @pos
+                     esc "|%[0-9A-Fa-f]{2}|\\\\[_~.\\-!$&'()*+,;=/?#@%]"
+                     re (js/RegExp. (str "^([" pn-chars-base-re "](?:[" pn-chars-base-re "0-9_.\\-\\u00B7]*[" pn-chars-base-re "0-9_\\-\\u00B7])?)?:"
+                                         "((?:[" pn-chars-base-re "0-9_:]" esc ")(?:(?:[" pn-chars-base-re "0-9_.:\\-\\u00B7]" esc ")*(?:[" pn-chars-base-re "0-9_:\\-\\u00B7]" esc "))?)?")
+                                    "u")
+                     m (.exec re (subs s start))]
+                 (when-not m (syntax! "Expected a prefixed name" start))
+                 (vswap! pos + (count (aget m 0)))
+                 (let [p (or (aget m 1) "")
+                       local (str/replace (or (aget m 2) "") #"\\(.)" "$1")]
+                   (if-let [ns (get @prefixes p)]
+                     (str ns local)
+                     (sf/refuse! :ofb.turtle/unknown-prefix (str "Undeclared prefix '" p ":'") {:prefix p})))))
+             (iri []
+               (ws)
+               (if (= (ch) "<") (iriref) (pname-token)))
+             (string-lit []
+               (let [q (ch) long? (looking-at? (str q q q))
+                     start @pos
+                     sb (array)]
+                 (vswap! pos + (if long? 3 1))
+                 (loop []
+                   (let [c (ch)]
+                     (cond
+                       (nil? c) (syntax! "Unterminated string" start)
+                       (and long? (looking-at? (str q q q))) (vswap! pos + 3)
+                       (and (not long?) (= c q)) (vswap! pos inc)
+                       (and (not long?) (or (= c "\n") (= c "\r"))) (syntax! "Line break in short string" @pos)
+                       (= c "\\")
+                       (let [e (ch-at 1)]
+                         (case e
+                           "t" (.push sb "\t") "b" (.push sb "\b") "n" (.push sb "\n") "r" (.push sb "\r")
+                           "f" (.push sb "\f") "\"" (.push sb "\"") "'" (.push sb "'") "\\" (.push sb "\\")
+                           "u" (do (.push sb (decode-uchar (subs s @pos (+ @pos 6)))) (vswap! pos + 4))
+                           "U" (do (.push sb (decode-uchar (subs s @pos (+ @pos 10)))) (vswap! pos + 8))
+                           (syntax! (str "Bad escape \\" e) @pos))
+                         (vswap! pos + 2) (recur))
+                       :else (do (.push sb c) (vswap! pos inc) (recur)))))
+                 (.join sb "")))
+             (literal []
+               (let [lex (string-lit)]
+                 (cond
+                   (= (ch) "@") (let [m (re-find #"^@([a-zA-Z]+(?:-[a-zA-Z0-9]+)*)" (subs s @pos))]
+                                  (when-not m (syntax! "Bad language tag" @pos))
+                                  (vswap! pos + (count (first m)))
+                                  (r/lang-literal lex (second m)))
+                   (looking-at? "^^") (do (vswap! pos + 2) (r/literal lex (iri)))
+                   :else (r/literal lex r/xsd-string))))
+             (numeric []
+               (let [m (re-find #"^[+-]?(?:[0-9]+\.[0-9]*[eE][+-]?[0-9]+|\.[0-9]+[eE][+-]?[0-9]+|[0-9]+[eE][+-]?[0-9]+|[0-9]*\.[0-9]+|[0-9]+)" (subs s @pos))]
+                 (when-not m (syntax! "Bad number" @pos))
+                 (vswap! pos + (count m))
+                 (r/literal m (cond (re-find #"[eE]" m) (str r/xsd "double")
+                                    (str/includes? m ".") (str r/xsd "decimal")
+                                    :else r/xsd-integer))))
+             (blank-label []
+               (let [m (re-find #"^_:[A-Za-z0-9_À-�](?:[A-Za-z0-9_.\-·À-�]*[A-Za-z0-9_\-·À-�])?" (subs s @pos))]
+                 (when-not m (syntax! "Bad blank node label" @pos))
+                 (vswap! pos + (count m))
+                 (r/blank (str "l" (subs m 2)))))
+             (collection []
+               (vswap! pos inc)
+               (loop [items []]
+                 (ws)
+                 (if (= (ch) ")")
+                   (do (vswap! pos inc)
+                       (let [[h qs] (r/write-list items fresh)]
+                         (vswap! out into qs) h))
+                   (recur (conj items (object))))))
+             (bnode-plist []
+               (vswap! pos inc)
+               (ws)
+               (let [b (fresh)]
+                 (if (= (ch) "]")
+                   (do (vswap! pos inc) b)
+                   (do (predicate-object-list b)
+                       (expect! "]")
+                       b))))
+             (subject []
+               (ws)
+               (let [c (ch)]
+                 (cond
+                   (= c "<") (r/iri (iriref))
+                   (= c "_") (blank-label)
+                   (= c "(") (collection)
+                   (= c "[") nil
+                   :else (r/iri (pname-token)))))
+             (object []
+               (ws)
+               (let [c (ch)]
+                 (cond
+                   (nil? c) (syntax! "Expected an object" @pos)
+                   (= c "<") (r/iri (iriref))
+                   (= c "_") (blank-label)
+                   (= c "(") (collection)
+                   (= c "[") (bnode-plist)
+                   (or (= c "\"") (= c "'")) (literal)
+                   (re-matches #"[0-9+\-.]" c) (numeric)
+                   (and (looking-at? "true") (not (re-matches #"[A-Za-z0-9_:\-]" (or (ch-at 4) " "))))
+                   (do (vswap! pos + 4) (r/literal "true" r/xsd-boolean))
+                   (and (looking-at? "false") (not (re-matches #"[A-Za-z0-9_:\-]" (or (ch-at 5) " "))))
+                   (do (vswap! pos + 5) (r/literal "false" r/xsd-boolean))
+                   :else (r/iri (pname-token)))))
+             (verb []
+               (ws)
+               (if (and (= (ch) "a") (re-matches #"[\s<\[(\"'_]" (or (ch-at 1) " ")))
+                 (do (vswap! pos inc) (r/iri r/rdf-type))
+                 (r/iri (iri))))
+             (predicate-object-list [sub]
+               (loop []
+                 (let [p (verb)]
+                   (loop []
+                     (emit! sub p (object))
+                     (ws)
+                     (when (= (ch) ",") (vswap! pos inc) (recur)))
+                   (ws)
+                   (when (= (ch) ";")
+                     (while (do (ws) (= (ch) ";")) (vswap! pos inc))
+                     (ws)
+                     (when-not (contains? #{"." "]" nil} (ch)) (recur))))))
+             (directive? []
+               (or (looking-at? "@prefix") (looking-at? "@base")
+                   (re-find #"^(?i:prefix|base)\s" (subs s @pos (min n (+ @pos 7))))))
+             (directive []
+               (let [sparql? (not= (ch) "@")
+                     kw (str/lower-case (re-find #"^@?[A-Za-z]+" (subs s @pos)))]
+                 (vswap! pos + (count kw))
+                 (if (str/ends-with? kw "prefix")
+                   (do (ws)
+                       (let [m (re-find (js/RegExp. (str "^((?:[" pn-chars-base-re "](?:[" pn-chars-base-re "0-9_.\\-]*[" pn-chars-base-re "0-9_\\-])?)?):") "u") (subs s @pos))]
+                         (when-not m (syntax! "Expected a prefix name" @pos))
+                         (vswap! pos + (count (first m)))
+                         (ws)
+                         (when-not (= (ch) "<") (syntax! "Expected <IRI> after prefix" @pos))
+                         (vswap! prefixes assoc (second m) (iriref))))
+                   (do (ws)
+                       (when-not (= (ch) "<") (syntax! "Expected <IRI> after base" @pos))
+                       (vreset! base* (iriref))))
+                 (when-not sparql? (expect! "."))))]
+       (loop []
+         (ws)
+         (when (ch)
+           (if (directive?)
+             (directive)
+             (let [sub (subject)]
+               (if (nil? sub)
+                 (let [b (bnode-plist)]
+                   (ws)
+                   (when-not (= (ch) ".") (predicate-object-list b)))
+                 (predicate-object-list sub))
+               (expect! ".")))
+           (recur)))
+       (r/statements @out)))))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(defn- escape-string [s]
+  (-> s (str/replace "\\" "\\\\") (str/replace "\"" "\\\"")
+      (str/replace "\n" "\\n") (str/replace "\r" "\\r") (str/replace "\t" "\\t")))
+
+(def builtin-prefixes
+  {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl "sh" r/sh})
+
+(defn write
+  "Statements → Turtle text. `prefixes` adds to the built-in table. Blank
+  nodes used once as an object are inlined as `[ … ]`, well-formed lists as
+  `( … )`; others get `_:` labels from RDFC-1.0."
+  ([qs] (write qs nil))
+  ([qs {:keys [prefixes]}]
+   (let [table (merge builtin-prefixes prefixes)
+         qs (r/canonical-statements qs)
+         idx (r/by-subject qs)
+         ref-count (frequencies (map :object qs))
+         lists (into {} (keep (fn [node]
+                                (when (and (r/blank? node) (= 1 (get ref-count node 0)))
+                                  (when-let [l (r/read-list idx node)] [node l])))
+                              (distinct (map :object qs))))
+         in-list (reduce into #{} (map (comp #(set (map :subject %)) :consumed val) lists))
+         inline? (fn [node] (and (r/blank? node) (= 1 (get ref-count node 0))))]
+     (letfn [(iri-str [v] (or (r/short-iri table v) (str "<" v ">")))
+             (lit-str [{:keys [value datatype language]}]
+               (cond
+                 language (str "\"" (escape-string value) "\"@" language)
+                 (= datatype r/xsd-string) (str "\"" (escape-string value) "\"")
+                 (and (= datatype r/xsd-integer) (re-matches #"-?(0|[1-9][0-9]*)" value)) value
+                 (and (= datatype r/xsd-boolean) (#{"true" "false"} value)) value
+                 :else (str "\"" (escape-string value) "\"^^" (iri-str datatype))))
+             (term-str [t indent]
+               (cond
+                 (r/iri? t) (if (= r/rdf-nil (:value t)) "()" (iri-str (:value t)))
+                 (r/literal? t) (lit-str t)
+                 (contains? lists t) (str "( " (str/join " " (map #(term-str % indent) (:items (lists t)))) " )")
+                 (inline? t) (if (empty? (get idx t)) "[]"
+                                 (str "[\n" (plist t (str indent "    ")) "\n" indent "]"))
+                 :else (str "_:" (:value t))))
+             (plist [sub indent]
+               (let [groups (partition-by :predicate (sort-by (fn [q] [(if (= r/rdf-type (:value (:predicate q))) 0 1)
+                                                                       (:value (:predicate q))])
+                                                              (get idx sub)))]
+                 (str/join " ;\n"
+                           (for [g groups]
+                             (let [p (:value (:predicate (first g)))]
+                               (str indent (if (= p r/rdf-type) "a" (iri-str p)) " "
+                                    (str/join ", " (map #(term-str (:object %) indent) g))))))))]
+       (let [subjects (distinct (map :subject qs))
+             top (remove #(or (inline? %) (contains? in-list %)) subjects)
+             header (str/join "" (for [[p ns] (sort table)] (str "@prefix " p ": <" ns "> .\n")))
+             body (for [sub top]
+                    (str (if (r/blank? sub) (str "_:" (:value sub)) (iri-str (:value sub)))
+                         "\n" (plist sub "    ") " ."))]
+         (str header "\n" (str/join "\n\n" body) "\n"))))))

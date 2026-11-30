@@ -1,0 +1,109 @@
+(ns ofb.sform-test
+  "Conformance: docs/language/spec/sform-canonical.md §2–§4 (mithril.spec/v1-draft).
+  Each case names the clause it checks. M-v2c = `{:canonical? true}`,
+  M-v2s = sugar admitted."
+  (:require [cljs.test :refer [deftest is testing]]
+            [ofb.sform :as sf]
+            [ofb.test-util :refer [refusal]]))
+
+(defn- s [text] (sf/print-term (first (sf/read-terms text))))
+(defn- c [text] (sf/print-term (first (sf/read-terms text {:canonical? true}))))
+
+(deftest term-algebra-2-1
+  (testing "§2.1 atoms: list, symbol, IRI atom, string, integer, boolean, nil"
+    (is (= "(a b (iri \"https://ex.org/x\") \"s\" -12 0 42 true false nil)"
+           (c "(a b (iri \"https://ex.org/x\") \"s\" -12 0 42 true false nil)"))))
+  (testing "§2.1 integers are exact over [-2^63, 2^63-1]"
+    (is (= "-9223372036854775808" (c "-9223372036854775808")))
+    (is (= "9223372036854775807" (c "9223372036854775807")))
+    (is (= :mithril.form/integer-range (refusal #(sf/read-terms "9223372036854775808")))))
+  (testing "§2.1 floats are not canonical terms (data profile refuses float tokens)"
+    (is (= :mithril.form/unsupported-numeric-literal (refusal #(sf/read-terms "1.5"))))
+    (is (= :mithril.form/unsupported-numeric-literal (refusal #(sf/read-terms "1e5"))))
+    (is (= :mithril.form/unsupported-numeric-literal (refusal #(sf/read-terms "0377")))))
+  (testing "§2.1 the IRI string MUST be absolute"
+    (is (= :mithril.sform/not-absolute-iri (refusal #(sf/read-terms "(iri \"relative/path\")" {:canonical? true}))))
+    (is (= :mithril.sform/not-absolute-iri (refusal #(sf/read-terms "(iri \"\")")))))
+  (testing "§2.1 iri is a reserved head (§3.5 reserved-head)"
+    (is (= :mithril.sform/reserved-head (refusal #(sf/read-terms "(iri \"https://a\" \"https://b\")"))))
+    (is (= :mithril.sform/reserved-head (refusal #(sf/read-terms "(iri 42)"))))
+    (is (= :mithril.sform/reserved-head (refusal #(sf/read-terms "(iri)")))))
+  (testing "§2.1 canonical S-form contains no vectors, maps, sets or keywords"
+    (doseq [text ["[1 2]" "{:a 1}" "#{1}" ":xsd/string" "?x"]]
+      (is (= :ofb.mv2/sugar-in-canonical (refusal #(sf/read-terms text {:canonical? true}))) text)))
+  (testing "§2.1 metadata / reader dispatch is not admitted"
+    (is (= :mithril.form/unsupported-dispatch (refusal #(sf/read-terms "^:m (a)"))))
+    (is (= :mithril.form/unsupported-dispatch (refusal #(sf/read-terms "#_ (a)"))))))
+
+(deftest equality-2-2
+  (testing "§2.2 equality is syntactic: 1 and (lit \"1\" …) differ"
+    (is (not= (first (sf/read-terms "1"))
+              (first (sf/read-terms "(lit \"1\" (iri \"http://www.w3.org/2001/XMLSchema#integer\"))")))))
+  (testing "§2.2 no commutativity at the term level"
+    (is (not= (s "(f a b)") (s "(f b a)")))))
+
+(deftest term-order-2-3
+  (testing "§2.3 order is DAG-CBOR byte order: shorter strings first (\"zz\" < \"aaa\")"
+    (is (neg? (sf/compare-terms "zz" "aaa"))))
+  (testing "§2.3 is lexicographic, not length-first (README finding F1)"
+    ;; (b) encodes as 0x81 …, (a a) as 0x82 …: lexicographic puts (b) first
+    ;; even though… and a list (0x8_) sorts before an IRI atom (map, 0xa1)
+    ;; regardless of length.
+    (is (neg? (sf/compare-terms (list 'bnode "a-much-longer-label-than-the-iri") (sf/iri "https://e.x"))))
+    (is (pos? (sf/compare-bytes [2] [1 9 9])))
+    (is (neg? (sf/compare-bytes [1 2] [1 2 0]))))
+  (testing "§2.3 duplicates are byte-equal encodings"
+    (is (= ["a" "b"] (sf/sort-dedup ["b" "a" "b"])))))
+
+(deftest desugar-3
+  (testing "§3.1 vectors → (vec …), order kept"
+    (is (= "(vec 3 1 2)" (s "[3 1 2]"))))
+  (testing "§3.2 maps → (map (k v)…) sorted by key encoding"
+    (is (= "(map (\"a\" 1) (\"b\" 2))" (s "{\"b\" 2 \"a\" 1}"))))
+  (testing "§3.2 odd map arity is refused"
+    (is (= :mithril.sform/map-arity (refusal #(sf/read-terms "{:a 1 :b}")))))
+  (testing "§3.2 duplicate keys after desugaring are refused, never last-one-wins"
+    (is (= :mithril.sform/duplicate-key (refusal #(sf/read-terms "{\"k\" 1 \"k\" 2}"))))
+    (is (= :mithril.sform/duplicate-key
+           (refusal #(sf/read-terms "{:xsd/integer 1 (iri \"http://www.w3.org/2001/XMLSchema#integer\") 2}")))))
+  (testing "§3.3 sets → (set …) sorted and deduplicated silently"
+    (is (= "(set 1 2 3)" (s "#{3 1 2 1}"))))
+  (testing "§3.4 keywords → IRI atoms; built-in prefixes"
+    (is (= "(iri \"http://www.w3.org/2001/XMLSchema#integer\")" (s ":xsd/integer")))
+    (is (= "(iri \"http://www.w3.org/ns/shacl#path\")" (s ":sh/path")))
+    (is (= "(iri \"https://mithril.fund/ns/v1#x\")" (s ":mith/x"))))
+  (testing "§3.4 :local uses the base IRI, default https://mithril.fund/ns/v1#"
+    (is (= "(iri \"https://mithril.fund/ns/v1#local\")" (s ":local")))
+    (is (= "(iri \"https://ex.org/b#local\")"
+           (sf/print-term (first (sf/read-terms ":local" {:base "https://ex.org/b#"}))))))
+  (testing "§3.4 the keyword's spelling is gone: :xsd/integer = (iri …#integer)"
+    (is (= (s ":xsd/integer") (s "(iri \"http://www.w3.org/2001/XMLSchema#integer\")"))))
+  (testing "§3.4 declared prefixes expand; unknown prefixes are refused"
+    (is (= "(iri \"https://ex.org/Cat\")"
+           (sf/print-term (first (sf/read-terms ":ex/Cat" {:prefixes {"ex" "https://ex.org/"}}))))))
+  (is (= :mithril.sform/unknown-prefix (refusal #(sf/read-terms ":ex/Cat"))))
+  (testing "§3.4.1 a file MUST NOT redefine a built-in prefix"
+    (is (= :mithril.sform/prefix-redefined
+           (refusal #(sf/read-terms ":xsd/x" {:prefixes {"xsd" "https://evil.example/"}})))))
+  (testing "§3 sugar is desugared recursively (keys and values before sorting)"
+    (is (= "(map ((iri \"https://mithril.fund/ns/v1#a\") (vec 1)) ((iri \"https://mithril.fund/ns/v1#b\") (set 1 2)))"
+           (s "{:b #{2 1 2} :a [1]}"))))
+  (testing "rdf-owl-shacl-sform.md §6.1: ?x is sugar for (var \"x\")"
+    (is (= "(bgp (triple (var \"p\") (iri \"http://xmlns.com/foaf/0.1/name\") (var \"n\")))"
+           (s "(bgp (triple ?p (iri \"http://xmlns.com/foaf/0.1/name\") ?n))")))))
+
+(deftest examples-4
+  (testing "§4 table, row by row"
+    (is (= "(set 1 2 3)" (s "#{3 1 2 1}")))
+    (is (= "(map ((iri \"https://mithril.fund/ns/v1#a\") 1) ((iri \"https://mithril.fund/ns/v1#b\") 2))" (s "{:b 2 :a 1}")))
+    (is (= "(vec (iri \"http://www.w3.org/2001/XMLSchema#string\") \"x\")" (s "[:xsd/string \"x\"]")))
+    (is (= :mithril.sform/duplicate-key (refusal #(sf/read-terms "{\"k\" 1 \"k\" 2}"))))))
+
+(deftest token-layer
+  (testing "grammar.ebnf strings and escapes"
+    (is (= "a\"b\\c\ndé" (first (sf/read-terms "\"a\\\"b\\\\c\\nd\\u00e9\"")))))
+  (testing "unbalanced input is refused by name"
+    (is (= :ofb.mv2/unbalanced (refusal #(sf/read-terms "(a b"))))
+    (is (= :ofb.mv2/unbalanced (refusal #(sf/read-terms "(a b]")))))
+  (testing "comments and commas are trivia"
+    (is (= "(a b)" (s "; c\n(a, b) ; d")))))

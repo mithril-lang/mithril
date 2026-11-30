@@ -1,0 +1,94 @@
+(ns ofb.model
+  "The format-independent canonical model every task's ground truth lives in.
+
+  A model is `{:iri O :axioms [axiom…] :residual [quad…]}`:
+  - `:axioms` — the OWL 2 structural ontology as canonical S-form axiom terms
+    (rdf-owl-shacl-sform.md §4.2: sorted by DAG-CBOR encoding, set arguments
+    sorted, deduplicated);
+  - `:residual` — the RDF dataset part that is not OWL (SHACL shapes graphs,
+    instance data on undeclared predicates), as N-Quads statements.
+
+  Its RDF view is T(axioms) ∪ residual. Every reader goes text → RDF view or
+  axioms → `normalize`, which re-splits the RDF view through the reverse
+  mapping, so two outputs that denote the same dataset produce the same model
+  however they were written. Identity (RQ3) is the graph digest / dataset CID
+  of the RDF view (ipld-identity.md §5)."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]))
+
+(defn make [iri axioms residual]
+  {:iri iri
+   :axioms (vec (sf/sort-dedup (map owl/canonical-expr axioms)))
+   :residual (r/statements residual)})
+
+(defn rdf-view [{:keys [iri axioms residual]}]
+  (into (owl/->rdf {:iri iri :axioms axioms}) residual))
+
+(defn from-rdf
+  "Model from an RDF dataset (reverse mapping, ofb.owl/from-rdf)."
+  [qs]
+  (let [{:keys [iri axioms residual]} (owl/from-rdf qs)]
+    (make iri axioms residual)))
+
+(defn normalize [m] (from-rdf (rdf-view m)))
+
+(defn identity-of
+  "`{:graph-digest … :dataset-cid …}` of the RDF view."
+  [m]
+  (r/identity-pair (rdf-view m)))
+
+(defn residual-lines
+  "Canonical N-Quads lines of the residual (RDFC-1.0 over the residual alone)."
+  [m]
+  (let [text (r/nquads (:residual m))]
+    (if (str/blank? text) [] (str/split-lines text))))
+
+(defn same?
+  "Two models are the same iff their RDF views are isomorphic (RDFC-1.0)."
+  [a b]
+  (= (r/graph-digest (rdf-view a)) (r/graph-digest (rdf-view b))))
+
+(defn diff
+  "Axiom-level and residual-level difference of `actual` against `expected`,
+  both normalized. Residual quads containing blank nodes are compared by
+  their RDFC-1.0 lines, so a change to one blank structure may relabel others
+  (README, scoring limits)."
+  [expected actual]
+  (let [e (normalize expected) a (normalize actual)
+        ea (set (map sf/print-term (:axioms e))) aa (set (map sf/print-term (:axioms a)))
+        er (set (residual-lines e)) ar (set (residual-lines a))]
+    {:missing-axioms (vec (sort (remove aa ea)))
+     :extra-axioms (vec (sort (remove ea aa)))
+     :missing-quads (vec (sort (remove ar er)))
+     :extra-quads (vec (sort (remove er ar)))
+     :iri-match (= (:iri e) (:iri a))}))
+
+(defn ontology-only [m] (assoc m :residual []))
+
+;; ── gold storage (EDN) ───────────────────────────────────────────────────────
+
+(defn to-gold-edn
+  "Model → the gold EDN text `from-gold` reads (axioms one per line, residual
+  as canonical N-Quads lines). `header` is a map written first (:subject, …)."
+  [m header]
+  (let [m (normalize m)]
+    (str "{"
+         (str/join "\n " (map (fn [[k v]] (str (pr-str k) " " (pr-str v))) header))
+         "\n :ontology-iri " (pr-str (:iri m))
+         "\n :axioms\n ["
+         (str/join "\n  " (map sf/print-term (:axioms m)))
+         "]\n :residual-nquads\n ["
+         (str/join "\n  " (map pr-str (residual-lines m)))
+         "]}\n")))
+
+(defn from-gold
+  "`{:ontology-iri … :axioms [EDN terms] :residual-nquads [line…] | \"…\"}` → model.
+  Gold axioms are EDN: S-form terms read by the EDN reader are already host
+  terms (lists, symbols, strings, integers)."
+  [{:keys [ontology-iri axioms residual-nquads]}]
+  (make ontology-iri axioms
+        (r/parse-nquads (if (string? residual-nquads)
+                          residual-nquads
+                          (apply str (map #(str % "\n") residual-nquads))))))

@@ -1,0 +1,18 @@
+(ns run-ofb
+  "Ontology-format bench suite (research/ontology-format-bench). Run from the
+  repository root with the pinned nbb engine:
+    node .test-engine/cli.js --classpath research/ontology-format-bench/src:research/ontology-format-bench/test research/ontology-format-bench/test/run_ofb.cljk
+  Exits non-zero on any failure or error."
+  (:require [cljs.test :as t]
+            [ofb.sform-test]
+            [ofb.mv2-test]
+            [ofb.roundtrip-test]
+            [ofb.harness-test]))
+
+(defmethod t/report [::t/default :end-run-tests] [m]
+  (println (str "ofb: " (:test m) " tests, " (:pass m) " assertions passed, "
+                (:fail m) " failures, " (:error m) " errors"))
+  (when (pos? (+ (:fail m) (:error m)))
+    (js/process.exit 1)))
+
+(t/run-tests 'ofb.sform-test 'ofb.mv2-test 'ofb.roundtrip-test 'ofb.harness-test)

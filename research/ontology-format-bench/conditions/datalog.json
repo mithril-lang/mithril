@@ -1,0 +1,37 @@
+{
+  "id": "datalog",
+  "name": "Datalog (DLP reading of OWL 2 RL, Soufflé-like surface)",
+  "phase": 1,
+  "converter": "datalog",
+  "media_type": "text/x-datalog",
+  "spec": [
+    "https://www.w3.org/TR/owl2-profiles/#OWL_2_RL",
+    "Grosof et al., Description Logic Programs (WWW 2003)"
+  ],
+  "covers": {
+    "ontology": "dlp",
+    "residual_rdf": false
+  },
+  "reader": "ofb.datalog/parse (clause → one OWL axiom, fail closed outside the DLP fragment)",
+  "families": {
+    "T1": "partial",
+    "T2": "partial",
+    "T3": "partial",
+    "T4": "out-of-scope"
+  },
+  "out_of_scope": [
+    "cardinality restrictions",
+    "Functional / InverseFunctional / Reflexive properties",
+    "existentials on the right of SubClassOf",
+    "AllValuesFrom on the left",
+    "unions on the right",
+    "data ranges (DataPropertyRange, Data*ValuesFrom)",
+    "nominals (ObjectOneOf), SameIndividual, DifferentIndividuals",
+    "SHACL shapes graphs and other non-OWL RDF (T4)"
+  ],
+  "prompt": {
+    "grammar_summary": "conditions/datalog.grammar.md",
+    "examples": 2,
+    "prefixes": "The task text names every namespace; M-v2s receives the same table as its declared prefixes (README Q2)."
+  }
+}

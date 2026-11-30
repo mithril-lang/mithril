@@ -1,0 +1,336 @@
+(ns ofb.sform
+  "Scoring-only S-form reader for the M-v2c / M-v2s conditions.
+
+  NOT the language implementation. src/ and vendor/ are untouched; this reader
+  exists so the bench can parse model output under docs/language/spec
+  (mithril.spec/v1-draft) and fail closed with the spec's refusal names.
+
+  Two layers:
+
+  1. `read-raw-all`: tokens → raw trees. A raw tree keeps every sugar form as
+     written, so the desugarer can see an odd map, a repeated key, or a
+     repeated set element (an EDN host reader would hide or reject these with
+     its own error). Raw nodes:
+       {:k :list :items [...]}   {:k :vec :items [...]}
+       {:k :map :items [...]}    {:k :set :items [...]}
+       {:k :kw :ns \"p\"|nil :name \"x\"}
+       symbols, strings, integers (number, or js/BigInt outside ±2^53), booleans, nil.
+  2. `desugar`: raw tree → canonical host term (sform-canonical.md §3):
+     lists, symbols, strings, integers, booleans, nil, and the IRI atom
+     `(iri \"…\")`. Vectors → `(vec …)`, maps → `(map (k v)…)` sorted by key
+     encoding, sets → `(set …)` sorted and deduplicated, keywords → IRI atoms,
+     `?x` → `(var \"x\")` (rdf-owl-shacl-sform.md §6.1).
+
+  `:canonical? true` (the M-v2c condition) refuses every sugar form with
+  `:ofb.mv2/sugar-in-canonical` instead of desugaring it."
+  (:require [clojure.string :as str]
+            [mithril.ipld-identity :as ipld-id]))
+
+(defn refuse!
+  ([code detail] (refuse! code detail {}))
+  ([code detail data]
+   (throw (ex-info detail (merge {:mithril/error code :detail detail} data)))))
+
+(defn error-code
+  "The `:mithril/error` code of a refusal, or nil for any other throwable."
+  [e]
+  (:mithril/error (ex-data e)))
+
+;; ── tokens (site/lang.mithril.fund/grammar.ebnf) ─────────────────────────────
+
+(def ^:private delimiters #{\( \) \[ \] \{ \} \" \;})
+(def ^:private refused-dispatch #{\@ \^ \` \~ \\})
+
+(defn- whitespace? [ch] (contains? #{\space \tab \newline \return \,} ch))
+
+(def ^:private int-re #"[+-]?(?:0[xX][0-9a-fA-F]+|0|[1-9][0-9]*)")
+(def ^:private numeric-start-re #"[+-]?[0-9].*")
+
+(def ^:private i64-min (js/BigInt "-9223372036854775808"))
+(def ^:private i64-max (js/BigInt "9223372036854775807"))
+
+(defn- parse-integer [tok]
+  (let [neg? (str/starts-with? tok "-")
+        body (str/replace tok #"^[+-]" "")
+        n (if (re-matches #"0[xX].*" body)
+            (js/BigInt (str "0x" (subs body 2)))
+            (js/BigInt body))
+        n (if neg? (- n) n)]
+    (when (or (< n i64-min) (> n i64-max))
+      (refuse! :mithril.form/integer-range "Integer is outside [-2^63, 2^63-1]" {:token tok}))
+    (if (and (<= n (js/BigInt js/Number.MAX_SAFE_INTEGER))
+             (>= n (js/BigInt (- js/Number.MAX_SAFE_INTEGER))))
+      (js/Number n)
+      n)))
+
+(defn- atom-token [tok]
+  (cond
+    (= tok "nil") nil
+    (= tok "true") true
+    (= tok "false") false
+    (re-matches int-re tok) (parse-integer tok)
+    (re-matches numeric-start-re tok)
+    (refuse! :mithril.form/unsupported-numeric-literal
+             "Not an integer token (floats, leading zeros, radix and N suffixes are refused)"
+             {:token tok})
+    (str/starts-with? tok ":")
+    (let [body (subs tok 1)]
+      (when (or (str/blank? body) (str/starts-with? body ":") (> (count body) 127))
+        (refuse! :ofb.mv2/invalid-keyword "Malformed keyword token" {:token tok}))
+      (let [i (str/index-of body "/")]
+        (if (and i (pos? i) (< i (dec (count body))))
+          {:k :kw :ns (subs body 0 i) :name (subs body (inc i))}
+          {:k :kw :ns nil :name body})))
+    :else
+    (do (when (> (count tok) 128)
+          (refuse! :ofb.mv2/invalid-symbol "Symbol longer than 128 characters" {:token tok}))
+        (symbol tok))))
+
+(defn- read-string-token [s i]
+  ;; i points just after the opening quote. Returns [string next-index].
+  (let [n (count s)
+        sb (array)]
+    (loop [i i]
+      (when (>= i n)
+        (refuse! :ofb.mv2/unterminated-string "String is not terminated"))
+      (let [ch (.charAt s i)]
+        (cond
+          (= ch "\"") [(.join sb "") (inc i)]
+          (or (= ch "\n") (= ch "\r"))
+          (refuse! :ofb.mv2/line-break-in-string "Strings may not contain raw line breaks")
+          (= ch "\\")
+          (let [e (.charAt s (inc i))]
+            (case e
+              "\"" (do (.push sb "\"") (recur (+ i 2)))
+              "\\" (do (.push sb "\\") (recur (+ i 2)))
+              "n" (do (.push sb "\n") (recur (+ i 2)))
+              "r" (do (.push sb "\r") (recur (+ i 2)))
+              "t" (do (.push sb "\t") (recur (+ i 2)))
+              "b" (do (.push sb "\b") (recur (+ i 2)))
+              "f" (do (.push sb "\f") (recur (+ i 2)))
+              "u" (let [hex (subs s (+ i 2) (min n (+ i 6)))]
+                    (when-not (re-matches #"[0-9a-fA-F]{4}" hex)
+                      (refuse! :ofb.mv2/invalid-escape "\\u needs four hex digits"))
+                    (.push sb (js/String.fromCharCode (js/parseInt hex 16)))
+                    (recur (+ i 6)))
+              (refuse! :ofb.mv2/invalid-escape (str "Unknown string escape \\" e))))
+          :else (do (.push sb ch) (recur (inc i))))))))
+
+(defn read-raw-all
+  "Read every top-level form in `text` into raw trees."
+  [text]
+  (let [s (str text)
+        n (count s)
+        pos (volatile! 0)]
+    (letfn [(peek-ch [] (when (< @pos n) (.charAt s @pos)))
+            (skip-trivia []
+              (loop []
+                (let [ch (peek-ch)]
+                  (cond
+                    (nil? ch) nil
+                    (whitespace? (first ch)) (do (vswap! pos inc) (recur))
+                    (= ch ";") (do (while (and (peek-ch) (not= (peek-ch) "\n")) (vswap! pos inc))
+                                   (recur))
+                    :else nil))))
+            (read-seq [close kind]
+              (vswap! pos inc)
+              (loop [items []]
+                (skip-trivia)
+                (let [ch (peek-ch)]
+                  (cond
+                    (nil? ch) (refuse! :ofb.mv2/unbalanced (str "Missing closing " close))
+                    (= ch close) (do (vswap! pos inc) {:k kind :items items})
+                    (contains? #{")" "]" "}"} ch)
+                    (refuse! :ofb.mv2/unbalanced (str "Unexpected " ch " (expected " close ")"))
+                    :else (recur (conj items (read-form)))))))
+            (read-form []
+              (skip-trivia)
+              (let [ch (peek-ch)]
+                (cond
+                  (nil? ch) (refuse! :ofb.mv2/unexpected-eof "Unexpected end of input")
+                  (= ch "(") (read-seq ")" :list)
+                  (= ch "[") (read-seq "]" :vec)
+                  (= ch "{") (read-seq "}" :map)
+                  (= ch "#")
+                  (if (= "{" (.charAt s (inc @pos)))
+                    (do (vswap! pos inc) (read-seq "}" :set))
+                    (refuse! :mithril.form/unsupported-dispatch
+                             "# dispatch other than #{ is refused"))
+                  (contains? #{")" "]" "}"} ch)
+                  (refuse! :ofb.mv2/unbalanced (str "Unexpected " ch))
+                  (= ch "\"") (let [[v next] (read-string-token s (inc @pos))]
+                                (vreset! pos next) v)
+                  (contains? refused-dispatch (first ch))
+                  (refuse! :mithril.form/unsupported-dispatch
+                           (str "Reader dispatch character " ch " is refused"))
+                  :else
+                  (let [start @pos]
+                    (while (let [c (peek-ch)]
+                             (and c (not (whitespace? (first c)))
+                                  (not (contains? delimiters (first c)))
+                                  (not= c "#")))
+                      (vswap! pos inc))
+                    (atom-token (subs s start @pos))))))]
+      (loop [forms []]
+        (skip-trivia)
+        (if (peek-ch)
+          (recur (conj forms (read-form)))
+          forms)))))
+
+;; ── canonical host terms ─────────────────────────────────────────────────────
+
+(defn iri [s] (list 'iri s))
+(defn iri? [t] (and (seq? t) (= 'iri (first t)) (= 2 (count t)) (string? (second t))))
+(defn iri-value [t] (second t))
+(defn head [t] (when (and (seq? t) (symbol? (first t))) (first t)))
+(defn bigint? [x] (identical? js/BigInt (type x)))
+(defn int-term? [x] (or (and (number? x) (js/Number.isInteger x)) (bigint? x)))
+
+(defn check-iri!
+  "sform-canonical.md §2.1: the IRI atom's string MUST be an absolute IRI."
+  [s]
+  (when-not (ipld-id/absolute-iri? s)
+    (refuse! :mithril.sform/not-absolute-iri "An IRI atom must hold an absolute IRI" {:iri s}))
+  s)
+
+(defn ipld
+  "The DAG-CBOR data-model node of a canonical term (ipld-identity.md §3)."
+  [t]
+  (ipld-id/term->ipld t))
+
+(defn- term-bytes [t] (mapv #(bit-and % 0xff) (ipld-id/encode (ipld t))))
+
+(defn compare-bytes
+  "Lexicographic order on unsigned byte vectors (a proper prefix sorts first).
+  NOT clojure.core/compare, which orders vectors by length first; see README
+  finding F1 on mithril.ipld-identity/compare-encoded."
+  [a b]
+  (let [n (min (count a) (count b))]
+    (loop [i 0]
+      (if (< i n)
+        (let [d (- (a i) (b i))]
+          (if (zero? d) (recur (inc i)) d))
+        (- (count a) (count b))))))
+
+(defn compare-terms
+  "sform-canonical.md §2.3: order by DAG-CBOR encoding, unsigned bytes,
+  lexicographic."
+  [a b]
+  (compare-bytes (term-bytes a) (term-bytes b)))
+
+(defn sort-dedup
+  "Sorted by §2.3, byte-equal duplicates removed."
+  [terms]
+  (->> terms
+       (map (fn [t] [(term-bytes t) t]))
+       (sort-by first compare-bytes)
+       (partition-by first)
+       (mapv (comp second first))))
+
+;; ── desugaring (sform-canonical.md §3) ───────────────────────────────────────
+
+(def default-base ipld-id/base-iri)
+(def builtin-prefixes ipld-id/builtin-prefixes)
+
+(defn- expand-kw [{:keys [ns name]} {:keys [prefixes base]}]
+  (if ns
+    (if-let [e (or (get builtin-prefixes ns) (get prefixes ns))]
+      (iri (check-iri! (str e name)))
+      (refuse! :mithril.sform/unknown-prefix
+               (str "Keyword prefix " ns " is neither declared nor built in")
+               {:keyword (str ":" ns "/" name)}))
+    (iri (check-iri! (str (or base default-base) name)))))
+
+(defn check-prefixes!
+  "§3.4.1: a file MUST NOT redefine a built-in prefix."
+  [prefixes]
+  (doseq [p (keys prefixes)]
+    (when (contains? builtin-prefixes p)
+      (refuse! :mithril.sform/prefix-redefined
+               (str "Built-in prefix " p " must not be redefined") {:prefix p})))
+  prefixes)
+
+(defn desugar
+  "Raw tree → canonical host term. `opts`:
+  `:canonical?` refuse sugar instead of desugaring it (M-v2c);
+  `:prefixes` declared prefix table (sform-canonical.md §7 open point 2: the
+  declaration syntax is undecided, so the bench passes it out of band);
+  `:base` the file's base IRI."
+  ([raw] (desugar raw nil))
+  ([raw {:keys [canonical?] :as opts}]
+   (check-prefixes! (:prefixes opts))
+   (letfn [(sugar! [what]
+             (when canonical?
+               (refuse! :ofb.mv2/sugar-in-canonical
+                        (str what " is input sugar; canonical S-form (M-v2c) does not admit it")
+                        {:sugar what})))
+           (ds [t]
+             (cond
+               (map? t)
+               (case (:k t)
+                 :kw (do (sugar! "keyword") (expand-kw t opts))
+                 :vec (do (sugar! "vector") (apply list 'vec (map ds (:items t))))
+                 :set (do (sugar! "set") (apply list 'set (sort-dedup (map ds (:items t)))))
+                 :map
+                 (do (sugar! "map")
+                     (when (odd? (count (:items t)))
+                       (refuse! :mithril.sform/map-arity "A map literal needs an even number of forms"))
+                     (let [pairs (map (fn [[k v]] [(ds k) (ds v)]) (partition 2 (:items t)))
+                           sorted (sort-by first compare-terms pairs)]
+                       (doseq [[[a _] [b _]] (partition 2 1 sorted)]
+                         (when (zero? (compare-terms a b))
+                           (refuse! :mithril.sform/duplicate-key
+                                    "Two map keys are equal after desugaring"
+                                    {:key (pr-str a)})))
+                       (apply list 'map (map (fn [[k v]] (list k v)) sorted))))
+                 :list
+                 (let [items (:items t)]
+                   (if (= 'iri (first items))
+                     (do (when-not (and (= 2 (count items)) (string? (second items)))
+                           (refuse! :mithril.sform/reserved-head
+                                    "iri takes exactly one string"))
+                         (iri (check-iri! (second items))))
+                     (apply list (map ds items)))))
+               (symbol? t)
+               (let [n (str t)]
+                 (if (and (str/starts-with? n "?") (> (count n) 1))
+                   (do (sugar! "?variable") (list 'var (subs n 1)))
+                   t))
+               :else t))]
+     (ds raw))))
+
+(defn read-terms
+  "Read and desugar every top-level form."
+  ([text] (read-terms text nil))
+  ([text opts] (mapv #(desugar % opts) (read-raw-all text))))
+
+;; ── printer (canonical terms only) ───────────────────────────────────────────
+
+(defn- print-string [s]
+  (str "\""
+       (-> s
+           (str/replace "\\" "\\\\")
+           (str/replace "\"" "\\\"")
+           (str/replace "\n" "\\n")
+           (str/replace "\r" "\\r")
+           (str/replace "\t" "\\t")
+           (str/replace "\b" "\\b")
+           (str/replace "\f" "\\f"))
+       "\""))
+
+(defn print-term
+  "Print one canonical term on one line."
+  [t]
+  (cond
+    (nil? t) "nil"
+    (true? t) "true"
+    (false? t) "false"
+    (string? t) (print-string t)
+    (bigint? t) (str t)
+    (number? t) (str t)
+    (symbol? t) (str t)
+    (seq? t) (str "(" (str/join " " (map print-term t)) ")")
+    (map? t) (case (:k t)
+               :kw (str ":" (when (:ns t) (str (:ns t) "/")) (:name t))
+               (refuse! :ofb.mv2/unprintable "Raw sugar node in printer"))
+    :else (refuse! :ofb.mv2/unprintable (str "Not a canonical term: " (pr-str t)))))

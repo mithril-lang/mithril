@@ -1,0 +1,237 @@
+(ns ofb.ofn
+  "OWL 2 Functional-Style Syntax (W3C REC, 2nd ed.) text reader and writer.
+
+  The text is tokenized, parsed into a generic tree, and typed by grammar
+  position into the canonical axiom terms of ofb.owl (OWL FS leaves entities
+  unwrapped outside Declaration; their kind follows from the position). The
+  vendored owl.functional is tree-only (no text reader), so this is the text
+  layer. Covers the ofb.owl fragment; other constructs are refused by name
+  (`:ofb.ofn/unsupported`, `:ofb.ofn/syntax`, `:ofb.ofn/unknown-prefix`)."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]))
+
+(defn- syntax! [msg pos] (sf/refuse! :ofb.ofn/syntax (str msg " at offset " pos) {:offset pos}))
+
+;; ── tokenizer + generic tree ─────────────────────────────────────────────────
+
+(defn- tokenize [text]
+  (let [s (str text) n (count s)]
+    (loop [i 0 out []]
+      (if (>= i n)
+        out
+        (let [c (.charAt s i)]
+          (cond
+            (re-matches #"\s" c) (recur (inc i) out)
+            (= c "#") (recur (or (some-> (str/index-of s "\n" i) inc) n) out)
+            (= c "(") (recur (inc i) (conj out {:t :lparen :pos i}))
+            (= c ")") (recur (inc i) (conj out {:t :rparen :pos i}))
+            (= c "=") (recur (inc i) (conj out {:t :eq :pos i}))
+            (= c "<") (let [j (str/index-of s ">" i)]
+                        (when-not j (syntax! "Unterminated IRI" i))
+                        (recur (inc j) (conj out {:t :iri :v (subs s (inc i) j) :pos i})))
+            (= c "\"")
+            (let [sb (array)
+                  j (loop [j (inc i)]
+                      (when (>= j n) (syntax! "Unterminated string" i))
+                      (let [d (.charAt s j)]
+                        (cond (= d "\"") (inc j)
+                              (= d "\\") (do (.push sb (.charAt s (inc j))) (recur (+ j 2)))
+                              :else (do (.push sb d) (recur (inc j))))))
+                  lex (.join sb "")]
+              (cond
+                (= "^^" (subs s j (min n (+ j 2))))
+                (recur (+ j 2) (conj out {:t :lit :v lex :dt-follows true :pos i}))
+                (= "@" (subs s j (min n (inc j))))
+                (let [m (re-find #"^@([A-Za-z]+(?:-[A-Za-z0-9]+)*)" (subs s j))]
+                  (when-not m (syntax! "Bad language tag" j))
+                  (recur (+ j (count (first m))) (conj out {:t :lit :v lex :lang (second m) :pos i})))
+                :else (recur j (conj out {:t :lit :v lex :pos i}))))
+            :else
+            (let [m (re-find #"^[^\s()=<>\"#]+" (subs s i))]
+              (recur (+ i (count m))
+                     (conj out (cond
+                                 (re-matches #"[0-9]+" m) {:t :int :v (js/parseInt m 10) :pos i}
+                                 (str/starts-with? m "_:") {:t :node-id :v (subs m 2) :pos i}
+                                 (str/includes? m ":") {:t :pname :v m :pos i}
+                                 :else {:t :word :v m :pos i}))))))))))
+
+(defn- parse-tree
+  "Tokens → `{:prefixes {…} :ontology tree}` where a tree is
+  `{:head \"Word\" :args […]}` and leaves are `{:iri …}`, `{:lit …}`, ints."
+  [tokens]
+  (let [toks (vec tokens) n (count toks) pos (volatile! 0)
+        prefixes (volatile! {})]
+    (letfn [(peek-t [] (when (< @pos n) (toks @pos)))
+            (next-t [] (let [t (peek-t)] (when-not t (syntax! "Unexpected end of input" -1)) (vswap! pos inc) t))
+            (expect [k] (let [t (next-t)] (when-not (= k (:t t)) (syntax! (str "Expected " (name k)) (:pos t))) t))
+            (expand [v p0]
+              (let [i (str/index-of v ":") p (subs v 0 i) local (subs v (inc i))]
+                (if-let [ns (get @prefixes p)]
+                  (str ns local)
+                  (sf/refuse! :ofb.ofn/unknown-prefix (str "Undeclared prefix '" p ":'") {:prefix p :offset p0}))))
+            (iri-of [t] (case (:t t)
+                          :iri (:v t)
+                          :pname (expand (:v t) (:pos t))
+                          (syntax! "Expected an IRI" (:pos t))))
+            (node []
+              (let [t (next-t)]
+                (case (:t t)
+                  :word (do (expect :lparen)
+                            (loop [args []]
+                              (if (= :rparen (:t (peek-t)))
+                                (do (next-t) {:head (:v t) :args args :pos (:pos t)})
+                                (recur (conj args (node))))))
+                  (:iri :pname) {:iri (iri-of t)}
+                  :node-id {:node-id (:v t)}
+                  :int (:v t)
+                  :lit (cond
+                         (:dt-follows t) {:lit (:v t) :dt (iri-of (next-t))}
+                         (:lang t) {:lit (:v t) :lang (:lang t)}
+                         :else {:lit (:v t) :dt r/xsd-string})
+                  (syntax! (str "Unexpected token " (name (:t t))) (:pos t)))))]
+      (loop []
+        (let [t (peek-t)]
+          (when (and t (= :word (:t t)) (= "Prefix" (:v t)))
+            (next-t) (expect :lparen)
+            (let [pt (next-t)
+                  pname (case (:t pt) :pname (:v pt) (syntax! "Expected a prefix name" (:pos pt)))]
+              (when-not (str/ends-with? pname ":") (syntax! "Prefix name must end in ':'" (:pos pt)))
+              (expect :eq)
+              (let [it (expect :iri)]
+                (expect :rparen)
+                (vswap! prefixes assoc (subs pname 0 (dec (count pname))) (:v it))))
+            (recur))))
+      (let [o (node)]
+        (when-not (and (map? o) (= "Ontology" (:head o))) (syntax! "Expected Ontology(…)" 0))
+        (when (peek-t) (syntax! "Trailing input after Ontology(…)" (:pos (peek-t))))
+        {:prefixes @prefixes :ontology o}))))
+
+;; ── typing the tree into canonical terms ─────────────────────────────────────
+
+(defn- unsupported! [what] (sf/refuse! :ofb.ofn/unsupported (str what " is outside the bench fragment") {}))
+
+(defn- iri-node! [x what]
+  (or (:iri x) (sf/refuse! :ofb.ofn/expected-iri (str "Expected an IRI for " what) {})))
+
+(defn- ope [x]
+  (cond
+    (:iri x) (owl/entity 'ObjectProperty (:iri x))
+    (= "ObjectInverseOf" (:head x)) (list 'ObjectInverseOf (owl/entity 'ObjectProperty (iri-node! (first (:args x)) "ObjectInverseOf")))
+    :else (sf/refuse! :ofb.ofn/expected-object-property "Expected an object property expression" {})))
+(defn- dpe [x] (owl/entity 'DataProperty (iri-node! x "a data property")))
+(defn- dr [x] (if (:iri x) (owl/entity 'Datatype (:iri x)) (unsupported! (str "Data range " (:head x)))))
+(defn- ind [x] (cond (:iri x) (owl/entity 'NamedIndividual (:iri x))
+                     (:node-id x) (list 'bnode (:node-id x))
+                     :else (sf/refuse! :ofb.ofn/expected-individual "Expected an individual" {})))
+(defn- lit [x]
+  (if-let [lex (:lit x)]
+    (list 'lit lex (if (:lang x) (list 'lang (:lang x)) (sf/iri (:dt x))))
+    (sf/refuse! :ofb.ofn/expected-literal "Expected a literal" {})))
+(defn- n! [x] (if (sf/int-term? x) x (sf/refuse! :ofb.ofn/expected-integer "Expected a non-negative integer" {})))
+
+(defn ce [x]
+  (if (:iri x)
+    (owl/entity 'Class (:iri x))
+    (let [h (:head x) a (vec (:args x))]
+      (case h
+        ("ObjectIntersectionOf" "ObjectUnionOf") (apply list (symbol h) (map ce a))
+        "ObjectComplementOf" (list 'ObjectComplementOf (ce (a 0)))
+        "ObjectOneOf" (apply list 'ObjectOneOf (map ind a))
+        ("ObjectSomeValuesFrom" "ObjectAllValuesFrom") (list (symbol h) (ope (a 0)) (ce (a 1)))
+        "ObjectHasValue" (list 'ObjectHasValue (ope (a 0)) (ind (a 1)))
+        "ObjectHasSelf" (list 'ObjectHasSelf (ope (a 0)))
+        ("ObjectMinCardinality" "ObjectMaxCardinality" "ObjectExactCardinality")
+        (apply list (symbol h) (n! (a 0)) (ope (a 1)) (when (> (count a) 2) [(ce (a 2))]))
+        ("DataSomeValuesFrom" "DataAllValuesFrom")
+        (do (when-not (= 2 (count a)) (unsupported! (str "n-ary " h)))
+            (list (symbol h) (dpe (a 0)) (dr (a 1))))
+        "DataHasValue" (list 'DataHasValue (dpe (a 0)) (lit (a 1)))
+        ("DataMinCardinality" "DataMaxCardinality" "DataExactCardinality")
+        (apply list (symbol h) (n! (a 0)) (dpe (a 1)) (when (> (count a) 2) [(dr (a 2))]))
+        (if h (unsupported! (str "Class expression " h))
+            (sf/refuse! :ofb.ofn/expected-class-expression "Expected a class expression" {}))))))
+
+(def ^:private entity-words #{"Class" "Datatype" "ObjectProperty" "DataProperty" "AnnotationProperty" "NamedIndividual"})
+
+(defn- axiom [x]
+  (let [h (:head x) a (vec (:args x))]
+    (when (some #(= "Annotation" (:head %)) a) (unsupported! "Axiom annotations"))
+    (case h
+      "Declaration" (let [e (a 0)]
+                      (when-not (contains? entity-words (:head e))
+                        (sf/refuse! :ofb.ofn/syntax "Declaration takes one entity" {}))
+                      (list 'Declaration (owl/entity (symbol (:head e)) (iri-node! (first (:args e)) "Declaration"))))
+      "SubClassOf" (list 'SubClassOf (ce (a 0)) (ce (a 1)))
+      ("EquivalentClasses" "DisjointClasses") (apply list (symbol h) (map ce a))
+      "SubObjectPropertyOf" (list 'SubObjectPropertyOf
+                                  (if (= "ObjectPropertyChain" (:head (a 0)))
+                                    (apply list 'ObjectPropertyChain (map ope (:args (a 0))))
+                                    (ope (a 0)))
+                                  (ope (a 1)))
+      ("EquivalentObjectProperties" "DisjointObjectProperties") (apply list (symbol h) (map ope a))
+      "InverseObjectProperties" (list 'InverseObjectProperties (ope (a 0)) (ope (a 1)))
+      ("ObjectPropertyDomain" "ObjectPropertyRange") (list (symbol h) (ope (a 0)) (ce (a 1)))
+      ("FunctionalObjectProperty" "InverseFunctionalObjectProperty" "ReflexiveObjectProperty"
+       "IrreflexiveObjectProperty" "SymmetricObjectProperty" "AsymmetricObjectProperty" "TransitiveObjectProperty")
+      (list (symbol h) (ope (a 0)))
+      "SubDataPropertyOf" (list 'SubDataPropertyOf (dpe (a 0)) (dpe (a 1)))
+      ("EquivalentDataProperties" "DisjointDataProperties") (apply list (symbol h) (map dpe a))
+      "DataPropertyDomain" (list 'DataPropertyDomain (dpe (a 0)) (ce (a 1)))
+      "DataPropertyRange" (list 'DataPropertyRange (dpe (a 0)) (dr (a 1)))
+      "FunctionalDataProperty" (list 'FunctionalDataProperty (dpe (a 0)))
+      ("SameIndividual" "DifferentIndividuals") (apply list (symbol h) (map ind a))
+      "ClassAssertion" (list 'ClassAssertion (ce (a 0)) (ind (a 1)))
+      "ObjectPropertyAssertion" (list 'ObjectPropertyAssertion (ope (a 0)) (ind (a 1)) (ind (a 2)))
+      "DataPropertyAssertion" (list 'DataPropertyAssertion (dpe (a 0)) (ind (a 1)) (lit (a 2)))
+      "AnnotationAssertion" (list 'AnnotationAssertion
+                                  (owl/entity 'AnnotationProperty (iri-node! (a 0) "AnnotationAssertion"))
+                                  (if (:iri (a 1)) (sf/iri (:iri (a 1))) (unsupported! "Anonymous annotation subjects"))
+                                  (if (:iri (a 2)) (sf/iri (:iri (a 2))) (lit (a 2))))
+      (if h (unsupported! (str "Axiom " h)) (sf/refuse! :ofb.ofn/syntax "Expected an axiom" {})))))
+
+(defn parse
+  "OFN text → `{:iri … :axioms […] :prefixes {…}}`."
+  [text]
+  (let [{:keys [prefixes ontology]} (parse-tree (tokenize text))
+        args (:args ontology)
+        [iri args] (if (:iri (first args)) [(:iri (first args)) (rest args)] [nil args])
+        [_ args] (if (:iri (first args)) [(:iri (first args)) (rest args)] [nil args])]
+    (when (some #(#{"Import" "Annotation"} (:head %)) args)
+      (unsupported! "Ontology imports and ontology annotations"))
+    {:iri iri :axioms (mapv axiom args) :prefixes prefixes}))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(def builtin-prefixes {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl})
+
+(defn- esc [s] (-> s (str/replace "\\" "\\\\") (str/replace "\"" "\\\"")))
+
+(defn write
+  "`{:iri … :axioms …}` → OFN text."
+  ([onto] (write onto nil))
+  ([{:keys [iri axioms]} {:keys [prefixes]}]
+   (let [table (merge builtin-prefixes prefixes)
+         i (fn [v] (or (r/short-iri table v) (str "<" v ">")))]
+     (letfn [(t [x]
+               (cond
+                 (sf/iri? x) (i (sf/iri-value x))
+                 (owl/entity? x) (i (owl/entity-iri x))
+                 (= 'lit (sf/head x)) (let [[_ lex tag] x]
+                                        (cond
+                                          (= 'lang (sf/head tag)) (str "\"" (esc lex) "\"@" (second tag))
+                                          (= r/xsd-string (sf/iri-value tag)) (str "\"" (esc lex) "\"")
+                                          :else (str "\"" (esc lex) "\"^^" (i (sf/iri-value tag)))))
+                 (= 'bnode (sf/head x)) (str "_:" (second x))
+                 (sf/int-term? x) (str x)
+                 (seq? x) (str (first x) "(" (str/join " " (map t (rest x))) ")")
+                 :else (sf/refuse! :ofb.ofn/unprintable (str "Cannot print " (pr-str x)) {})))
+             (ax [x]
+               (if (= 'Declaration (sf/head x))
+                 (let [e (second x)] (str "Declaration(" (first e) "(" (i (owl/entity-iri e)) "))"))
+                 (t x)))]
+       (str (str/join "" (for [[p ns] (sort table)] (str "Prefix(" p ":=<" ns ">)\n")))
+            "\nOntology(" (when iri (str "<" iri ">"))
+            "\n" (str/join "\n" (map #(str "  " (ax %)) (sf/sort-dedup (map owl/canonical-expr axioms))))
+            "\n)\n")))))

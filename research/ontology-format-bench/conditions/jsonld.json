@@ -1,0 +1,27 @@
+{
+  "id": "jsonld",
+  "name": "JSON-LD 1.1",
+  "phase": 1,
+  "converter": "jsonld",
+  "media_type": "application/ld+json",
+  "spec": [
+    "https://www.w3.org/TR/json-ld11/"
+  ],
+  "covers": {
+    "ontology": "full",
+    "residual_rdf": true
+  },
+  "reader": "vendored json-ld-api expand + to-rdf (no remote contexts) → ofb.owl/from-rdf",
+  "families": {
+    "T1": "in-scope",
+    "T2": "in-scope",
+    "T3": "in-scope",
+    "T4": "in-scope"
+  },
+  "out_of_scope": [],
+  "prompt": {
+    "grammar_summary": "conditions/jsonld.grammar.md",
+    "examples": 2,
+    "prefixes": "The task text names every namespace; M-v2s receives the same table as its declared prefixes (README Q2)."
+  }
+}

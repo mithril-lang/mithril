@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mithril.fund/research/ontology-format-bench/schemas/run-record.schema.json",
+  "title": "Ontology-format bench run record",
+  "description": "One model reply in one loop round (ofb.harness/run, serialized by ofb.harness/->json). A one-shot run has one record; a loop run has one per round until correct, no feedback left, or round 5.",
+  "type": "object",
+  "required": ["run_id", "harness_version", "task_id", "family", "condition_id"],
+  "properties": {
+    "run_id": {"type": "string"},
+    "harness_version": {"type": "string"},
+    "task_id": {"type": "string"},
+    "family": {"type": "string"},
+    "condition_id": {"type": "string"},
+    "out_of_scope": {"type": "boolean", "description": "Present and true when the task declares this condition out of scope; no model call is made."},
+    "out_of_scope_reason": {"type": "string"},
+    "model": {
+      "type": "object",
+      "required": ["id", "version"],
+      "properties": {"id": {"type": "string"}, "version": {"type": "string"}, "provider": {"type": "string"}}
+    },
+    "temperature": {"type": "number"},
+    "loop": {
+      "type": "object",
+      "required": ["enabled", "round", "max_rounds"],
+      "properties": {"enabled": {"type": "boolean"}, "round": {"type": "integer", "minimum": 1}, "max_rounds": {"type": "integer"}}
+    },
+    "prompt": {
+      "type": "object",
+      "required": ["digest"],
+      "properties": {
+        "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "SHA-256 of the first-round prompt text."},
+        "tokens_in": {"type": ["integer", "null"], "description": "Input tokens for this round, counted by the model's own tokenizer."}
+      }
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "digest": {"type": "string"},
+        "tokens_out": {"type": ["integer", "null"]},
+        "text": {"type": "string"}
+      }
+    },
+    "checker": {
+      "type": "object",
+      "required": ["parsed"],
+      "properties": {
+        "parsed": {"type": "boolean", "description": "Syntax pass: the condition's reader accepted the output."},
+        "error": {"type": ["object", "null"], "properties": {"code": {"type": "string"}, "message": {"type": "string"}}},
+        "feedback": {"type": "string", "description": "Exactly what the loop returns to the agent (never the gold answer)."}
+      }
+    },
+    "parsed_canonical": {
+      "type": ["object", "null"],
+      "description": "Identity of the parsed canonical model (RQ3).",
+      "properties": {
+        "graph_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "dataset_cid": {"type": "string"},
+        "axioms": {"type": "integer"},
+        "residual_quads": {"type": "integer"}
+      }
+    },
+    "scores": {
+      "type": "object",
+      "description": "Family-specific. Always syntax_ok and correct; T1 precision/recall/f1; T2 locality and identity_match; T4 conforms/changes/min_changes; error_class counts (syntax, iri, literal, axiom, inference).",
+      "required": ["syntax_ok", "correct"],
+      "properties": {
+        "syntax_ok": {"type": "boolean"},
+        "correct": {"type": "boolean"},
+        "precision": {"type": "number"},
+        "recall": {"type": "number"},
+        "f1": {"type": "number"},
+        "locality": {"type": "number"},
+        "identity_match": {"type": "boolean"},
+        "conforms": {"type": "boolean"},
+        "changes": {"type": "integer"},
+        "min_changes": {"type": "integer"},
+        "error_class": {"type": "object", "additionalProperties": {"type": "integer"}}
+      }
+    }
+  }
+}

@@ -1,0 +1,163 @@
+(ns ofb.rdf
+  "RDF dataset helpers over the vendored N-Quads statement maps
+  (`{:subject t :predicate t :object t :graph t-or-nil}`, terms
+  `{:type :iri|:blank|:literal …}`). Canonical form and identity come from the
+  vendored RDFC-1.0 (`rdf-canon.core`) and `mithril.ipld-identity`, the same
+  code the compiler's graph digest uses."
+  (:require [clojure.string :as str]
+            [nquads.core :as nq]
+            [rdf-canon.core :as rdf-canon]
+            [mithril.ipld-identity :as ipld-id]
+            [ofb.sform :as sf]))
+
+(def rdf "http://www.w3.org/1999/02/22-rdf-syntax-ns#")
+(def rdfs "http://www.w3.org/2000/01/rdf-schema#")
+(def xsd "http://www.w3.org/2001/XMLSchema#")
+(def owl "http://www.w3.org/2002/07/owl#")
+(def sh "http://www.w3.org/ns/shacl#")
+
+(def rdf-type (str rdf "type"))
+(def rdf-first (str rdf "first"))
+(def rdf-rest (str rdf "rest"))
+(def rdf-nil (str rdf "nil"))
+(def rdf-lang-string (str rdf "langString"))
+(def xsd-string (str xsd "string"))
+(def xsd-integer (str xsd "integer"))
+(def xsd-boolean (str xsd "boolean"))
+(def xsd-nni (str xsd "nonNegativeInteger"))
+
+(defn iri [s] {:type :iri :value s})
+(defn blank [label] {:type :blank :value label})
+(defn literal
+  ([lex] (literal lex xsd-string))
+  ([lex datatype] {:type :literal :value lex :datatype datatype}))
+(defn lang-literal [lex tag] {:type :literal :value lex :language tag :datatype rdf-lang-string})
+
+(defn iri? [t] (= :iri (:type t)))
+(defn blank? [t] (= :blank (:type t)))
+(defn literal? [t] (= :literal (:type t)))
+
+(defn quad
+  ([s p o] (quad s p o nil))
+  ([s p o g] {:subject s :predicate p :object o :graph g}))
+
+(defn normalize-term
+  "Drop presentation-only differences the vendored parsers may leave (an
+  explicit xsd:string datatype vs none; a language literal's datatype)."
+  [t]
+  (if (literal? t)
+    (if (:language t)
+      {:type :literal :value (:value t) :language (:language t) :datatype rdf-lang-string}
+      {:type :literal :value (:value t) :datatype (or (:datatype t) xsd-string)})
+    (select-keys t [:type :value])))
+
+(defn normalize-statement [{:keys [subject predicate object graph]}]
+  (quad (normalize-term subject) (normalize-term predicate) (normalize-term object)
+        (when graph (normalize-term graph))))
+
+(defn statements [qs] (vec (distinct (map normalize-statement qs))))
+
+(defn nquads
+  "Canonical N-Quads text (RDFC-1.0 labels, code point order)."
+  [qs]
+  (rdf-canon/canonicalize (statements qs)))
+
+(defn canonical-statements
+  "RDFC-1.0 relabelled statements in canonical N-Quads line order."
+  [qs]
+  (let [{cs :statements} (rdf-canon/canonicalize-dataset (statements qs))]
+    (->> cs
+         (map (fn [s] [(nq/serialize-statement s) s]))
+         (sort-by first rdf-canon/compare-code-points)
+         (map second)
+         distinct
+         vec)))
+
+(defn graph-digest
+  "`sha256:` + RDFC-1.0 hash: the same function `mithril.compiler/graph-digest`
+  applies to a compiled document's dataset."
+  [qs]
+  (str "sha256:" (rdf-canon/canonical-hash (statements qs))))
+
+(defn identity-pair
+  "`{:graph-digest … :dataset-cid …}` from one RDFC-1.0 run (ipld-identity.md §5)."
+  [qs]
+  (select-keys (ipld-id/dataset-identity (statements qs)) [:graph-digest :dataset-cid]))
+
+(defn isomorphic? [a b] (= (graph-digest a) (graph-digest b)))
+
+(defn parse-nquads [text] (statements (nq/parse text)))
+(defn serialize-nquads [qs] (apply str (map nq/serialize-statement qs)))
+
+;; ── canonical (dataset (quad …)) term (rdf-owl-shacl-sform.md §2) ────────────
+
+(defn term->sform [{:keys [type value datatype language]}]
+  (case type
+    :iri (sf/iri value)
+    :blank (list 'bnode value)
+    :literal (list 'lit value (if language
+                                (list 'lang language)
+                                (sf/iri (or datatype xsd-string))))))
+
+(defn dataset-term
+  "The canonical `(dataset (quad s p o g) …)` term: RDFC-1.0 labels, quads in
+  canonical N-Quads line order, no duplicates (§2.2)."
+  [qs]
+  (apply list 'dataset
+         (map (fn [{:keys [subject predicate object graph]}]
+                (list 'quad (term->sform subject) (term->sform predicate)
+                      (term->sform object) (if graph (term->sform graph) 'default)))
+              (canonical-statements qs))))
+
+;; ── indexes and RDF lists ────────────────────────────────────────────────────
+
+(defn by-subject [qs] (group-by :subject qs))
+
+(defn objects [idx s p]
+  (->> (get idx s) (filter #(= p (:value (:predicate %)))) (map :object)))
+
+(defn read-list
+  "Follow an RDF collection from `head`. Returns `{:items [...] :consumed #{q…}}`
+  or nil when the structure is not a well-formed list (each cell exactly one
+  rdf:first, one rdf:rest, and nothing else)."
+  [idx head]
+  (loop [node head items [] consumed #{} seen #{}]
+    (cond
+      (and (iri? node) (= rdf-nil (:value node))) {:items items :consumed consumed}
+      (or (not (blank? node)) (contains? seen node)) nil
+      :else
+      (let [qs (get idx node)
+            firsts (filter #(= rdf-first (:value (:predicate %))) qs)
+            rests (filter #(= rdf-rest (:value (:predicate %))) qs)]
+        (when (and (= 1 (count firsts)) (= 1 (count rests)) (= 2 (count qs)))
+          (recur (:object (first rests)) (conj items (:object (first firsts)))
+                 (into consumed qs) (conj seen node)))))))
+
+(defn write-list
+  "RDF collection triples for `items`; `fresh` returns new blank nodes.
+  Returns `[head-term quads]`."
+  [items fresh]
+  (if (empty? items)
+    [(iri rdf-nil) []]
+    (let [cells (vec (repeatedly (count items) fresh))]
+      [(first cells)
+       (vec (mapcat (fn [i]
+                      [(quad (cells i) (iri rdf-first) (items i))
+                       (quad (cells i) (iri rdf-rest)
+                             (if (< (inc i) (count cells)) (cells (inc i)) (iri rdf-nil)))])
+                    (range (count cells))))])))
+
+(defn fresh-blank-fn
+  "A generator of distinct blank nodes `prefix0`, `prefix1`, …"
+  [prefix]
+  (let [n (atom -1)] (fn [] (blank (str prefix (swap! n inc))))))
+
+(defn short-iri
+  "Compact an IRI with a prefix table `{\"ex\" \"https://…#\"}` when the local
+  part is a safe local name; nil otherwise."
+  [prefixes s]
+  (some (fn [[p ns]]
+          (when (and (str/starts-with? s ns)
+                     (re-matches #"[A-Za-z_][A-Za-z0-9_\-]*" (subs s (count ns))))
+            (str p ":" (subs s (count ns)))))
+        (sort-by (comp - count val) prefixes)))

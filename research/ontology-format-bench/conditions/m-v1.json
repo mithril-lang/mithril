@@ -1,0 +1,31 @@
+{
+  "id": "m-v1",
+  "name": "Mithril M-v1 (data-profile .mith)",
+  "phase": 1,
+  "converter": "m-v1",
+  "media_type": "application/mithril",
+  "spec": [
+    "site/lang.mithril.fund/grammar.ebnf",
+    "src/mithril/form.cljk + mithril.compiler (JSON-LD path)"
+  ],
+  "covers": {
+    "ontology": "full",
+    "residual_rdf": true
+  },
+  "reader": "mithril.compiler/compile-ontology-text + ontology-quads (unchanged), named graph <O> merged into the default graph",
+  "families": {
+    "T1": "in-scope",
+    "T2": "in-scope",
+    "T3": "in-scope",
+    "T4": "in-scope"
+  },
+  "out_of_scope": [
+    "ontologies without a mithril.fund HTTPS ontology IRI",
+    "owl:ReflexiveProperty (refused by the form reader as outside OWL 2 RL)"
+  ],
+  "prompt": {
+    "grammar_summary": "conditions/m-v1.grammar.md",
+    "examples": 2,
+    "prefixes": "The task text names every namespace; M-v2s receives the same table as its declared prefixes (README Q2)."
+  }
+}
