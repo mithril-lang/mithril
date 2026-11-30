@@ -108,13 +108,14 @@
 (defn guard!
   "May a call with worst case `reserve` be made now? Records the reserve."
   [call-id reserve]
-  (let [{:keys [spent inflight done]} (global)]
+  (let [g (global)
+        g-spent (:spent g) g-inflight (:inflight g) g-done (:done g)]
     (cond
       (fs/existsSync paused-file) (do (reset! stop :paused) false)
-      (and (>= spent pause-at) (< done (/ (count all-jobs) 2)))
-      (do (fs/writeFileSync paused-file (str "Paused at $" spent " with " done " of " (count all-jobs) " jobs complete\n"))
+      (and (>= g-spent pause-at) (< g-done (/ (count all-jobs) 2)))
+      (do (fs/writeFileSync paused-file (str "Paused at $" g-spent " with " g-done " of " (count all-jobs) " jobs complete\n"))
           (reset! stop :paused) false)
-      (> (+ spent inflight reserve) cap) (do (reset! stop :cap) false)
+      (> (+ g-spent g-inflight reserve) cap) (do (reset! stop :cap) false)
       :else (do (swap! inflight assoc call-id reserve) (write-ledger!) true))))
 
 ;; ── calls ────────────────────────────────────────────────────────────────────
