@@ -20,11 +20,13 @@
   "What each condition cannot express, per subject (README, conditions/*.json).
   Values are the heads of the out-of-scope axioms, or a residual-quad count."
   {"pizza-slice" {"owl-functional" {:residual-quads 13}
+                  "manchester" {:residual-quads 13}
                   "datalog" {:residual-quads 13
                              :axioms ["DataPropertyRange" "EquivalentClasses" "FunctionalDataProperty"
                                       "FunctionalObjectProperty" "SubClassOf" "SubClassOf" "SubClassOf"
                                       "SubClassOf" "SubClassOf"]}}
    "jev-decision-v2" {"owl-functional" {:residual-quads 74}
+                      "manchester" {:residual-quads 74}
                       "datalog" {:residual-quads 74 :axioms []}}})
 
 (deftest registry

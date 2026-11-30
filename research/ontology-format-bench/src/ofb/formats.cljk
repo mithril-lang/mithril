@@ -26,7 +26,8 @@
             [ofb.datalog :as dl]
             [ofb.nquads :as nq]
             [ofb.edn :as edn]
-            [ofb.rdfxml :as rdfxml]))
+            [ofb.rdfxml :as rdfxml]
+            [ofb.manchester :as manchester]))
 
 (defn- whole [m] {:model (model/normalize m) :out-of-scope []})
 
@@ -124,13 +125,20 @@
                            (when-not residual?
                              (map (fn [l] {:kind :residual-quad :nquad l}) (model/residual-lines n))))})))
 
+(def manchester-syntax
+  {:id "manchester"
+   :scope (axiom-scope manchester/scope false)
+   :write (fn [m opts] (manchester/write (model/normalize m) opts))
+   :read (fn [text _] (let [{:keys [iri axioms]} (manchester/parse text)]
+                        (model/from-rdf (owl/->rdf {:iri iri :axioms axioms}))))})
+
 (def registry
   (atom (into {} (map (juxt :id identity))
               [turtle owl-functional json-ld datalog m-v1 m-v2c m-v2s
-               n-quads edn-data rdf-xml])))
+               n-quads edn-data rdf-xml manchester-syntax])))
 
 (def phase-1-ids ["turtle" "owl-functional" "jsonld" "datalog" "m-v1" "m-v2c" "m-v2s"])
-(def phase-2-ids ["nquads" "edn" "rdfxml"])
+(def phase-2-ids ["nquads" "edn" "rdfxml" "manchester"])
 (def all-ids (into phase-1-ids phase-2-ids))
 
 (defn register [converter] (swap! registry assoc (:id converter) converter))
