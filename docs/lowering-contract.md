@@ -2,7 +2,7 @@
 
 **Status:** interface pointer, not a migration. Written for Kotoba
 `lang/guest-grammar.edn` to pin (see last section). Owning implementation:
-`src/mithril/module_lower.cljk` + `src/mithril/form.cljk`. Nothing here
+`src/mithril/module_lower.cljc` + `src/mithril/form.cljc`. Nothing here
 changes `mithril.ir/v1` (additive-only) or adds code-tier forms: Step A
 stays fenced `.mith`.
 

@@ -18,7 +18,7 @@ Independent operator source is withheld from model inputs/image, qualified BEFOR
 actual inference. Seed approved main11a7917c122841dd47f9f18158c72fcafa27d4fb plus one
 read-only OPERATOR policy test overlay: old declared initializer FunctionRef refusal
 becomes unknown target refusal for intended new capability. Retained count90/458.
-Final task96159UTF8bytes/goal3457chars/nine full files, only native_js.cljk editable,
+Final task96159UTF8bytes/goal3457chars/nine full files, only native_js.cljc editable,
 frozen complete source seed/dependencies image48a1bfb775291bbf84fe229f91a1cf6ac65a8006013c34b0e6318ec5353ac10a,
 Node24.21 nbb source, network none, read-only bounded runner, no JVM fallback.
 Manual native reference produces12 fresh-realm snapshots, captured Node26.7 then

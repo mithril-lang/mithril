@@ -164,7 +164,7 @@ Repository evidence: [identifier main audit](harness-checkpoints/2026-10-10/iden
 Local evidence directory:
 `/Users/junkawasaki/github/mithril-lang/mithril-harness-evaluation-2026-10-07`.
 It retains full CI logs, failed/successful probes, pinned original sources,
-installed packages, candidate source, `controls.cljk`, `peer-controls.cljk` and
+installed packages, candidate source, `controls.cljc`, `peer-controls.cljc` and
 `check-peers.mjs`. Local paths are resumption pointers, not portable CI inputs.
 Compiler checkout: `mithril-harness-language`; System One checkout:
 `mithril-system-one-refactor`. Reverify Git status and exact remote heads first.

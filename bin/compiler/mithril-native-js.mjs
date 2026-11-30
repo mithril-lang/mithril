@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// mithril-native-js: AOT bundle CLI (Item 224 §C.2). Same contract as bin/mithril-native-js.cljk:
+// mithril-native-js: AOT bundle CLI (Item 224 §C.2). Same contract as bin/mithril-native-js.cljc:
 //   mithril-native-js <source.mith> --target js|js-browser --output <file.mjs>
 // node:fs only (allowlist). Compiler is packages/runtime/dist/compiler.mjs.
 import fs from 'node:fs';

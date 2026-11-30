@@ -1,5 +1,5 @@
---- a/src/mithril/native_declarations.cljk
-+++ b/src/mithril/native_declarations.cljk
+--- a/src/mithril/native_declarations.cljc
++++ b/src/mithril/native_declarations.cljc
 @@ -793,12 +793,18 @@
                      (fail! :mithril.native-declarations/link "Program exports use explicit checked reexport groups")) doc) modules)
         targets (augmentation-targets documents)
@@ -52,8 +52,8 @@
          (swap! registry assoc-in [:blocks id space (str target-prefix suffix)]
                 (assoc metadata :canonical (or (:canonical metadata) n) :access-scope target-prefix :lexical true)))))))
     (swap! registry assoc :module-tables @tables)
---- a/src/mithril/form.cljk
-+++ b/src/mithril/form.cljk
+--- a/src/mithril/form.cljc
++++ b/src/mithril/form.cljc
 @@ -45,6 +45,7 @@
     'mithril/native-js-declaration-module "NativeJsDeclarationModule"
     'mithril/native-js-declaration-program "NativeJsDeclarationProgram"
@@ -71,8 +71,8 @@
                                  :else "https://mithril.fund/context/v1")
                    "@type" (get top-level-tags tag))
  
---- a/src/mithril/native_declaration_composition.cljk
-+++ b/src/mithril/native_declaration_composition.cljk
+--- a/src/mithril/native_declaration_composition.cljc
++++ b/src/mithril/native_declaration_composition.cljc
 @@ -21,12 +21,40 @@
  (defn- version! [value]
   (when-not (and (string? value) (<= (count value) 64) (re-matches #"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?" value))

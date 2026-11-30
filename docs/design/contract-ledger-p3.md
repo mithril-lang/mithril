@@ -6,7 +6,7 @@ This note does not change the workspace-ops-v1 vocabulary (`ontology/workspace-o
 Item 323 P0, mithril-lang/mithril#176) and does not ingest anything into production.
 The only runtime artifact is the example fixture
 `test/fixtures/workspace-ops/contract-zdr-fund-mithril.nq`; it is exercised by
-`test/mithril/workspace_ops_test.cljk` and by `mithril reason` directly.
+`test/mithril/workspace_ops_test.cljc` and by `mithril reason` directly.
 
 ## 1. Purpose and non-goals
 
@@ -228,10 +228,10 @@ one, because fixtures validate as-conforming.
 mithril reason ontology/workspace-ops-v1.mith test/fixtures/workspace-ops/contract-zdr-fund-mithril.nq
 # expect CONFORMS, exit 0
 
-node scripts/run-sci.mjs test/run.cljk   # full suite (includes workspace_ops_test)
+node scripts/run-sci.mjs test/run.cljc   # full suite (includes workspace_ops_test)
 ```
 
-`test/mithril/workspace_ops_test.cljk` gains one deftest pinning the new
+`test/mithril/workspace_ops_test.cljc` gains one deftest pinning the new
 fixture's conformance alongside the existing `conforming.nq` /
 `violating.nq` pair. The pre-existing P0 fixtures are untouched; this PR does
 not replace `conforming.nq`'s skeleton with the realistic chain.

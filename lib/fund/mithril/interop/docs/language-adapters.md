@@ -36,7 +36,7 @@ installed provider. The provider's existing input validation and effects remain.
 ## cljk
 
 Add the installed libraries' `src` directories (or extracted package namespaces)
-to the source classpath. `interop.cljk` is the common portable protocol facade.
+to the source classpath. `interop.cljc` is the common portable protocol facade.
 The caller supplies a transport capability; the Mithril Node host can supply it:
 
 ```clojure
@@ -67,7 +67,7 @@ common-ID import's digest, and resolves it to
 `https://mithril.fund/lib/fund.mithril.lib.xml` before standard compilation.
 Existing IRI imports retain their normal compiler behavior. This is source
 resolution; a handler declaration alone does not execute a host operation.
-The CLI `bin/mithril-library.cljk` exposes resolve, compile and explicit invoke.
+The CLI `bin/mithril-library.cljc` exposes resolve, compile and explicit invoke.
 
 ## Kotoba
 

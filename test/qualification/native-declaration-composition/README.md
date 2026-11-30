@@ -70,7 +70,7 @@ cleaned up after a write failure.
 
 ```sh
 node /path/to/nbb/cli.js --config offline.edn -cp src \
-  bin/mithril-native-declaration-composition.cljk composition.mith \
+  bin/mithril-native-declaration-composition.cljc composition.mith \
   --target js --output-directory new-types
 ```
 

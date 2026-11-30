@@ -16,10 +16,6 @@ function mirror(src,dest){
   const from=path.join(src,e.name),to=path.join(dest,e.name);
   if(e.isDirectory())mirror(from,to);else{
    fs.symlinkSync(from,to);
-   if(e.name.endsWith('.cljk')){
-    const alias=path.join(dest,e.name.slice(0,-5)+'.cljs');
-    if(!fs.existsSync(path.join(src,e.name.slice(0,-5)+'.cljs')))fs.symlinkSync(from,alias);
-   }
   }
  }
 }

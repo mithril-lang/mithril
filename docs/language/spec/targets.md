@@ -138,13 +138,13 @@ not a Definition CID (ipld-identity.md §6.1); its CIDs are not published.
 
 | Target | Code today |
 |---|---|
-| HTML | Not a generic emitter. `web_lower.cljk` lowers web applications to Amu dispatch code. MithrilPress static export and the codegraph HTML UI exist separately. |
-| JSON-LD | `compiler.cljk` projects JSON-LD. Turtle is not emitted. |
-| JSON Schema / OpenAPI / `.d.ts` / route table | `.d.ts` comes from native declarations (`native_declaration_emit.cljk`), which belong to the native-js maintenance path. The others are not implemented. |
-| JS ESM | `native_js.cljk` / `native_esm.cljk` emit for checked host-call modules (maintenance-only, #178). There is no IR-based JS emitter. |
+| HTML | Not a generic emitter. `web_lower.cljc` lowers web applications to Amu dispatch code. MithrilPress static export and the codegraph HTML UI exist separately. |
+| JSON-LD | `compiler.cljc` projects JSON-LD. Turtle is not emitted. |
+| JSON Schema / OpenAPI / `.d.ts` / route table | `.d.ts` comes from native declarations (`native_declaration_emit.cljc`), which belong to the native-js maintenance path. The others are not implemented. |
+| JS ESM | `native_js.cljc` / `native_esm.cljc` emit for checked host-call modules (maintenance-only, #178). There is no IR-based JS emitter. |
 | Python | Not implemented. |
 | Rust | Stub only in #180 (open). |
-| Amu | `module_lower.cljk` → Amu source. AOT bundle and guest fail-closed in #179 (open). |
+| Amu | `module_lower.cljc` → Amu source. AOT bundle and guest fail-closed in #179 (open). |
 
 ## 8. Open points
 

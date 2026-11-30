@@ -95,7 +95,7 @@ def          (format "mithril.ir/def-v1")         -> Definition CID
   keeps the source names (D7, readable source).
 - **Tier A stays byte-identical.** A module that uses only Tier A ops still
   lowers through `transpiler-ipld/ir-v1` with an unchanged CID. Regression gate:
-  every Tier A fixture CID in `test/mithril/transpiler_ipld_test.cljk` is
+  every Tier A fixture CID in `test/mithril/transpiler_ipld_test.cljc` is
   unchanged after M2. The Tier B root is a new format string, not a mutation of
   ir-v1. The *named view* of a definition is derived, not stored: denormalize
   the `def` body using `named-def.binders` for locals and the target
@@ -117,7 +117,7 @@ All nodes are maps with string keys, an `"op"` discriminator and a `"type"`.
 |---|---|---|
 | `literal` | `value` | i64 as decimal string; bool; string; **`nil` → `null`** |
 | `local` | `name` (named) / `index` (def block) | de Bruijn index in `def`. See §2.3 |
-| `call` / `intrinsic` | `name`, `args` | In `def`, `call` carries `"ref": Link(def)` instead of `name`. Intrinsics stay by name (closed table in `module.cljk`) |
+| `call` / `intrinsic` | `name`, `args` | In `def`, `call` carries `"ref": Link(def)` instead of `name`. Intrinsics stay by name (closed table in `module.cljc`) |
 | `lambda` | `params`, `returns`, `body` | params keep types; names live only in `named-def` |
 | `function-ref` | `name` / `ref` | as `call` |
 | `invoke` | `function`, `function-type`, `args` | |
@@ -134,7 +134,7 @@ All nodes are maps with string keys, an `"op"` discriminator and a `"type"`.
 | **`dispatch-call`** | `protocol`, `method`, `target`, `args`, `impl: Link(def)` | Single static dispatch on the checked type of `target` (§4.7). Check resolves `impl`, so backends never dispatch dynamically |
 | **`foreign-import`** | `catalog`, `symbol`, `type` | The only FFI seam. `def.kind = "foreign"`. `catalog` names a reviewed per-target catalog entry (§3.4) |
 | **`error`** | `code`, `fields` | Raises a named Mithril error. `code` is a namespaced string (e.g. `"mithril/integer-overflow"`) |
-| **`host-*`** | as `form.cljk` | The 55 `host-*` forms in `form.cljk` (`host-method`, `host-get`, `host-try-catch`, `host-for-of`, …), one op each, same field names. **JS-only**: Python and Rust refuse them (§3) |
+| **`host-*`** | as `form.cljc` | The 55 `host-*` forms in `form.cljc` (`host-method`, `host-get`, `host-try-catch`, `host-for-of`, …), one op each, same field names. **JS-only**: Python and Rust refuse them (§3) |
 
 Types (extending #180's `type-node`): `"i64" "bool" "string" "nil" "js-value"`,
 `{"fn" [[T…] R]}` (unchanged), and new `{"vector" T}`, `{"record" IRI}`,
@@ -542,7 +542,7 @@ follows the `digest-baseline.edn` precedent. One file per module:
 
 `tools/parity/` (transpiler design §7.2) contains one runner per lane that
 takes `(root CID, export, args)` and prints the dag-json result or the error
-triple. The driver lives in the existing modules runner (`test/run_modules.cljk`),
+triple. The driver lives in the existing modules runner (`test/run_modules.cljc`),
 so `ir-eval`, `js` and the comparison logic run in the current CI job. The
 `python`, `rust` and `amu-wasm` lanes are new jobs in `.github/workflows/`
 (new workflow `transpiler.yml`) with pinned toolchains, run without the cache
@@ -623,9 +623,9 @@ from the text above, the decision wins.
 
 | Section | Source |
 |---|---|
-| §1.1, §2.1 Tier A shapes | PR #180 `src/mithril/transpiler_ipld.cljk`, `transpiler_rust.cljk` |
+| §1.1, §2.1 Tier A shapes | PR #180 `src/mithril/transpiler_ipld.cljc`, `transpiler_rust.cljc` |
 | §1.2, §2.4 Definition CID | PR #173 `definition-cid`, `pair-definition-cids`; v0.6 §3.4, §4 |
-| §2.2 nodes | transpiler design §4.2–4.3, `form.cljk` `host-*` table, `module.cljk` checked ops |
+| §2.2 nodes | transpiler design §4.2–4.3, `form.cljc` `host-*` table, `module.cljc` checked ops |
 | §3 | transpiler design §5.1, §5.3, §5.5 |
 | §4 | D9; replaces transpiler design §5.2 |
 | §5 | transpiler design §7.1–7.2; v0.6 §6 (L2) |

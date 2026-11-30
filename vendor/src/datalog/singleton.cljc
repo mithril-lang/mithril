@@ -20,7 +20,7 @@
   On ClojureScript `of` is `#{v}`: the footprint problem is the JVM SUT's,
   and a SCI deftype over the core set protocols is a second thing to be
   wrong about in the runtime that does not have the problem (see the
-  note on SCI deftype in `run-tests.cljk`)."
+  note on SCI deftype in `run-tests.cljc`)."
   #?(:clj (:import [clojure.lang IPersistentSet IPersistentCollection Seqable Counted
                     IHashEq IFn AFn Murmur3 RT]
                    [java.util Set Iterator Collections])))

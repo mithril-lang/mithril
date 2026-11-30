@@ -14,7 +14,7 @@ try{
   writeFileSync(config,`{:paths [${JSON.stringify(join(root,'src'))} ${JSON.stringify(join(root,'vendor/src'))} ${JSON.stringify(join(root,'test'))}]}`);
   for(const name of ['java','javac','clojure','clj'])writeFileSync(join(dir,name),
     '#!/bin/sh\n: > "$MITHRIL_NATIVE_JVM_MARKER"\nexit 97\n',{mode:0o755});
-  const result=spawnSync(process.execPath,[engine,'--config',config,'test/run_native_js.cljk'],
+  const result=spawnSync(process.execPath,[engine,'--config',config,'test/run_native_js.cljc'],
     {cwd:root,stdio:'inherit',timeout:300000,env:{...process.env,
       PATH:dir+delimiter+process.env.PATH,MITHRIL_NATIVE_JVM_MARKER:marker,MITHRIL_NATIVE_ENGINE:engine}});
   if(existsSync(marker))throw Error('Forbidden JVM launcher was invoked');

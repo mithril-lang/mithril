@@ -1,6 +1,6 @@
 ----- Error --------------------------------------
 Message:  Unknown native function
-Location: /workspace/src/mithril/native_js.cljk:17:3
+Location: /workspace/src/mithril/native_js.cljc:17:3
 
 ----- Context ------------------------------------
 13:     "let" "new" "null" "package" "private" "protected" "public" "return"
@@ -16,17 +16,17 @@ Location: /workspace/src/mithril/native_js.cljk:17:3
 22:   (shape! value (if (contains? value flag) (conj (vec required) flag) required))
 
 ----- Stack trace --------------------------------
-mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljk:17:3 
-mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljk:16:1 
-mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljk:100:15 
-mithril.native-js                  - /workspace/src/mithril/native_js.cljk:74:16 
+mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljc:17:3 
+mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljc:16:1 
+mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljc:100:15 
+mithril.native-js                  - /workspace/src/mithril/native_js.cljc:74:16 
 clojure.core/mapv                  - cljs/core.cljs:5450:7 
 ...
-mithril.native-js/check-document   - /workspace/src/mithril/native_js.cljk:327:30 
-mithril.native-js/check-document   - /workspace/src/mithril/native_js.cljk:292:1 
-mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljk:496:44 
-mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljk:496:1 
-module-init-control                - /opt/init-controls/compile.cljk:4:15 
+mithril.native-js/check-document   - /workspace/src/mithril/native_js.cljc:327:30 
+mithril.native-js/check-document   - /workspace/src/mithril/native_js.cljc:292:1 
+mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljc:496:44 
+mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljc:496:1 
+module-init-control                - /opt/init-controls/compile.cljc:4:15 
 
 file:///opt/nbb/lib/nbb_main.js:13
 $APP.aH),$APP.VZ);return g.B?g.B():g.call(null)}):null).then(function(g){$APP.k($APP.k(d)?g!=null:d)&&$APP.dz.o($APP.y([g],0));return g}).catch(function(g){$APP.Dla(g,b);$APP.k($APP.ez.h(b))&&console.error(g);throw Error($APP.Hk(g));})})):console.error("Usage: "+$APP.I.h("nbb")+" \x3cscript\x3e or nbb -e \x3cexpr\x3e.")})();

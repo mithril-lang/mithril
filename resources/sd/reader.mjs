@@ -4,7 +4,7 @@
  * surface to the JSON-LD document model that `resources/sd/runtime.cjs`
  * consumes. This is the Node-side equivalent of `mithril.form/parse` for
  * the RDF subset the SD lane declares: the token, IRI and lowering rules
- * mirror `src/mithril/form.cljk` (reader, `rdf-id!`, `lower-rdf-data`,
+ * mirror `src/mithril/form.cljc` (reader, `rdf-id!`, `lower-rdf-data`,
  * `lower-literal`) so the identical .mith file lowers to the identical
  * document on the Clojure and Node paths. No eval, no I/O: refusal is the
  * only error path.

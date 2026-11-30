@@ -5,7 +5,7 @@ It has no build-time JavaScript, remote assets, or runtime dependencies.
 
 `index.html` is the public reference page. `grammar.ebnf` is the downloadable
 reader-shape grammar. Keep both aligned with `docs/language/README.md` and the
-implementation in `src/mithril/form.cljk` and `src/mithril/compiler.cljk`.
+implementation in `src/mithril/form.cljc` and `src/mithril/compiler.cljc`.
 
 `CNAME` binds the custom hostname. It is copied to the Pages publishing branch
 only by the gated cutover step in `.github/workflows/dataset.yml`

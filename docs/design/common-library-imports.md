@@ -10,9 +10,9 @@ The Mithril host accepts a reviewed Python executable and adapter root explicitl
 ```sh
 export MITHRIL_INTEROP_PYTHON=/reviewed/venv/bin/python
 export MITHRIL_INTEROP_ROOT=/reviewed/interop
-node scripts/run-mission-sci.mjs bin/mithril-library.cljk resolve fund.mithril.lib.xml
-node scripts/run-mission-sci.mjs bin/mithril-library.cljk invoke fund.mithril.lib.siso.link16 link16-loopback arguments.json
-node scripts/run-mission-sci.mjs bin/mithril-library.cljk compile application.mith registry.json
+node scripts/run-mission-sci.mjs bin/mithril-library.cljc resolve fund.mithril.lib.xml
+node scripts/run-mission-sci.mjs bin/mithril-library.cljc invoke fund.mithril.lib.siso.link16 link16-loopback arguments.json
+node scripts/run-mission-sci.mjs bin/mithril-library.cljc compile application.mith registry.json
 ```
 
 `arguments.json` is the operation's JSON argument object, for example `{}` for

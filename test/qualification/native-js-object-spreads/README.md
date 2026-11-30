@@ -10,7 +10,7 @@ literal spreads preserve ordinary native property/exception/operand order. Old
 HostSpread @type/value IR and all prior artifact bytes remain unchanged.
 
 The Form tag was operator-authored and read-only before inference. Only
-native_js.cljk editable. Source main4f33eefeb985bdf1d6dfdb99a04a66346854e95f plus
+native_js.cljc editable. Source main4f33eefeb985bdf1d6dfdb99a04a66346854e95f plus
 exact approved Form overlay, six full files, task82,253 bytes, goal2,479 characters.
 Approved image199ed7b0684d4903d2042759240d935a9d87ca1444a1134d4066028c978e5025
 contains complete repository and frozen dependencies. No file truncation, rawJS,

@@ -1,6 +1,6 @@
 ----- Error --------------------------------------
 Message:  Unsupported native JS expression
-Location: /workspace/src/mithril/native_js.cljk:17:3
+Location: /workspace/src/mithril/native_js.cljc:17:3
 
 ----- Context ------------------------------------
 13:     "let" "new" "null" "package" "private" "protected" "public" "return"
@@ -16,17 +16,17 @@ Location: /workspace/src/mithril/native_js.cljk:17:3
 22:   (shape! value (if (contains? value flag) (conj (vec required) flag) required))
 
 ----- Stack trace --------------------------------
-mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljk:17:3 
-mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljk:16:1 
-mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljk:260:7 
-mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljk:57:1 
-mithril.native-js                  - /workspace/src/mithril/native_js.cljk:315:46 
+mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljc:17:3 
+mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljc:16:1 
+mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljc:260:7 
+mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljc:57:1 
+mithril.native-js                  - /workspace/src/mithril/native_js.cljc:315:46 
 ...
-mithril.native-js/check-document   - /workspace/src/mithril/native_js.cljk:262:1 
-mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljk:460:44 
-mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljk:460:1 
-string-time-prereqs                - /opt/string-time-controls/prereqs.cljk:8:158 
-string-time-prereqs                - /opt/string-time-controls/prereqs.cljk:8:1 
+mithril.native-js/check-document   - /workspace/src/mithril/native_js.cljc:262:1 
+mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljc:460:44 
+mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljc:460:1 
+string-time-prereqs                - /opt/string-time-controls/prereqs.cljc:8:158 
+string-time-prereqs                - /opt/string-time-controls/prereqs.cljc:8:1 
 
 file:///opt/nbb/lib/nbb_main.js:13
 $APP.aH),$APP.VZ);return g.B?g.B():g.call(null)}):null).then(function(g){$APP.k($APP.k(d)?g!=null:d)&&$APP.dz.o($APP.y([g],0));return g}).catch(function(g){$APP.Dla(g,b);$APP.k($APP.ez.h(b))&&console.error(g);throw Error($APP.Hk(g));})})):console.error("Usage: "+$APP.I.h("nbb")+" \x3cscript\x3e or nbb -e \x3cexpr\x3e.")})();

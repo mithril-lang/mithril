@@ -18,7 +18,7 @@ all five qualified artifact hashes (including whole types) remain unchanged.
 The two inert Form mappings are OPERATOR authored before inference, read-only.
 Original task.json is published mainaa39fc814fe9d7ce9b858f755844fdef5ee168ba plus
 that exact Form overlay, seven complete source/reference/control files,87,586bytes,
-goal3,549characters; only native_js.cljk editable. Frozen image873b3d66920d62e0b029099749fa784ce5891dbeb75b201074673898ba08937b.
+goal3,549characters; only native_js.cljc editable. Frozen image873b3d66920d62e0b029099749fa784ce5891dbeb75b201074673898ba08937b.
 Before inference paired reference23 groups and retained86tests/444assertions passed
 in pinned offline Node24.21 nbb source, no JVM marker. The image contains complete
 approved source seed and dependencies, no ambient host checkout/environment/auth.

@@ -1,7 +1,7 @@
 ;; clj / cljs parity of the identity codec (ipld-identity.md §3, §5, §6.1).
 ;;
 ;; Every case below runs on both hosts: on :cljs through the module suite
-;; (test/run_modules.cljk, pinned nbb), on :clj through the JVM Clojure CLI
+;; (test/run_modules.cljc, pinned nbb), on :clj through the JVM Clojure CLI
 ;; (scripts/test-ipld-parity-clj.sh). Each host must produce exactly the
 ;; `golden` outcome: the same DAG-CBOR bytes and CID, or the same named
 ;; `:mithril/error` code. A host exception that is not a named refusal never

@@ -27,7 +27,7 @@ microtask order, thrown/rejected identity, real Promise prototypes, generator
 start/resume/return/throw and finally override, delegated iterator return/throw,
 async generator request queuing/rejection, async arrow lexical receivers/arguments/
 new.target, class method super/shape and enclosing suspension in class keys/base.
-[Source checks](../../mithril/native_suspension_test.cljk) also cover scope/shape
+[Source checks](../../mithril/native_suspension_test.cljc) also cover scope/shape
 refusals. At this original qualification: 38 source tests / 152 assertions. Retained package/runtime
 and strict declaration controls must also pass. These are finite Node checks;
 js-browser output execution in Node is not a browser host, native or Q9 claim.

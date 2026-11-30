@@ -5,7 +5,7 @@ This note summarises the Owner's contract-acceptance decision of 2026-11-26 and
 maps each rule (R1..R11) to the SHACL shapes that enforce it. It does not
 restate the rules: each `CA:PolicyRule` individual in the `.mith` carries its
 `statement` in Japanese and English, its `rationale`, and its `enforcedBy`
-shape list, and `test/mithril/contract_acceptance_test.cljk` pins all of it.
+shape list, and `test/mithril/contract_acceptance_test.cljc` pins all of it.
 Nothing here sends, signs, bills or writes to HubSpot / Dropbox Sign /
 DocuSign / Stripe; description and validation only.
 
@@ -37,7 +37,7 @@ conforming fixtures are unchanged.
 `CA:DecisionQuestion` individuals declare, per question, a subject class, the
 state-claim class added hypothetically, the gate shapes that block the action,
 and (R11) the approval shape. `mithril.contract-acceptance/decide` evaluates
-them; `bin/mithril-contract-acceptance.cljk` prints the JSON decision.
+them; `bin/mithril-contract-acceptance.cljc` prints the JSON decision.
 
 | Question key | Subject | Claim | Gate shapes | Approval shape |
 |---|---|---|---|---|

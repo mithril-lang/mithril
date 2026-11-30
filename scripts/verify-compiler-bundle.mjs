@@ -3,7 +3,7 @@
 // Usage: node scripts/verify-compiler-bundle.mjs --nbb <nbb-cli.js>
 //
 // For every bin/compiler/mithril-native-*.mjs CLI this runs the same input
-// through the bundle CLI and through the legacy bin/mithril-native-*.cljk
+// through the bundle CLI and through the legacy bin/mithril-native-*.cljc
 // (nbb) CLI and requires:
 //   * identical exit status; a nonzero status must be exactly 65 on BOTH
 //     sides with an identical REFUSE code field (REFUSE\t<code>\t…)
@@ -54,7 +54,7 @@ function sameTree(a, b) {
 // For dir mode both sides get their own fresh output directory.
 function run(spec) {
   const bundleCLI = join(repo, 'bin/compiler', `${spec.cli}.mjs`);
-  const legacyCLI = join(repo, 'bin', `${spec.cli}.cljk`);
+  const legacyCLI = join(repo, 'bin', `${spec.cli}.cljc`);
   const src = spec.input;
   const flat = spec.name.replace(/[^A-Za-z0-9_.-]/g, '-');
   const bundleOut = join(dir, `${flat}-bundle${spec.mode === 'dir' ? '-dir' : '.out'}`);
@@ -81,7 +81,7 @@ function compositionFixtures() {
   const fixtures = join(dir, 'composition');
   mkdirSync(fixtures);
   const r = spawnSync(process.execPath, [nbb, '--config', config, '-cp', 'src',
-    join(repo, 'test/qualification/native-declaration-composition/controls/admission.cljk')],
+    join(repo, 'test/qualification/native-declaration-composition/controls/admission.cljc')],
     {encoding: 'utf8', env: {...process.env, MITHRIL_COMPOSITION_FIXTURES: fixtures}});
   if (r.status !== 0) throw Error(`composition fixture admission failed: ${r.stderr}`);
   return fixtures;

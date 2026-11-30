@@ -8,10 +8,10 @@ Emit runtime and declarations with the same output basename:
 
 ```sh
 node <pinned-engine>/cli.js --config <offline-config> -cp src \
-  bin/mithril-native-package.cljk examples/native-js-cosmokit.mith \
+  bin/mithril-native-package.cljc examples/native-js-cosmokit.mith \
   --target js --output /tmp/cosmokit.mjs
 node <pinned-engine>/cli.js --config <offline-config> -cp src \
-  bin/mithril-native-declarations.cljk examples/native-js-cosmokit-declarations.mith \
+  bin/mithril-native-declarations.cljc examples/native-js-cosmokit-declarations.mith \
   --target js --output /tmp/cosmokit.d.mts
 node scripts/test-native-declarations.mjs --engine <pinned-engine>/cli.js \
   --typescript <typescript-6.0.3>/lib/typescript.js --type-roots <@types-directory>

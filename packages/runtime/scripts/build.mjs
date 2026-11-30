@@ -1,18 +1,16 @@
 // Build @mithril-lang/runtime: one plain ESM module that runs the Mithril
 // language with no nbb, kbb or Kotoba toolchain at consume time.
 //
-// 1. Mirror every .cljk under src/ and vendor/src/ to build/shadow-src/*.cljc
-//    (shadow-cljs reads .cljs/.cljc/.clj only; a sibling .cljc wins).
-// 2. Generate mithril.runtime.build-info (version, source sha, embedded lib text).
-// 3. shadow-cljs release → dist/runtime.mjs, then record its SHA-256.
+// 1. Generate mithril.runtime.build-info (version, source sha, embedded lib text).
+// 2. shadow-cljs release → dist/runtime.mjs, then record its SHA-256.
 //
 //   node packages/runtime/scripts/build.mjs [--check]
 //
 // --check rebuilds into a temp dir and fails if dist/ differs (reproducibility).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pkg = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,24 +25,7 @@ const dirty = git('status', '--porcelain', '--', 'src', 'vendor/src', 'lib/app',
 if (dirty && !process.env.MITHRIL_RUNTIME_ALLOW_DIRTY) throw new Error('Runtime sources have uncommitted changes:\n' + dirty);
 const sourceSha = git('log', '-1', '--format=%H', '--', 'src', 'vendor/src', 'lib/app', 'packages/runtime/src');
 
-function* walk(dir) {
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) yield* walk(p);
-    else yield p;
-  }
-}
 rmSync(shim, { recursive: true, force: true });
-let mirrored = 0;
-for (const root of [join(repo, 'src'), join(repo, 'vendor/src')]) {
-  for (const p of walk(root)) {
-    if (!p.endsWith('.cljk') || existsSync(p.replace(/\.cljk$/, '.cljc'))) continue;
-    const target = join(shim, relative(root, p).replace(/\.cljk$/, '.cljc'));
-    mkdirSync(dirname(target), { recursive: true });
-    cpSync(p, target);
-    mirrored++;
-  }
-}
 
 const { version } = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
 const libText = readFileSync(join(repo, 'lib/app/agent-loop-v1.mith'), 'utf8');
@@ -68,7 +49,7 @@ if (build.status !== 0) process.exit(build.status ?? 1);
 const bundle = readFileSync(join(pkg, 'build/esm/runtime.js'));
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'runtime.mjs'), bundle);
-const manifest = { name: '@mithril-lang/runtime', version, sourceSha, sha256: sha256(bundle), bytes: bundle.length, mirroredCljk: mirrored };
+const manifest = { name: '@mithril-lang/runtime', version, sourceSha, sha256: sha256(bundle), bytes: bundle.length };
 writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 // Second entrypoint: the AOT compiler bundle for bin/mithril-native-* CLIs.
 const compilerBundle = readFileSync(join(pkg, 'build/compiler-esm/compiler.js'));

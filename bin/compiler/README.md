@@ -1,7 +1,7 @@
 # bin/compiler — AOT native compiler CLIs (Item 224 §C.2)
 
 Node entry points into `packages/runtime/dist/compiler.mjs` (shadow-cljs AOT
-bundle). They replace the `bin/mithril-native-*.cljk` nbb CLIs with identical
+bundle). They replace the `bin/mithril-native-*.cljc` nbb CLIs with identical
 contracts:
 
 | CLI | Usage | Exit codes |
@@ -17,15 +17,15 @@ contracts:
 `REFUSE\t<name>-target\t…` and exits 65 before touching the filesystem.
 `node:fs`/`node:path` are the only Node imports (allowlist); all compile/check
 logic runs in the bundle. Bounded reads (≤1MiB, regular non-symlink files)
-and admission-before-write semantics match the legacy `.cljk` CLIs.
+and admission-before-write semantics match the legacy `.cljc` CLIs.
 
 Build: `MITHRIL_RUNTIME_ALLOW_DIRTY=1 node packages/runtime/scripts/build.mjs`
 (needs JVM; cached in `~/.m2`).
 Reproducibility: `node packages/runtime/scripts/build.mjs --check`
 compares both `dist/runtime.mjs` and `dist/compiler.mjs` hashes.
 
-PR #174's `form.cljk` metadata refusal is merged and baked into the bundle;
+PR #174's `form.cljc` metadata refusal is merged and baked into the bundle;
 `^:`-prefixed sources REFUSE `metadata` through both pipelines.
 Parity gate: `node scripts/verify-compiler-bundle.mjs --nbb <nbb-cli.js>`
-runs all six CLIs against the legacy `.cljk` oracle and is wired into
+runs all six CLIs against the legacy `.cljc` oracle and is wired into
 `.github/workflows/native-js.yml`.

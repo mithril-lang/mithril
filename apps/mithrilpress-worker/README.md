@@ -7,7 +7,7 @@ contracts and remain unchanged. This name change does not migrate data,
 activate hosting/DNS/billing, or establish a production deployment.
 
 This package is the first host adapter for the Mithril Sites content
-model in `src/mithril/sites_cms.cljk` and `ontology/sites-cms-v1.mith`. Platform
+model in `src/mithril/sites_cms.cljc` and `ontology/sites-cms-v1.mith`. Platform
 tenant hostname validation is authored in Mithril at
 `apps/mithrilpress-worker/src/platform_hostname.mith` and compiled to the
 checked-in Worker module. It uses Cloudflare D1 and R2, and serves only an
@@ -87,7 +87,7 @@ normalization and static, layout-degraded, dynamic, and unknown classification;
 JavaScript retains the bounded comment-token scan and report aggregation. The
 Worker retains host responsibility for cross-record taxonomy references and
 cycles, D1/R2 and AI I/O, HTML sanitization, language-tag canonicalization, and
-slug collision resolution. The `.cljk` model remains the platform-neutral
+slug collision resolution. The `.cljc` model remains the platform-neutral
 reference boundary;
 the `.mith` modules are the executable Worker contracts. Regenerate all
 checked-in modules from the repository root or this package directory with
