@@ -9,7 +9,7 @@ pinned context. This is separate from the Mithril Dataset format specification.
 - [Language reference site source](../../site/lang.mithril.fund/index.html)
 - [Form surface grammar](../../site/lang.mithril.fund/grammar.ebnf)
 - [Mithril compiler and language kernel](../../README.md#mithrils-own-language-kernel-and-code-graph)
-- [Form reader implementation](../../src/mithril/form.cljk)
+- [Form reader implementation](../../src/mithril/form.cljc)
 - [Kotoba and Amu architecture](../../README.md#semantic-core-and-execution-core)
 
 The public URL is `https://lang.mithril.fund/`. Publication of this directory

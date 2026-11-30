@@ -1,6 +1,6 @@
 ----- Error --------------------------------------
 Message:  HostArgumentsLength requires a source normal function context
-Location: /workspace/src/mithril/native_js.cljk:17:3
+Location: /workspace/src/mithril/native_js.cljc:17:3
 
 ----- Context ------------------------------------
 13:     "let" "new" "null" "package" "private" "protected" "public" "return"
@@ -16,17 +16,17 @@ Location: /workspace/src/mithril/native_js.cljk:17:3
 22:   (shape! value (if (contains? value flag) (conj (vec required) flag) required))
 
 ----- Stack trace --------------------------------
-mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljk:17:3 
-mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljk:16:1 
-mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljk:112:13 
-mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljk:204:33 
-mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljk:200:13 
+mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljc:17:3 
+mithril.native-js/fail!            - /workspace/src/mithril/native_js.cljc:16:1 
+mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljc:112:13 
+mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljc:204:33 
+mithril.native-js/expression!      - /workspace/src/mithril/native_js.cljc:200:13 
 ...
-mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljk:433:44 
-mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljk:433:1 
-types-scope/verify                 - /opt/types-scope-controls/types-scope.cljk:17:17 
-types-scope/verify                 - /opt/types-scope-controls/types-scope.cljk:10:1 
-types-scope                        - /opt/types-scope-controls/types-scope.cljk:21:1 
+mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljc:433:44 
+mithril.native-js/compile-document - /workspace/src/mithril/native_js.cljc:433:1 
+types-scope/verify                 - /opt/types-scope-controls/types-scope.cljc:17:17 
+types-scope/verify                 - /opt/types-scope-controls/types-scope.cljc:10:1 
+types-scope                        - /opt/types-scope-controls/types-scope.cljc:21:1 
 
 file:///opt/nbb/lib/nbb_main.js:13
 $APP.aH),$APP.VZ);return g.B?g.B():g.call(null)}):null).then(function(g){$APP.k($APP.k(d)?g!=null:d)&&$APP.dz.o($APP.y([g],0));return g}).catch(function(g){$APP.Dla(g,b);$APP.k($APP.ez.h(b))&&console.error(g);throw Error($APP.Hk(g));})})):console.error("Usage: "+$APP.I.h("nbb")+" \x3cscript\x3e or nbb -e \x3cexpr\x3e.")})();

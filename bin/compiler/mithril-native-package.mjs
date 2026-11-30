@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// mithril-native-package: AOT bundle CLI. Mirrors bin/mithril-native-package.cljk.
+// mithril-native-package: AOT bundle CLI. Mirrors bin/mithril-native-package.cljc.
 import fs from 'node:fs';
 import path from 'node:path';
 import {compileNativePackage, packageSourceBasenames} from '../../packages/runtime/dist/compiler.mjs';

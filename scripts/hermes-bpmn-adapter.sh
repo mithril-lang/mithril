@@ -21,7 +21,7 @@ runner=(node "${PWD}/scripts/run-sci.mjs")
 if [[ "${KBB:-}" == "1" ]] && command -v kbb >/dev/null 2>&1; then
   runner=(kbb --backend sci)
 fi
-exec "${runner[@]}" "${PWD}/bin/mithril-hermes-scheduler.cljk" tick \
+exec "${runner[@]}" "${PWD}/bin/mithril-hermes-scheduler.cljc" tick \
   "${PWD}/examples/hermes-readonly-scheduler.mith" \
   "${PWD}/examples/hermes-readonly-bot.mith" \
   "${profiles_root}" \

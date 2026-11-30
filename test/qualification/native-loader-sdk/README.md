@@ -96,7 +96,7 @@ MITHRIL_DECLARATIONS_ENGINE=/absolute/path/to/engine/cli.js \
 MITHRIL_DECLARATIONS_TYPESCRIPT=/absolute/path/to/typescript/lib/typescript.js \
 MITHRIL_DECLARATIONS_TYPE_ROOTS=/absolute/path/to/node_modules/@types \
 node /absolute/path/to/engine/cli.js --config /absolute/path/to/offline.edn \
-  -cp src test/qualification/native-loader-sdk/controls/compile.cljk
+  -cp src test/qualification/native-loader-sdk/controls/compile.cljc
 ```
 
 The control compiles both Loader and own Schema through the actual CLI into fresh

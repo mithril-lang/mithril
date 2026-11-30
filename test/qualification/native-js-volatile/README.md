@@ -11,8 +11,8 @@ Public TypeScript types and package linking are separate unfinished gates.
 ## Actual production System One language task
 
 The ordinary authenticated code.mithril.fund generic refactor accepted six full
-selected files (72,402 input JSON bytes, goal3,748 characters). Only native_js.cljk
-and form.cljk were editable. Before inference, the complete published Mithril
+selected files (72,402 input JSON bytes, goal3,748 characters). Only native_js.cljc
+and form.cljc were editable. Before inference, the complete published Mithril
 main27ac92eadd3450d7188d39c2ec9964625f6571c2 repository and frozen dependencies were
 approved as the offline seed; both old source78/408 and native reference15 runtime
 groups passed. Controls/task/image were fixed before the single inference.

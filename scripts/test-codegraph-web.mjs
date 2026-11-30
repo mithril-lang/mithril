@@ -8,11 +8,11 @@ import http from 'node:http';
 import {fileURLToPath} from 'node:url';
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),root=fs.mkdtempSync(path.join(os.tmpdir(),'mithril-web-test-'));
 execFileSync('git',['init','-q',root]);
-fs.writeFileSync(path.join(root,'a.cljk'),'(ns a) (defn leaf [] 1) (defn caller [] (leaf))');
+fs.writeFileSync(path.join(root,'a.cljc'),'(ns a) (defn leaf [] 1) (defn caller [] (leaf))');
 fs.writeFileSync(path.join(root,'guide.md'),'# Guide\n`a/leaf`\nexact-evidence 日本語');
 // More nodes than the offline contract allows: complete-index requests must reach them.
-fs.writeFileSync(path.join(root,'many.cljk'),'(ns many)\n'+Array.from({length:2005},(_,i)=>`(defn f${String(i).padStart(4,'0')} [] ${i})`).join('\n'));
-const proc=spawn('node',['scripts/run-sci.mjs','bin/mithril-codegraph.cljk','web',root],{cwd:repo,stdio:['ignore','pipe','pipe']});
+fs.writeFileSync(path.join(root,'many.cljc'),'(ns many)\n'+Array.from({length:2005},(_,i)=>`(defn f${String(i).padStart(4,'0')} [] ${i})`).join('\n'));
+const proc=spawn('node',['scripts/run-sci.mjs','bin/mithril-codegraph.cljc','web',root],{cwd:repo,stdio:['ignore','pipe','pipe']});
 let stderr='';proc.stderr.on('data',b=>stderr+=b);
 let base;
 try{
@@ -34,7 +34,7 @@ try{
  assert.equal(foreignHost,403);
  assert.equal((await post({operation:'status',noise:'x'.repeat(20000)})).status,413);
  assert.equal((await post({root:'/etc'},'/refresh')).status,400);
- fs.writeFileSync(path.join(root,'a.cljk'),'(ns a) (defn replacement [] 1)');
+ fs.writeFileSync(path.join(root,'a.cljc'),'(ns a) (defn replacement [] 1)');
  // Until explicit refresh, requests stay on the admitted snapshot.
  assert.equal((await post({operation:'node',node:'a/leaf',revision})).status,200);
  const refreshed=await post({},'/refresh');assert.equal(refreshed.status,200);assert.notEqual(refreshed.data['snapshot-digest'],revision);

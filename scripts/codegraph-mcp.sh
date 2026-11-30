@@ -15,6 +15,6 @@ cd "$mithril_package_root"
 # remains only as an explicit opt-in fallback (KBB=1), since it is a
 # kotoba-lang tool rather than part of this repository.
 if [ "${KBB:-}" = "1" ] && command -v kbb >/dev/null 2>&1; then
-  exec kbb --backend sci --classpath src bin/mithril-codegraph.cljk serve "$1"
+  exec kbb --backend sci --classpath src bin/mithril-codegraph.cljc serve "$1"
 fi
-exec node scripts/run-sci.mjs bin/mithril-codegraph.cljk serve "$1"
+exec node scripts/run-sci.mjs bin/mithril-codegraph.cljc serve "$1"

@@ -16,7 +16,7 @@
         "argv": [
           "node",
           "/opt/init-controls/run-check.mjs",
-          "test/run_modules.cljk"
+          "test/run_modules.cljc"
         ]
       },
       {
@@ -37,7 +37,7 @@
         "argv": [
           "node",
           "/opt/init-controls/run-check.mjs",
-          "/opt/init-controls/compile.cljk"
+          "/opt/init-controls/compile.cljc"
         ]
       }
     ]
@@ -49,7 +49,7 @@
       "argv": [
         "node",
         "/opt/init-controls/run-check.mjs",
-        "test/run_modules.cljk"
+        "test/run_modules.cljc"
       ],
       "wall_seconds": 14.325803833,
       "exit_code": 0,
@@ -81,7 +81,7 @@
       "argv": [
         "node",
         "/opt/init-controls/run-check.mjs",
-        "test/run_modules.cljk"
+        "test/run_modules.cljc"
       ],
       "wall_seconds": 12.803796832999998,
       "exit_code": 0,
@@ -113,13 +113,13 @@
       "argv": [
         "node",
         "/opt/init-controls/run-check.mjs",
-        "/opt/init-controls/compile.cljk"
+        "/opt/init-controls/compile.cljc"
       ],
       "wall_seconds": 2.1806465419999985,
       "exit_code": 1,
       "timed_out": false,
       "output_budget_exceeded": false,
-      "output": "----- Error --------------------------------------\nMessage:  Native literals must be finite JSON primitives\nLocation: /workspace/src/mithril/native_js.cljk:17:3\n\n----- Context ------------------------------------\n13:     \"let\" \"new\" \"null\" \"package\" \"private\" \"protected\" \"public\" \"return\"\n14:     \"static\" \"super\" \"switch\" \"this\" \"throw\" \"true\" \"try\" \"typeof\" \"var\"\n15:     \"void\" \"while\" \"with\" \"yield\" \"arguments\" \"eval\"})\n16: (defn- fail! [code detail]\n17:   (throw (ex-info detail {:mithril/error code :detail detail})))\n      ^--- Native literals must be finite JSON primitives\n18: (defn- shape! [value fields]\n19:   (when-not (and (map? value) (= (set fields) (set (keys value))))\n20:     (fail! :mithril.native-js/shape \"Unexpected or missing native JS module fields\")))\n21: (defn- optional-flag! [value required flag]\n22:   (shape! value (if (contains? value flag) (conj (vec required) flag) required))\n\n----- Stack trace --------------------------------\nmithril.native-js/fail!            - /workspace/src/mithril/native_js.cljk:17:3 \nmithril.native-js/fail!            - /workspace/src/mithril/native_js.cljk:16:1 \nmithril.native-js/literal!         - /workspace/src/mithril/native_js.cljk:47:5 \nmithril.native-js/literal!         - /workspace/src/mithril/native_js.cljk:44:1 \nmithril.native-js/expression!      - /workspace/src/mithril/native_js.cljk:83:32 \n...\nmithril.native-js/check-document   - /workspace/src/mithril/native_js.cljk:327:30 \nmithril.native-js/check-document   - /workspace/src/mithril/native_js.cljk:292:1 \nmithril.native-js/compile-document - /workspace/src/mithril/native_js.cljk:500:44 \nmithril.native-js/compile-document - /workspace/src/mithril/native_js.cljk:500:1 \nmodule-init-control                - /opt/init-controls/compile.cljk:19:28 \n\nfile:///opt/nbb/lib/nbb_main.js:13\n$APP.aH),$APP.VZ);return g.B?g.B():g.call(null)}):null).then(function(g){$APP.k($APP.k(d)?g!=null:d)&&$APP.dz.o($APP.y([g],0));return g}).catch(function(g){$APP.Dla(g,b);$APP.k($APP.ez.h(b))&&console.error(g);throw Error($APP.Hk(g));})})):console.error(\"Usage: \"+$APP.I.h(\"nbb\")+\" \\x3cscript\\x3e or nbb -e \\x3cexpr\\x3e.\")})();\n                                                                                                                                                                                                                       ^\n\nError: Native literals must be finite JSON primitives\n    at file:///opt/nbb/lib/nbb_main.js:13:216\n\nNode.js v24.21.0\nfile:///opt/init-controls/run-check.mjs:7\nif(existsSync(marker))throw Error('forbidden JVM launcher');if(r.error||r.status!==0)throw r.error||Error('source check failed: '+r.status);\n                                                                                                    ^\n\nError: source check failed: 1\n    at file:///opt/init-controls/run-check.mjs:7:101\n    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)\n    at async node:internal/modules/esm/loader:647:26\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)\n\nNode.js v24.21.0\n"
+      "output": "----- Error --------------------------------------\nMessage:  Native literals must be finite JSON primitives\nLocation: /workspace/src/mithril/native_js.cljc:17:3\n\n----- Context ------------------------------------\n13:     \"let\" \"new\" \"null\" \"package\" \"private\" \"protected\" \"public\" \"return\"\n14:     \"static\" \"super\" \"switch\" \"this\" \"throw\" \"true\" \"try\" \"typeof\" \"var\"\n15:     \"void\" \"while\" \"with\" \"yield\" \"arguments\" \"eval\"})\n16: (defn- fail! [code detail]\n17:   (throw (ex-info detail {:mithril/error code :detail detail})))\n      ^--- Native literals must be finite JSON primitives\n18: (defn- shape! [value fields]\n19:   (when-not (and (map? value) (= (set fields) (set (keys value))))\n20:     (fail! :mithril.native-js/shape \"Unexpected or missing native JS module fields\")))\n21: (defn- optional-flag! [value required flag]\n22:   (shape! value (if (contains? value flag) (conj (vec required) flag) required))\n\n----- Stack trace --------------------------------\nmithril.native-js/fail!            - /workspace/src/mithril/native_js.cljc:17:3 \nmithril.native-js/fail!            - /workspace/src/mithril/native_js.cljc:16:1 \nmithril.native-js/literal!         - /workspace/src/mithril/native_js.cljc:47:5 \nmithril.native-js/literal!         - /workspace/src/mithril/native_js.cljc:44:1 \nmithril.native-js/expression!      - /workspace/src/mithril/native_js.cljc:83:32 \n...\nmithril.native-js/check-document   - /workspace/src/mithril/native_js.cljc:327:30 \nmithril.native-js/check-document   - /workspace/src/mithril/native_js.cljc:292:1 \nmithril.native-js/compile-document - /workspace/src/mithril/native_js.cljc:500:44 \nmithril.native-js/compile-document - /workspace/src/mithril/native_js.cljc:500:1 \nmodule-init-control                - /opt/init-controls/compile.cljc:19:28 \n\nfile:///opt/nbb/lib/nbb_main.js:13\n$APP.aH),$APP.VZ);return g.B?g.B():g.call(null)}):null).then(function(g){$APP.k($APP.k(d)?g!=null:d)&&$APP.dz.o($APP.y([g],0));return g}).catch(function(g){$APP.Dla(g,b);$APP.k($APP.ez.h(b))&&console.error(g);throw Error($APP.Hk(g));})})):console.error(\"Usage: \"+$APP.I.h(\"nbb\")+\" \\x3cscript\\x3e or nbb -e \\x3cexpr\\x3e.\")})();\n                                                                                                                                                                                                                       ^\n\nError: Native literals must be finite JSON primitives\n    at file:///opt/nbb/lib/nbb_main.js:13:216\n\nNode.js v24.21.0\nfile:///opt/init-controls/run-check.mjs:7\nif(existsSync(marker))throw Error('forbidden JVM launcher');if(r.error||r.status!==0)throw r.error||Error('source check failed: '+r.status);\n                                                                                                    ^\n\nError: source check failed: 1\n    at file:///opt/init-controls/run-check.mjs:7:101\n    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)\n    at async node:internal/modules/esm/loader:647:26\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)\n\nNode.js v24.21.0\n"
     }
   ],
   "wall_seconds": 31.603161916

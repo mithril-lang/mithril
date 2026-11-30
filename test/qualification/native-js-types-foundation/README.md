@@ -28,7 +28,7 @@ hashes remain preserved.
 ## Actual authenticated production System One attempt, 2026-10-08
 
 Source main f78ce5756261131509aca0a5f417923eb0c4447d. Six complete selected files,
-81,848 task JSON bytes, goal2,848 characters. Only native_js.cljk/form.cljk editable.
+81,848 task JSON bytes, goal2,848 characters. Only native_js.cljc/form.cljc editable.
 The approved full repository and frozen dependencies form the offline seed.
 Before inference, old source81/431 and16 native reference runtime groups passed;
 task/control/image fixed. One actual proposal attempt, model repair budget0.

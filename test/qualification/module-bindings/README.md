@@ -3,7 +3,7 @@
 Operator-authored source. Baseline Mithril main1766253653a210b6c95f16c0941a3acb3f9f9890.
 The actual baseline image's three product source hashes match Git blobs. Six new
 feature tests on that baseline fail3 assertions/error4 (13 assertions reached).
-Candidate maintained `test/run_modules.cljk`:59tests/326assertions, including
+Candidate maintained `test/run_modules.cljc`:59tests/326assertions, including
 six new tests/17assertions; the separate unchanged alias qualification fixture
 passes7tests/25assertions. Total candidate66tests/351assertions.
 

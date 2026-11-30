@@ -165,7 +165,7 @@ snapshot table above still lists upstream sizes.
 
 ## Resolution of overlapping classpath paths
 
-One classpath path, `kotobase/datom_plan.cljk`, shipped in two of the pinned repositories.
+One classpath path, `kotobase/datom_plan.cljc`, shipped in two of the pinned repositories.
 The copy kept here is the one that won on the resolved classpath before this change
 (`clojure -Spath` put `datom-source` ahead of `kotobase-client`), so behaviour is unchanged.
 The displaced copy is listed under `shadowed` in `PROVENANCE.json`.
@@ -173,6 +173,6 @@ The displaced copy is listed under `shadowed` in `PROVENANCE.json`.
 ## Re-verification
 
 The snapshot is self-contained: with an empty `~/.gitlibs` and no network, `clojure -Spath`
-resolves and `node scripts/run-sci.mjs test/run_codegraph.cljk` passes. No file here is fetched
+resolves and `node scripts/run-sci.mjs test/run_codegraph.cljc` passes. No file here is fetched
 at build time.
 

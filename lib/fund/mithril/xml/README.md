@@ -12,6 +12,6 @@ Pinned offline XSD1.1, byte-exact XML custody, guarded edits and explicit struct
 
 ## Common library ID and imports
 
-Repository, plugin and library ID: `fund.mithril.lib.xml`. Python/Hy namespace: `fund.mithril.lib.xml`. `.cljk` and `.kotoba` facades are under the matching `src/` namespace path; the packaged `.mith` Library binds this ID to `https://mithril.fund/lib/fund.mithril.lib.xml` with its canonical graph digest.
+Repository, plugin and library ID: `fund.mithril.lib.xml`. Python/Hy namespace: `fund.mithril.lib.xml`. `.cljc` and `.kotoba` facades are under the matching `src/` namespace path; the packaged `.mith` Library binds this ID to `https://mithril.fund/lib/fund.mithril.lib.xml` with its canonical graph digest.
 
 See the [cross-language contract](https://github.com/mithril-lang/fund.mithril.lib.interop/blob/main/docs/language-adapters.md). Import resolution performs no automatic downloads or network effects.

@@ -6,7 +6,7 @@ This profile admits **acyclic, unambiguous packages**. It refuses cycles, ambigu
 
 ```sh
 node <pinned-engine>/cli.js --config <offline-source-config> -cp src \
-  bin/mithril-native-package.cljk examples/native-js-cosmokit.mith \
+  bin/mithril-native-package.cljc examples/native-js-cosmokit.mith \
   --target js --output /tmp/cosmokit.mjs
 node scripts/test-native-package.mjs --engine <pinned-engine>/cli.js
 ```
@@ -15,7 +15,7 @@ The fixed oracle is unmodified original TypeScript emitted by TSC 6.0.3, ES2022/
 
 These are Node VM and actual CLI results, **not** an actual browser run, complete input-domain proof, non-JS/Q9 compatibility, arbitrary SCC linking, or full Harness API/plugin/profile/Session parity. Those remain separate downstream gates. Checked public declarations are now separately covered by the [declaration qualification](../native-js-declarations/README.md); original `.d.ts` files are reference-only oracles.
 
-The operator compiler was withheld from the model and independently passed the fixed isolated container controls before the live System One request. The sole editable model path is the absent `src/mithril/native_package.cljk`. Input identity, pinned image, frozen controls and actual model outcome are recorded in the evaluation record; operator implementation must never be attributed to the model.
+The operator compiler was withheld from the model and independently passed the fixed isolated container controls before the live System One request. The sole editable model path is the absent `src/mithril/native_package.cljc`. Input identity, pinned image, frozen controls and actual model outcome are recorded in the evaluation record; operator implementation must never be attributed to the model.
 
 ## Actual System One outcome
 

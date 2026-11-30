@@ -29,7 +29,7 @@ Four old mapValues/misc/array/volatile artifact SHA256 values remain unchanged.
 Published source main0ffdfd4ae4a26196d74b16dd77d49e2da345ae4e plus two operator
 Form tag mappings added before inference. They are explicitly selected read-only
 prerequisites, not model-authored changes. Six complete files selected, task86754
-bytes, goal3418 characters, only native_js.cljk editable. This partition keeps
+bytes, goal3418 characters, only native_js.cljc editable. This partition keeps
 materialized output within the service49152-byte cap; no file truncation or cap bypass.
 Original whole types.ts is supplied as reference. One request, repair budget0.
 

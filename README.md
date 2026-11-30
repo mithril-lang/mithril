@@ -210,7 +210,7 @@ an oversized body, since the adapter's size limit applies after receipt.
 ```
 
 ```sh
-kbb --backend sci bin/mithril.cljk reason <ontology.mith> <data.(nq|nt|jsonld|json)> \
+kbb --backend sci bin/mithril.cljc reason <ontology.mith> <data.(nq|nt|jsonld|json)> \
   [--query-type <class IRI>] [--json]
 ```
 
@@ -269,7 +269,7 @@ predates it. Bumping the pin widened it with no change to the seam:
 `owl:disjointWith`, `owl:FunctionalProperty`, `owl:someValuesFrom` /
 `allValuesFrom` / `hasValue`, `owl:unionOf` / `intersectionOf` / `oneOf`,
 `owl:sameAs` / `differentFrom`, property chains, keys, … are accepted AND
-reasoned (tests in `test/mithril/reason_test.cljk`). Terms
+reasoned (tests in `test/mithril/reason_test.cljc`). Terms
 `owl.rules/vocabulary-status` calls `:inert` (`owl:Restriction`,
 `owl:Ontology`, `owl:imports`, …) are carried without entailment. Any other
 `owl:` / `rdfs:` / `rdf:` term refuses with `unsupported-owl-axiom`, naming the
@@ -371,7 +371,7 @@ serialize it (an `sh:ValidationReport` node, one `sh:ValidationResult` per
 result, paths as SHACL path nodes and RDF lists); the tests check that the
 N-Quads and the JSON-LD both round-trip to the same RDFC-1.0 canonical graph.
 
-**W3C test suite.** `test/mithril/shacl_w3c_test.cljk` runs every approved
+**W3C test suite.** `test/mithril/shacl_w3c_test.cljc` runs every approved
 entry of the W3C SHACL Core suite (w3c/data-shapes `data-shapes-test-suite/tests/core`,
 vendored at `test/fixtures/w3c-shacl` from commit `5069ed3`, see
 `PROVENANCE.edn`), manifest-driven, comparing the report as a multiset on
@@ -381,7 +381,7 @@ resultSeverity (+ resultMessage where the expected result states one) and
 node 32/32, path 13/13, property 38/38, targets 7/7, validation-reports 1/1.
 Negative controls in the same file show the comparison fails when a component
 is removed, a result is added, or a severity is changed. The suite's Turtle is
-read by a test-support reader (`test/mithril/turtle.cljk`; kotoba-lang has a
+read by a test-support reader (`test/mithril/turtle.cljc`; kotoba-lang has a
 Turtle serializer, `org-w3-turtle`, but no parser).
 
 **Why not `kotoba-lang/shacl`.** That repo is "a bounded SHACL-inspired
@@ -395,7 +395,7 @@ suite or check DM2 data; `mithril.shacl` is RDF-native instead.
 ### Form syntax for OWL and SHACL
 
 Every key below lowers to a context term that expands to the W3C IRI (checked
-per key in `test/mithril/shacl_test.cljk`). New context terms are named
+per key in `test/mithril/shacl_test.cljc`). New context terms are named
 `sh…` / `owl…` (`shMinInclusive`, `owlUnionOf`) so no bare key an existing
 document uses changes meaning; the graph digests of all 36 shipped
 `.mith` / `.mithril` files are pinned in `test/fixtures/digest-baseline.edn`
@@ -554,9 +554,9 @@ context, not write authority: it becomes a coding-capable turn only when the
 same absolute workspace has a valid digest-bound coding tool profile.
 
 ```sh
-kbb --backend sci bin/mithril-hermes-fleet.cljk sync \
+kbb --backend sci bin/mithril-hermes-fleet.cljc sync \
   "$HOME/.hermes/profiles" "$HOME/.hermes/mithril/profile-fleet-v1"
-kbb --backend sci bin/mithril-hermes-fleet.cljk verify \
+kbb --backend sci bin/mithril-hermes-fleet.cljc verify \
   "$HOME/.hermes/profiles" "$HOME/.hermes/mithril/profile-fleet-v1"
 ```
 
@@ -583,7 +583,7 @@ explicit ontology-bound BPMN action contract exists, and execution still
 requires scheduler-originated receipts.
 
 ```sh
-kbb --backend sci bin/mithril-hermes-fleet.cljk plan-bpmn \
+kbb --backend sci bin/mithril-hermes-fleet.cljc plan-bpmn \
   "$HOME/.hermes/profiles" "$HOME/.hermes/mithril/profile-fleet-v1"
 ```
 
@@ -596,7 +596,7 @@ receipt is written. This is observation-only: no Hermes job is disabled, no
 script is rerun, and no tool effect is authorized by this process.
 
 ```sh
-kbb --backend sci bin/mithril-hermes-fleet.cljk shadow-bpmn \
+kbb --backend sci bin/mithril-hermes-fleet.cljc shadow-bpmn \
   "$HOME/.hermes/profiles" "$HOME/.hermes/mithril/profile-fleet-v1" \
   "$PWD/resources/hermes-shadow-process-v1.mith" \
   "$HOME/.hermes/mithril/bpmn-shadow-v1" cron-health b777d8b13259
@@ -684,7 +684,7 @@ workspace bytes, and reverse-apply feasibility. It advances the BPMN token
 from observed state without another target write:
 
 ```sh
-kbb --backend sci bin/mithril-hermes.cljk reconcile \
+kbb --backend sci bin/mithril-hermes.cljc reconcile \
   examples/governed-coding-bot.mith task.json state.edn operator coding-tools.json
 ```
 
@@ -732,7 +732,7 @@ occurrence remains in its isolated evidence directory and was not replayed.
 Neither canary proves Jev-selected patch proposal/write, an entire coding
 workflow, or fleet-wide Hermes parity.
 
-The optional `bin/mithril-openrouter-proposer.cljk` is a bounded generative
+The optional `bin/mithril-openrouter-proposer.cljc` is a bounded generative
 advisor for the coding profile. Set `MITHRIL_PATCH_MODEL` to a configured
 OpenRouter chat model and supply `OPENROUTER_API_KEY` (or the existing exact
 Keychain item). Set the tool profile's proposer `program` to this executable
@@ -839,7 +839,7 @@ Node HTTP, imports into a distinct local store, then verifies that store again:
 
 ```sh
 kbb --backend sci --classpath "$(kbb -Spath)" \
-  bin/mithril-checkpoint-ipq-loopback-probe.cljk \
+  bin/mithril-checkpoint-ipq-loopback-probe.cljc \
   /absolute/source-store source-ref /absolute/empty-target-store imported
 ```
 
@@ -877,7 +877,7 @@ run on every fetch. This is **not** a durable trust cache, a mutable-ref cache,
 or an excuse to skip verification of changed disk bytes. A service that hot
 reloads any verifier dependency must discard its token and create a new cache.
 
-`bin/mithril-checkpoint-ipq-cache-bench.cljk` makes a one-block local fixture
+`bin/mithril-checkpoint-ipq-cache-bench.cljc` makes a one-block local fixture
 with no arguments, or accepts an absolute source store and ref. It imports
 the same CAR into two fresh stores and independently reverifies both. Three
 local one-block runs on 2026-09-24 used a 94,357-byte CAR and measured cold
@@ -911,7 +911,7 @@ history without creating a new fixture:
 
 ```sh
 kbb --backend sci --classpath "$(kbb -Spath)" \
-  bin/mithril-checkpoint-cid-cache-bench.cljk \
+  bin/mithril-checkpoint-cid-cache-bench.cljc \
   /absolute/checkpoint-store ref-name
 ```
 
@@ -919,19 +919,19 @@ Run that pair with:
 
 ```sh
 kbb --backend sci --classpath "$(kbb -Spath)" \
-  bin/mithril-checkpoint-ipq-cache-bench.cljk \
+  bin/mithril-checkpoint-ipq-cache-bench.cljc \
   /absolute/source-checkpoint-store source-ref
 ```
 
 ```sh
-kbb --backend sci bin/mithril-checkpoint-ipq.cljk export \
+kbb --backend sci bin/mithril-checkpoint-ipq.cljc export \
   /absolute/checkpoint-store session-ref /absolute/history.car
-kbb --backend sci bin/mithril-checkpoint-ipq.cljk verify \
+kbb --backend sci bin/mithril-checkpoint-ipq.cljc verify \
   /absolute/history.car bafy...expected-head
-kbb --backend sci bin/mithril-checkpoint-ipq.cljk import \
+kbb --backend sci bin/mithril-checkpoint-ipq.cljc import \
   /absolute/other-checkpoint-store received /absolute/history.car bafy...expected-head
 kbb --backend sci --classpath "$(kbb -Spath)" \
-  bin/mithril-checkpoint-ipq.cljk fetch-import \
+  bin/mithril-checkpoint-ipq.cljc fetch-import \
   /absolute/other-checkpoint-store received https://trusted-ipq-origin.example \
   bafy...expected-head
 ```
@@ -1056,7 +1056,7 @@ action, effect ID and output digest, semantic graph digest, and parent-linked
 IPLD state:
 
 ```sh
-kbb --backend sci bin/mithril-scheduler-ipld-verify.cljk \
+kbb --backend sci bin/mithril-scheduler-ipld-verify.cljc \
   /absolute/state-dir <profile> <job-id> /absolute/profile/cron/executions.db
 ```
 
@@ -1106,14 +1106,14 @@ its one-filesystem lock and ref compare-and-swap prevent two local writers from
 silently advancing the same name. For example:
 
 ```sh
-kbb --backend sci bin/mithril-checkpoint-ipld.cljk import state.mith state.edn /absolute/private/store base
-kbb --backend sci bin/mithril-checkpoint-ipld.cljk fork /absolute/private/store base left
-kbb --backend sci bin/mithril-checkpoint-ipld.cljk assert /absolute/private/store left review/approved
-kbb --backend sci bin/mithril-checkpoint-ipld.cljk verify /absolute/private/store left
-kbb --backend sci bin/mithril-checkpoint-ipld.cljk show /absolute/private/store left
-kbb --backend sci bin/mithril-checkpoint-ipld.cljk domain /absolute/private/store left
-kbb --backend sci bin/mithril-checkpoint-ipld.cljk decision-output /absolute/private/store left
-kbb --backend sci bin/mithril-checkpoint-ipld.cljk upgrade /absolute/private/store left left-v7
+kbb --backend sci bin/mithril-checkpoint-ipld.cljc import state.mith state.edn /absolute/private/store base
+kbb --backend sci bin/mithril-checkpoint-ipld.cljc fork /absolute/private/store base left
+kbb --backend sci bin/mithril-checkpoint-ipld.cljc assert /absolute/private/store left review/approved
+kbb --backend sci bin/mithril-checkpoint-ipld.cljc verify /absolute/private/store left
+kbb --backend sci bin/mithril-checkpoint-ipld.cljc show /absolute/private/store left
+kbb --backend sci bin/mithril-checkpoint-ipld.cljc domain /absolute/private/store left
+kbb --backend sci bin/mithril-checkpoint-ipld.cljc decision-output /absolute/private/store left
+kbb --backend sci bin/mithril-checkpoint-ipld.cljc upgrade /absolute/private/store left left-v7
 ```
 
 `import` requires the `.mith` file to be the exact projection of the paired
@@ -1311,10 +1311,10 @@ not general OWL 2 or SHACL support. The verifier replays Mithril's decision
 admission and semantic projection from the saved inputs:
 
 ```sh
-kbb --backend sci bin/mithril-growth.cljk decide-traced \
+kbb --backend sci bin/mithril-growth.cljc decide-traced \
   examples/itonami-labor-liberation.mith observation.json \
   /absolute/private/receipts.jsonl /absolute/private/blocks
-kbb --backend sci bin/mithril-growth.cljk verify-trace \
+kbb --backend sci bin/mithril-growth.cljc verify-trace \
   examples/itonami-labor-liberation.mith \
   /absolute/private/receipts.jsonl /absolute/private/blocks
 ```
@@ -1508,14 +1508,14 @@ different ontology-authored floors.
 Compile the published profile with:
 
 ```sh
-kbb --backend sci --classpath "$CP" bin/mithril.cljk \
+kbb --backend sci --classpath "$CP" bin/mithril.cljc \
   compile-bot examples/governed-coding-bot.mith
 ```
 
 Call Jev and emit one governed effect request with:
 
 ```sh
-kbb --backend sci --classpath "$CP" bin/mithril-jev.cljk \
+kbb --backend sci --classpath "$CP" bin/mithril-jev.cljc \
   next examples/governed-coding-bot.mith task.json worker-1 \
   workspace/read,git/status,agent/stop
 ```
@@ -1584,11 +1584,11 @@ audit record. A final singleton `stop` action is deterministic and does not
 spend a model request.
 
 ```sh
-kbb --backend sci bin/mithril-hermes.cljk tick \
+kbb --backend sci bin/mithril-hermes.cljc tick \
   examples/hermes-readonly-canary.mith task.json state.edn worker-1 \
   workspace/read,git/status,agent/stop shadow
 
-kbb --backend sci bin/mithril-hermes.cljk tick \
+kbb --backend sci bin/mithril-hermes.cljc tick \
   examples/hermes-readonly-canary.mith task.json state.edn worker-1 \
   workspace/read,git/status,agent/stop execute
 ```
@@ -1672,7 +1672,7 @@ or in-flight effects fail closed instead of guessing a token position.
 Migration is an explicit, effect-free operation and is idempotent:
 
 ```sh
-kbb --backend sci bin/mithril-hermes.cljk migrate \
+kbb --backend sci bin/mithril-hermes.cljc migrate \
   examples/governed-coding-bot.mith task.json state.edn worker-1
 ```
 
@@ -1683,9 +1683,9 @@ For a coding run, the optional final argument is a JSON tool profile. The task
 must contain the digest printed by `profile-digest`:
 
 ```sh
-kbb --backend sci bin/mithril-hermes.cljk profile-digest coding-tools.json
+kbb --backend sci bin/mithril-hermes.cljc profile-digest coding-tools.json
 
-kbb --backend sci bin/mithril-hermes.cljk tick \
+kbb --backend sci bin/mithril-hermes.cljc tick \
   examples/governed-coding-bot.mith task.json state.edn worker-1 \
   workspace/read,llm/propose-patch,workspace/apply-patch,amu/compile,test/run,git/status,agent/stop \
   execute coding-tools.json
@@ -1766,12 +1766,12 @@ selected from the imported ontology catalog. The only admitted deployment
 effect is a read-only, content-addressed URL carrying its complete source; it
 does not grant server-side storage, DNS or Cloudflare authority.
 
-`bin/mithril-run.cljk` executes a previously compiled Web IR artifact without
+`bin/mithril-run.cljc` executes a previously compiled Web IR artifact without
 loading OpenJev. Inference is therefore a compile-time policy input rather than
 ambient runtime authority:
 
 ```sh
-kbb --backend sci --classpath src bin/mithril-run.cljk \
+kbb --backend sci --classpath src bin/mithril-run.cljc \
   compiled-artifact.json GET /hello
 ```
 
@@ -1790,7 +1790,7 @@ host executes each admitted transition mechanically.
 
 ## Paired Hermes / Mithril efficiency index
 
-`bin/mithril-efficiency-index.cljk` compares run receipts from the
+`bin/mithril-efficiency-index.cljc` compares run receipts from the
 ordinary Hermes loop and the Mithril-governed loop. Each case must use the same
 task digest and pinned model, and must produce the same canonical outcome
 digest with `:success? true` on both lanes before resource indices are
@@ -1816,8 +1816,8 @@ one `:mithril`. Receipts carry `:case-id`, SHA-256 `:task-digest` and
 `:effect-count`; Mithril receipts also require `:ontology-digest`.
 
 ```sh
-kbb --backend sci bin/mithril-efficiency-index.cljk paired-runs.edn report.edn
-kbb --backend sci bin/mithril-efficiency-index.cljk usage path/to/run.edn.audit.jsonl
+kbb --backend sci bin/mithril-efficiency-index.cljc paired-runs.edn report.edn
+kbb --backend sci bin/mithril-efficiency-index.cljc usage path/to/run.edn.audit.jsonl
 ```
 
 This index measures resource use only after exact result parity. Production
@@ -1842,9 +1842,9 @@ same committed fixture plus the case's declared changes. Oracle outputs stay
 outside each workspace.
 
 ```sh
-kbb --backend sci bin/mithril-agent-loop-bench.cljk plan \
+kbb --backend sci bin/mithril-agent-loop-bench.cljc plan \
   bench/agent-loops/corpus.edn /tmp/agent-loop-plan.edn
-kbb --backend sci bin/mithril-agent-loop-bench.cljk prepare \
+kbb --backend sci bin/mithril-agent-loop-bench.cljc prepare \
   /tmp/agent-loop-plan.edn /tmp/agent-loop-runs
 ```
 
@@ -1855,11 +1855,11 @@ its governed loop at the terminal stop action. `run` resumes from receipts and
 executes the remaining rows in counterbalanced order:
 
 ```sh
-kbb --backend sci bin/mithril-agent-loop-bench.cljk pilot \
+kbb --backend sci bin/mithril-agent-loop-bench.cljc pilot \
   /tmp/agent-loop-plan.edn /tmp/agent-loop-runs /tmp/agent-loop-receipts.edn
-kbb --backend sci bin/mithril-agent-loop-bench.cljk run \
+kbb --backend sci bin/mithril-agent-loop-bench.cljc run \
   /tmp/agent-loop-plan.edn /tmp/agent-loop-runs /tmp/agent-loop-receipts.edn
-kbb --backend sci bin/mithril-agent-loop-bench.cljk report \
+kbb --backend sci bin/mithril-agent-loop-bench.cljc report \
   /tmp/agent-loop-plan.edn /tmp/agent-loop-receipts.edn /tmp/agent-loop-report.edn
 ```
 
@@ -1903,7 +1903,7 @@ outside the catalog, low-confidence choices, and every authority other than
 outreach, publishes content, or mutates a live service:
 
 ```sh
-kbb --backend sci bin/mithril-growth.cljk decide \
+kbb --backend sci bin/mithril-growth.cljc decide \
   examples/murakumo-advertiser-acquisition.mith \
   observation.json receipts.jsonl
 ```
@@ -1981,13 +1981,13 @@ container. Google has no emulator in that cluster, so the finding is
 `unobserved`.
 
 ```sh
-kbb --backend sci --classpath src bin/mithril-components.cljk \
+kbb --backend sci --classpath src bin/mithril-components.cljc \
   lib examples/assemblies/cloud-simulation.mith
-kbb --backend sci --classpath src bin/mithril-twin-run.cljk \
+kbb --backend sci --classpath src bin/mithril-twin-run.cljc \
   lib examples/runs/s3-get.mith
-kbb --backend sci --classpath src bin/mithril-cluster.cljk \
+kbb --backend sci --classpath src bin/mithril-cluster.cljc \
   render examples/clusters/cloud-simulation.mith
-kbb --backend sci --classpath src bin/mithril-stack.cljk \
+kbb --backend sci --classpath src bin/mithril-stack.cljc \
   lib examples/stacks/aws.mith
 ```
 
@@ -2010,16 +2010,16 @@ live target or a secret is refused.
 
 ```sh
 CP=src:vendor/src:vendor/resources
-kbb --backend sci --classpath "$CP" bin/mithril.cljk compile examples/tender.mith
-kbb --backend sci --classpath "$CP" bin/mithril.cljk compile-ontology ontology/semantic-core-v1.mith
-kbb --backend sci --classpath "$CP" bin/mithril.cljk compile-library lib/web/v1.mith
-kbb --backend sci --classpath "$CP" bin/mithril.cljk compile-web examples/hello-web.mith lib/web/v1.mith
-kbb --backend sci bin/mithril.cljk emit-desktop examples/mithril-desktop.mith
-kbb --backend sci --classpath "$CP" bin/mithril.cljk request examples/hello-web.mith lib/web/v1.mith GET /hello
-kbb --backend sci --classpath src bin/mithril-twin.cljk examples/twin-services.mith models GET /v1/models
-kbb --backend sci bin/mithril.cljk reason test/fixtures/reason/dm2-mini.mith test/fixtures/reason/conforming.nq
-kbb --backend sci --classpath "$(kbb -Spath):test" test/run.cljk
-kbb --backend sci --classpath "$CP":test test/run_synthesis.cljk
+kbb --backend sci --classpath "$CP" bin/mithril.cljc compile examples/tender.mith
+kbb --backend sci --classpath "$CP" bin/mithril.cljc compile-ontology ontology/semantic-core-v1.mith
+kbb --backend sci --classpath "$CP" bin/mithril.cljc compile-library lib/web/v1.mith
+kbb --backend sci --classpath "$CP" bin/mithril.cljc compile-web examples/hello-web.mith lib/web/v1.mith
+kbb --backend sci bin/mithril.cljc emit-desktop examples/mithril-desktop.mith
+kbb --backend sci --classpath "$CP" bin/mithril.cljc request examples/hello-web.mith lib/web/v1.mith GET /hello
+kbb --backend sci --classpath src bin/mithril-twin.cljc examples/twin-services.mith models GET /v1/models
+kbb --backend sci bin/mithril.cljc reason test/fixtures/reason/dm2-mini.mith test/fixtures/reason/conforming.nq
+kbb --backend sci --classpath "$(kbb -Spath):test" test/run.cljc
+kbb --backend sci --classpath "$CP":test test/run_synthesis.cljc
 amu check src/mithril/runtime.kotoba --jvm-free
 ```
 
@@ -2032,7 +2032,7 @@ OPEN_JEV_PYTHON=/path/to/python \
 OPEN_JEV_SRC=/path/to/typed-decisions \
 OPEN_JEV_MODEL=your/pinned-open-jev-artifact \
 OPEN_JEV_REVISION=0123456789abcdef0123456789abcdef01234567 \
-kbb --backend sci --classpath "$CP" bin/mithril-synthesize.cljk \
+kbb --backend sci --classpath "$CP" bin/mithril-synthesize.cljc \
   request examples/hello-web-synthesis.mith lib/web/v1.mith GET /hello
 ```
 
@@ -2213,7 +2213,7 @@ The backend checks source syntax/data and does not inspect opaque runtime values
 Compile explicitly with the pinned nbb bootstrap engine:
 
 ```sh
-node <nbb-cli.js> --classpath src bin/mithril-native-js.cljk \
+node <nbb-cli.js> --classpath src bin/mithril-native-js.cljc \
   examples/native-js-map-values.mith --target js --output map-values.mjs
 ```
 
@@ -2291,14 +2291,14 @@ independent qualification.
 
 ### Checked native package libraries
 
-`examples/native-js-cosmokit.mith` links the six checked CosmoKit runtime modules and emits an ESM library with the original 40 public names. Compile with `bin/mithril-native-package.cljk <package.mith> --target js|js-browser --output <library.mjs>`, using the pinned offline source engine. `mithril.native-package` also exposes checked explicit-grant factories. Package links are acyclic, host imports are exact, and source files are regular local `.mith` basenames.
+`examples/native-js-cosmokit.mith` links the six checked CosmoKit runtime modules and emits an ESM library with the original 40 public names. Compile with `bin/mithril-native-package.cljc <package.mith> --target js|js-browser --output <library.mjs>`, using the pinned offline source engine. `mithril.native-package` also exposes checked explicit-grant factories. Package links are acyclic, host imports are exact, and source files are regular local `.mith` basenames.
 
 The [package qualification](test/qualification/native-js-package/README.md) covers original runtime behavior, initialization/identity, both actual CLI targets, and refusal guards. Checked public type declarations are covered by the [declaration qualification](test/qualification/native-js-declarations/README.md). Cyclic packages, actual browser execution and full Harness parity remain pending.
 
 
 ### Checked native declaration libraries
 
-`examples/native-js-cosmokit-declarations.mith` expresses the complete CosmoKit public declaration shapes as inert Mithril AST. `bin/mithril-native-declarations.cljk <declarations.mith> --target js|js-browser --output <library.d.mts>` checks names, scope, generic arity/defaults, budgets and the matching checked runtime package before emitting declarations. Pair the output basename with the package .mjs. The compiler emits admitted data and has no TypeScript parser dependency.
+`examples/native-js-cosmokit-declarations.mith` expresses the complete CosmoKit public declaration shapes as inert Mithril AST. `bin/mithril-native-declarations.cljc <declarations.mith> --target js|js-browser --output <library.d.mts>` checks names, scope, generic arity/defaults, budgets and the matching checked runtime package before emitting declarations. Pair the output basename with the package .mjs. The compiler emits admitted data and has no TypeScript parser dependency.
 
 The [declaration qualification](test/qualification/native-js-declarations/README.md) covers 49 public names across value/type spaces, both actual CLI targets, strict positive/negative consumer comparisons and a generic namespace/infer control. The operator implementation passed isolated controls before inference. Its single sealed System One experiment completed and the recovered unchanged candidate failed namespace loading; the independently qualified operator implementation was retained. The [evaluation evidence](test/qualification/native-js-declarations/README.md) distinguishes the historical access failure from the recovered terminal receipt. Browser/Q9/cyclic-linking/full Harness parity remain open.
 
@@ -2552,7 +2552,7 @@ source formats, compiler pipeline contract and imported CLI entrypoints. The
 main CLI admits commands through this compiled kernel. `compile` executes its
 ordered pipeline; `compile-trace` records each stage's input/output identities
 and the kernel, library and bootstrap identities. `compile-language` prints its
-IR. `bin/mithril-amu.cljk` adds a native Amu path for JSON-LD Programs, static
+IR. `bin/mithril-amu.cljc` adds a native Amu path for JSON-LD Programs, static
 WebApplications, and typed `(mithril/module ...)` sources. Programs pass
 through the existing OaK compiler; the checked transaction is embedded as an
 EDN string export, and `admit_edn(string)` checks the native v1/four-field
@@ -2608,18 +2608,18 @@ and an explicit refresh button. Markdown includes Setext headings and reference
 links; content matches include exact spans and source identities.
 
 ```sh
-kbb --backend sci --classpath src bin/mithril.cljk compile-language
-kbb --backend sci --classpath src bin/mithril.cljk compile-trace examples/tender.mith
-kbb --backend sci --classpath src bin/mithril.cljk codegraph index .
-kbb --backend sci --classpath src bin/mithril.cljk codegraph query . \
+kbb --backend sci --classpath src bin/mithril.cljc compile-language
+kbb --backend sci --classpath src bin/mithril.cljc compile-trace examples/tender.mith
+kbb --backend sci --classpath src bin/mithril.cljc codegraph index .
+kbb --backend sci --classpath src bin/mithril.cljc codegraph query . \
   '{"operation":"explore","query":"mithril.compiler/compile-document","limit":5}'
-kbb --backend sci --classpath src bin/mithril.cljk codegraph serve .
-kbb --backend sci --classpath src bin/mithril.cljk codegraph query . \
+kbb --backend sci --classpath src bin/mithril.cljc codegraph serve .
+kbb --backend sci --classpath src bin/mithril.cljc codegraph query . \
   '{"operation":"communities","limit":20}'
-kbb --backend sci --classpath src bin/mithril.cljk codegraph ui . --rebuild
+kbb --backend sci --classpath src bin/mithril.cljc codegraph ui . --rebuild
 # SCI compatibility runner when the native kbb checkout is unavailable:
-node scripts/run-sci.mjs bin/mithril-codegraph.cljk web . --rebuild
-node scripts/run-sci.mjs test/run_codegraph.cljk
+node scripts/run-sci.mjs bin/mithril-codegraph.cljc web . --rebuild
+node scripts/run-sci.mjs test/run_codegraph.cljc
 node scripts/test-codegraph-web.mjs
 ```
 
@@ -2633,7 +2633,7 @@ and writes `reasoned.mith` with separate asserted, entailed and inferred graphs.
 `--save-mith result.mith`:
 
 ```sh
-node scripts/run-sci.mjs bin/mithril.cljk reason \
+node scripts/run-sci.mjs bin/mithril.cljc reason \
   examples/codegraph/natural-language-ontology.mith \
   examples/codegraph/natural-language.mith --save-mith result.mith
 ```

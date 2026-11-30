@@ -18,7 +18,7 @@ source identity collisions, unreachable declarations and unmatched host grants
 are refused. Generated local imports remain accepted by the original three-argument
 compiler API; external paths require the explicit fourth argument.
 
-`test/mithril/native_esm_externals_test.cljk` checks malformed contracts, byte
+`test/mithril/native_esm_externals_test.cljc` checks malformed contracts, byte
 preservation and both actual CLI targets. The complete pinned Loader `internal.ts`
 runtime is expressed in Mithril, imports real `createRequire` from `node:module`,
 and is compared with the original erased source with and without Node internals.

@@ -1,6 +1,6 @@
 ----- Error --------------------------------------
 Message:  ENOENT: no such file or directory, open 'examples/native-js-string.mith'
-Location: /opt/string-controls/compile-string.cljk:2:11
+Location: /opt/string-controls/compile-string.cljc:2:11
 
 ----- Context ------------------------------------
 1: (ns compile-string (:require [mithril.native-js :as n] [mithril.module :as g] ["node:fs" :as fs] ["node:crypto" :as crypto] ["node:child_process" :as child]))
@@ -13,7 +13,7 @@ Location: /opt/string-controls/compile-string.cljk:2:11
 7: (when-not (= a (n/compile-text text)) (throw (js/Error. "Nondeterministic string artifact")))
 
 ----- Stack trace --------------------------------
-compile-string - /opt/string-controls/compile-string.cljk:2:11 
+compile-string - /opt/string-controls/compile-string.cljc:2:11 
 
 file:///opt/nbb/lib/nbb_main.js:13
 $APP.aH),$APP.VZ);return g.B?g.B():g.call(null)}):null).then(function(g){$APP.k($APP.k(d)?g!=null:d)&&$APP.dz.o($APP.y([g],0));return g}).catch(function(g){$APP.Dla(g,b);$APP.k($APP.ez.h(b))&&console.error(g);throw Error($APP.Hk(g));})})):console.error("Usage: "+$APP.I.h("nbb")+" \x3cscript\x3e or nbb -e \x3cexpr\x3e.")})();

@@ -166,7 +166,7 @@ datasets.
 
 Heads are the OWL 2 Functional-Style Syntax operator names, spelled exactly
 as in the W3C structural specification. Entities are wrapped, as in
-`vendor/src/owl/functional.cljk`.
+`vendor/src/owl/functional.cljc`.
 
 ```ebnf
 ontology   = "(" "Ontology" [ iri [ iri ] ] { import } { annotation } { axiom } ")" ;
@@ -368,11 +368,11 @@ algebra operator. Expressions are `(op arg…)` with SPARQL function names
 | Default graph symbol `default` | `rdf-form` uses `nil` as the graph key. | Head and atom naming only. |
 | Literals always explicit (§3) | `rdf/literal` omits the datatype for plain strings. | Printer-level difference. RDF semantics are the same, since a plain literal is `xsd:string`. |
 | `:mithril.rdf/canonicalization-limit` | `rdf-canon` throws `:rdf-canon/work-limit-exceeded`. | Same behaviour, different code name. |
-| OWL Functional-Style S-form (§4) | `vendor/src/owl/functional.cljk` uses the same heads and entity wrappers as EDN vectors (`[:SubClassOf [:Class iri] …]`). There is no text reader. | Same tree shape. A canonical set-ordering rule (§4.2) is not applied. Data-profile `owl/*` tags project through JSON-LD instead. |
+| OWL Functional-Style S-form (§4) | `vendor/src/owl/functional.cljc` uses the same heads and entity wrappers as EDN vectors (`[:SubClassOf [:Class iri] …]`). There is no text reader. | Same tree shape. A canonical set-ordering rule (§4.2) is not applied. Data-profile `owl/*` tags project through JSON-LD instead. |
 | `:mithril.owl/not-owl2-dl` | Not implemented. | — |
-| SHACL Core coverage (§5) | `src/mithril/shacl.cljk` evaluates SHACL Core and refuses SHACL-SPARQL and advanced features by name (`:unsupported-shacl-sparql`, `:unsupported-shacl-constraint`). Every refusal also carries `:mithril/error :mithril.shacl/<reason>`. | The `:mithril/error` names (`:mithril.shacl/unsupported-shacl-sparql`, …) keep the `shacl` infix, so they differ from the §5.2 names. There is no `(shapes …)` sugar reader. |
+| SHACL Core coverage (§5) | `src/mithril/shacl.cljc` evaluates SHACL Core and refuses SHACL-SPARQL and advanced features by name (`:unsupported-shacl-sparql`, `:unsupported-shacl-constraint`). Every refusal also carries `:mithril/error :mithril.shacl/<reason>`. | The `:mithril/error` names (`:mithril.shacl/unsupported-shacl-sparql`, …) keep the `shacl` infix, so they differ from the §5.2 names. There is no `(shapes …)` sugar reader. |
 | Recursive shapes refused at admission (§5.3) | `shacl/compile-shapes` builds the shape-reference graph over every shape root and refuses any cycle with `:recursive-shape` (`:mithril/error :mithril.shacl/recursive-shape`, detail `:phase :admission` and the `:cycle`) before any data is read. `validate-shape` keeps the (shape, focus node) guard as defense in depth (`:phase :validation`). | Matches. All 98 W3C SHACL Core entries still pass. None of them has a cycle in the shape-reference graph. The shacl-shacl shapes reach nested shapes through targets (`sh:targetObjectsOf`), not through reference edges. |
-| SPARQL algebra S-form (§6) | `vendor/src/sparql/core.cljk` evaluates maps keyed `:sparql/op` (`:bgp`, `:filter`, `:join`, `:union`, `:optional`, …). | Same algebra as data maps. It uses `:optional` where SPARQL and SSE use `leftjoin`. There is no S-form reader. |
+| SPARQL algebra S-form (§6) | `vendor/src/sparql/core.cljc` evaluates maps keyed `:sparql/op` (`:bgp`, `:filter`, `:join`, `:union`, `:optional`, …). | Same algebra as data maps. It uses `:optional` where SPARQL and SSE use `leftjoin`. There is no S-form reader. |
 
 ## 8. Open points
 

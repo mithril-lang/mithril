@@ -11,6 +11,6 @@ Projection does not execute military commands or initialize a simulator.
 
 ## Common library ID and imports
 
-Repository, plugin and library ID: `fund.mithril.lib.siso.msdl`. Python/Hy namespace: `fund.mithril.lib.siso.msdl`. `.cljk` and `.kotoba` facades are under the matching `src/` namespace path; the packaged `.mith` Library binds this ID to `https://mithril.fund/lib/fund.mithril.lib.siso.msdl` with its canonical graph digest.
+Repository, plugin and library ID: `fund.mithril.lib.siso.msdl`. Python/Hy namespace: `fund.mithril.lib.siso.msdl`. `.cljc` and `.kotoba` facades are under the matching `src/` namespace path; the packaged `.mith` Library binds this ID to `https://mithril.fund/lib/fund.mithril.lib.siso.msdl` with its canonical graph digest.
 
 See the [cross-language contract](https://github.com/mithril-lang/fund.mithril.lib.interop/blob/main/docs/language-adapters.md). Import resolution performs no automatic downloads or network effects.

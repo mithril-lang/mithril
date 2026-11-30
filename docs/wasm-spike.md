@@ -6,8 +6,8 @@ WebAssembly backend, and what would `module_lower_wasm` require?
 ## What exists in-repo
 
 Search (`grep -ri wasm src/ docs/ spec/ README.md vendor/`, plus `ls` for
-`*wasm*`): **no Amu→WASM backend exists**. `src/mithril/{artifact,program,web}_lower.cljk`
-all lower to Amu Kotoba source (`.cljk` emitter strings) consumed by Amu's
+`*wasm*`): **no Amu→WASM backend exists**. `src/mithril/{artifact,program,web}_lower.cljc`
+all lower to Amu Kotoba source (`.cljc` emitter strings) consumed by Amu's
 native selfhost compiler (`--jvm-free`, JS targets only). The only "wasm" hits
 are `.mith` string literals (`examples/native-js-loader-internal-complete-types.mith :value "wasm"`)
 and qualification prose (`wasm32-browser` target REFUSE, exit 65). Vendored

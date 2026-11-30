@@ -26,7 +26,7 @@ Both are ordinary module expressions. In form text:
 declarations `__mithril_requires_<f>` (params → bool) and
 `__mithril_ensures_<f>` (params + `result` → bool), then runs the
 existing `module/check-document`. Contracts therefore get the same type,
-arity, budget and name checks as bodies. `src/mithril/module.cljk` is not
+arity, budget and name checks as bodies. `src/mithril/module.cljc` is not
 changed:
 
 - A document without contract fields goes straight to `module/check-document`.
@@ -102,7 +102,7 @@ pinned z3 4.13.4 release and checks its sha256
 (`.github/workflows/smt-contracts.yml`). Locally, z3 4.16.0 passes the same
 suite. If no solver is available, every result is `unknown`, never `proved`.
 
-## What is shown possible (tests: `test/mithril/verify_test.cljk`)
+## What is shown possible (tests: `test/mithril/verify_test.cljc`)
 
 Run with `node scripts/test-smt-contracts.mjs --engine <pinned nbb cli.js>`.
 
@@ -126,7 +126,7 @@ Run with `node scripts/test-smt-contracts.mjs --engine <pinned nbb cli.js>`.
   `not`, but no `lt` or `le`. Contracts such as `0 <= n` cannot be written.
   Ranges must be spelled out as disjunctions of `eq`, as in the countdown
   test. Adding `lt`, `le` and `bvslt` is the single most useful next step. It
-  needs a change to `module.cljk`.
+  needs a change to `module.cljc`.
 - **Inlining only, no modular proofs.** Callee bodies are inlined. A callee's
   `ensures` is not used as a summary, and there are no loop or recursion
   invariants. Recursion deeper than the bound always ends as `unknown`, unless
