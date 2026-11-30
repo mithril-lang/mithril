@@ -99,11 +99,11 @@
     (let [m (mv2/read-document pets-4-3 nil)]
       (is (= "https://ex.org/pets" (:iri m)))
       (is (= 3 (count (:axioms m))))))
-  (testing "README Q16: the §4.3 example is not in §2.3 order (SubClassOf's shorter head sorts before Declaration; Cat before Animal)"
+  (testing "README F2/Q16: the §4.3 example is not in §2.3 order (the shorter …/Cat sorts before …/Animal)"
     (is (= :ofb.mv2/non-canonical-ontology (refusal #(mv2/read-document pets-4-3 {:strict? true}))))
     (let [canonical (sf/print-term (apply list 'Ontology (sf/iri "https://ex.org/pets")
                                           (sf/sort-dedup (rest (rest (first (sf/read-terms pets-4-3)))))))]
-      (is (str/starts-with? (str/replace canonical #"\s+" " ") "(Ontology (iri \"https://ex.org/pets\") (SubClassOf"))
+      (is (str/starts-with? (str/replace canonical #"\s+" " ") "(Ontology (iri \"https://ex.org/pets\") (Declaration (Class (iri \"https://ex.org/Cat\")))"))
       (is (= :no-refusal (refusal #(mv2/read-document canonical {:strict? true}))))))
   (testing "§4.3 the sugar spelling (SubClassOf (Class :ex/Cat) (Class :ex/Animal)) is the same ontology"
     (is (model/same? (mv2/read-document pets-4-3 nil)
