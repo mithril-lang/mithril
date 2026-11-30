@@ -5,8 +5,9 @@ repair best, one-shot and in a checker-feedback loop? This directory holds the
 measurement apparatus for that study (Linear MITHRIL-2894). This README covers
 Phase 0-B (MITHRIL-2896): the scoring-harness skeleton, the canonical model,
 the M-v2 conformance tests with a minimal scoring-only reader, and round-trip
-converters for the seven Phase 1 conditions. `docs/prior-work.md` is the
-literature review (MITHRIL-2895).
+converters for the seven Phase 1 conditions. Phase 0-C (MITHRIL-2897) adds
+converters and round trips for the eight Phase 2 conditions. `docs/prior-work.md`
+is the literature review (MITHRIL-2895).
 
 Nothing here changes the language implementation. `src/` and `vendor/` are
 untouched. The M-v2 reader under `src/ofb/` exists only to score model output,
@@ -17,7 +18,7 @@ and it is not a candidate implementation of the spec.
 | Path | Contents |
 |---|---|
 | `schemas/` | JSON Schemas: `task`, `condition`, `run-record` (the harness I/O spec) |
-| `conditions/` | One `<id>.json` per Phase 1 condition, plus a draft grammar summary `<id>.grammar.md` |
+| `conditions/` | One `<id>.json` per condition (Phase 1 and 2), plus a draft grammar summary `<id>.grammar.md` |
 | `gold/<subject>/model.edn` | Canonical model of a subject (ground truth) |
 | `gold/<subject>/tasks.json` | T1–T4 items for that subject |
 | `src/ofb/` | Reader, canonical model, converters, harness (ClojureScript `.cljk`, run on the pinned nbb engine) |
@@ -47,10 +48,70 @@ The Mithril names were confirmed by the owner on 2026-11-30.
 | `m-v2c` | Canonical S-form (`docs/language/spec`, `mithril.spec/v1-draft`) | `ofb.mv2` with sugar refused | everything |
 | `m-v2s` | M-v2c plus the input sugar of sform-canonical.md §3 and rdf-owl-shacl-sform.md §2.3 / §6.1 | `ofb.mv2` with sugar admitted | everything |
 
-The remaining eight formats (Manchester, RDF/XML, N-Quads, CLIF, OBO,
-LinkML, EDN, Markdown) are MITHRIL-2897. To add one, implement the converter
-interface in `src/ofb/formats.cljk` (`:scope`, `:write`, `:read`) and
-`register` it. The round-trip test then runs it over every gold subject.
+To add a condition, implement the converter interface in
+`src/ofb/formats.cljk` (`:scope`, `:write`, `:read`), add it to the registry
+and to `phase-1-ids` / `phase-2-ids`, and add `conditions/<id>.json`. The
+round-trip and oracle tests then run it over every gold subject and task.
+
+## Conditions (Phase 2, MITHRIL-2897)
+
+Every reader and writer is native ClojureScript. No JVM (OWL API, ROBOT),
+linkml-runtime, XML or YAML library is installed or vendored; the subsets
+each format needs are implemented in `src/ofb/` and listed in each
+namespace docstring.
+
+| id | Condition | Read back to canonical by | Out of scope (per axiom, reported by `:scope`) |
+|---|---|---|---|
+| `nquads` | N-Quads 1.1 with the OWL 2 RDF mapping | vendored `nquads.core` → reverse OWL mapping | nothing (named graphs are refused) |
+| `rdfxml` | RDF/XML with the OWL 2 RDF mapping | `ofb.rdfxml` (native XML + RDF/XML grammar subset) | nothing (`parseType="Literal"`, containers, reification refused) |
+| `manchester` | OWL 2 Manchester Syntax | `ofb.manchester` (frames; kinds from the document's frames) | GCIs, axioms about an undeclared subject, property axioms on inverse expressions, all residual RDF (T4) |
+| `clif` | Common Logic CLIF, direct first-order translation; RDF in CL for the residual | `ofb.clif` (recognises the translation's sentence shapes) | axioms whose FO sentence is shared with another axiom (see below) |
+| `obo` | OBO 1.4 subset with the OBO → OWL mapping | `ofb.obo` | data properties, restrictions other than `R some B`, n-ary disjointness, most annotations, residual RDF (T4); list in `conditions/obo.json` |
+| `linkml` | LinkML schema YAML subset | `ofb.linkml` (YAML subset + bench-owned mapping) | individuals, class restrictions, functional properties, undeclared references, residual RDF (T4); list in `conditions/linkml.json` |
+| `edn` | EDN plain data, key convention only: control condition against M-v2s | `ofb.edn` (one-to-one onto S-form terms) | nothing |
+| `markdown` | Markdown with a fixed heading / bullet / table convention | `ofb.markdown` (line-based, deterministic; values in Manchester expression syntax) | the Manchester limits, but the residual RDF is a triple table (T4 in scope) |
+
+Out of scope on the gold (round-trip test, `declared-out-of-scope`):
+
+| Subject | manchester | obo | linkml | others |
+|---|---|---|---|---|
+| `pizza-slice` | 13 residual quads | 13 quads + 10 axioms | 13 quads + 16 axioms | none |
+| `jev-decision-v2` | 74 residual quads | 74 quads | 74 quads | none |
+
+Task-level out-of-scope entries (counted as 対象外, never as wrong) are in
+`gold/*/tasks.json`: T4 for manchester / obo / linkml; for linkml also
+pizza T1/001, T1/002 (restrictions), all four pizza T3 items (ABox queries)
+and jev T1/002 (an undeclared domain class). A test checks that a family
+marked `out-of-scope` in `conditions/<id>.json` is out of scope in every task
+of that family. Under each condition's scope the T3 answers stay the gold
+answers (checked with the OWL 2 RL engine), except LinkML's ABox items,
+which are out of scope.
+
+**Mapping notes.**
+
+- **EDN** is the control: the same information as M-v2s with no M-v2
+  semantics. One map `{:ontology :prefixes :axioms :quads}`; an axiom is a
+  vector headed by the OWL FS name as a keyword, strings are IRIs (expanded
+  by `:prefixes`), maps are literals.
+- **CLIF.** Declarations, named class assertions, property and annotation
+  assertions are written as RDF-in-CL atoms (`(owl:Class ex:A)`,
+  `(ex:p ex:i ex:j)`) and typed by the reverse OWL mapping, like the RDF
+  conditions. Class and property axioms use the direct translation
+  (`(forall (x) (if (ex:A x) (exists (y) (and (ex:p x y) (ex:B y)))))`).
+  Literals are datatype function terms (`(xsd:integer '263')`). The
+  translation identifies some distinct OWL axioms (`min 1 C` / `some C`;
+  `p∘p ⊑ p` / Transitive; `p ⊑ p⁻` / Symmetric; `min ∧ max` / exactly;
+  unions of singletons / one nominal). The reader picks the first of each
+  pair; `scope` reports the other as out of scope by a write / read check
+  per axiom. The gold has none of them.
+- **Markdown** uses fixed headings (`## Class: ex:A`), one `- label: value`
+  bullet per statement, and a `| subject | predicate | object |` table for
+  the residual. The parser refuses any other line.
+- **OBO.** `idspace` gives the prefixes; IDs without an idspace take the OBO
+  default purl. The ontology IRI is written verbatim after `ontology:`.
+- **LinkML.** Every element has an explicit `class_uri` / `slot_uri`.
+  An object slot without a range uses the class `Any`
+  (`class_uri: linkml:Any`), which declares nothing.
 
 ## Canonical model
 
@@ -209,6 +270,12 @@ checks:
   one canonical model.
 - Reader refusals for every format.
 
+`test/ofb/phase2_test.cljk` adds, for the Phase 2 formats: hand-written
+spellings that must read to the cross-format reference model, refusals by
+name, the declared scope limits the gold does not exercise (CLIF
+identifications, Manchester GCIs, OBO / LinkML splits), and the
+condition-table check.
+
 **Datalog scope.** `ofb.datalog/dlp-normalize` first splits axioms whose
 meaning is a conjunction of one-clause readings:
 
@@ -292,6 +359,21 @@ Every refusal is asserted by name:
   rdf-owl-shacl-sform.md §4.3 is not canonical by §4.2 rule 1. The test
   asserts this and builds the canonical order.
 
+- **F3. Manchester and Markdown cannot state an axiom about an entity
+  without declaring it.** A frame declares its subject (as in the OWL API),
+  so a T1 answer that only references `ex:A` is fine, but one whose subject
+  is undeclared is out of scope.
+- **F4. LinkML has no functional-property metaslot.** `multivalued: false`
+  is per class and owlgen turns it into cardinality restrictions, so the
+  bench treats Functional(Object|Data)Property as out of scope rather than
+  inventing a mapping.
+- **F5. OBO 1.4 has no data properties.** `property_value` with a literal
+  maps to an annotation in the OBO → OWL mapping, not a data property
+  assertion, so data axioms are out of scope.
+- **F6. CLIF names.** CL has no prefix mechanism. The bench passes the
+  namespace table out of band (as for M-v2s, Q2) and accepts enclosed names
+  `"<IRI>"` for anything else.
+
 ## Spec questions (not guessed; the bench's provisional choice in brackets)
 
 1. **Document container.** No form holds an `(Ontology …)` together with its
@@ -365,4 +447,7 @@ Every refusal is asserted by name:
   examples in the prompt (H5).
 - **Model clients.** No model API client, and no spending: `model-fn` is
   injected.
-- **Remaining formats.** The other eight formats are MITHRIL-2897.
+- **Phase 2 prompts.** The Phase 2 grammar summaries are drafts like the
+  Phase 1 ones (H5).
+- **Format subsets.** The Phase 2 readers cover the subsets in their
+  docstrings. Phase 2 questions for the owner are F3–F6 below.

@@ -1,0 +1,38 @@
+{
+  "id": "linkml",
+  "name": "LinkML schema YAML (subset)",
+  "phase": 2,
+  "converter": "linkml",
+  "media_type": "application/yaml",
+  "spec": [
+    "https://linkml.io/linkml-model/latest/docs/specification/",
+    "https://yaml.org/spec/1.2.2/"
+  ],
+  "covers": {
+    "ontology": "fragment",
+    "residual_rdf": false
+  },
+  "reader": "ofb.linkml/parse (native YAML subset + bench-owned LinkML \u2192 OWL mapping; no linkml-runtime)",
+  "families": {
+    "T1": "partial",
+    "T2": "partial",
+    "T3": "partial",
+    "T4": "out-of-scope"
+  },
+  "out_of_scope": [
+    "individuals and all assertions (a LinkML schema has no instances)",
+    "class restrictions (some / only / cardinality; slot_usage is not mapped), complement, intersection and nominal definitions",
+    "equivalences other than a union of declared classes; n-ary DisjointClasses",
+    "functional and inverse-functional properties (LinkML has no such metaslot; multivalued is per class)",
+    "sub-, equivalent and disjoint data properties; property chains; inverse property expressions",
+    "a data property without exactly one range of a LinkML type; a second range / domain / inverse / union on one element",
+    "references to undeclared entities (defining the element would declare it)",
+    "annotations other than a plain-string rdfs:label (title) / rdfs:comment (description)",
+    "SHACL shapes graphs and other non-OWL RDF (T4)"
+  ],
+  "prompt": {
+    "grammar_summary": "conditions/linkml.grammar.md",
+    "examples": 2,
+    "prefixes": "The task text names every namespace; M-v2s receives the same table as its declared prefixes (README Q2)."
+  }
+}

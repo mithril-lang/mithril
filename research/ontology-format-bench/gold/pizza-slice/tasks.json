@@ -16,7 +16,9 @@
           "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#SpicyTopping\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaTopping\")))"
         ]
       },
-      "out_of_scope": {}
+      "out_of_scope": {
+        "linkml": "The requirement is a class restriction (some / only), which the LinkML subset does not map (slot_usage is not mapped)."
+      }
     },
     {
       "id": "pizza-slice/T1/002",
@@ -32,7 +34,8 @@
         ]
       },
       "out_of_scope": {
-        "datalog": "An existential on the right-hand side has no Horn reading (DLP)."
+        "datalog": "An existential on the right-hand side has no Horn reading (DLP).",
+        "linkml": "The requirements are class restrictions (some), which the LinkML subset does not map."
       }
     },
     {
@@ -78,7 +81,9 @@
         "entailed": true,
         "reasoner": "owl2-rl (vendored oak.semantic)"
       },
-      "out_of_scope": {}
+      "out_of_scope": {
+        "linkml": "The query is about an individual; a LinkML schema has no instances."
+      }
     },
     {
       "id": "pizza-slice/T3/002",
@@ -93,7 +98,9 @@
         "entailed": true,
         "reasoner": "owl2-rl (vendored oak.semantic)"
       },
-      "out_of_scope": {}
+      "out_of_scope": {
+        "linkml": "The query is about an individual; a LinkML schema has no instances."
+      }
     },
     {
       "id": "pizza-slice/T3/003",
@@ -108,7 +115,9 @@
         "entailed": true,
         "reasoner": "owl2-rl (vendored oak.semantic)"
       },
-      "out_of_scope": {}
+      "out_of_scope": {
+        "linkml": "The query is about an individual; a LinkML schema has no instances."
+      }
     },
     {
       "id": "pizza-slice/T3/004",
@@ -123,7 +132,9 @@
         "entailed": false,
         "reasoner": "owl2-rl (vendored oak.semantic)"
       },
-      "out_of_scope": {}
+      "out_of_scope": {
+        "linkml": "The query is about an individual; a LinkML schema has no instances."
+      }
     },
     {
       "id": "pizza-slice/T4/001",
@@ -142,7 +153,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     },
     {
@@ -163,7 +177,10 @@
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
-        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
       }
     }
   ]

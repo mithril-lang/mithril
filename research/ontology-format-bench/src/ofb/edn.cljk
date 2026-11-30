@@ -1,0 +1,145 @@
+(ns ofb.edn
+  "EDN as plain data: the control condition against M-v2s.
+
+  The document is one EDN map. Nothing in it has a meaning beyond this key
+  convention (no prefixes in the M-v2 sense, no sugar, no spec semantics):
+
+    {:ontology \"<ontology IRI>\"                 ; optional
+     :prefixes {\"pizza\" \"http://…#\"}            ; optional, string → string
+     :axioms   [[:SubClassOf [:Class \"pizza:A\"] [:Class \"pizza:B\"]] …]
+     :quads    [[\"pizza:S\" \"rdf:type\" \"sh:NodeShape\"] [\"_:b0\" … ] …]}
+
+  - A vector whose first element is a keyword is a constructor application;
+    the keyword is the OWL 2 Functional-Style name (`:SubClassOf`,
+    `:ObjectSomeValuesFrom`, `:Class`, …).
+  - A string is an IRI. `\"p:local\"` is expanded when `p` is in `:prefixes`
+    or is one of rdf, rdfs, xsd, owl, sh; any other string must be an
+    absolute IRI with `://` or a `urn:` / `tag:` / `mailto:` IRI (anything
+    else with a colon is an undeclared prefix, `:ofb.edn/unknown-prefix`). In `:quads`, `\"_:label\"` is a blank node.
+  - A map is a literal: `{:value \"263\" :datatype \"xsd:integer\"}`,
+    `{:value \"Margherita\" :lang \"it\"}`, or `{:value \"Pizza\"}` (xsd:string).
+  - An integer is a cardinality.
+  - A quad is `[s p o]` (default graph) or `[s p o g]`.
+
+  The reader maps this data one to one onto the canonical S-form terms
+  (keyword → head symbol, string → `(iri …)`, map → `(lit …)`); the OWL
+  structure is then checked by `ofb.owl/->rdf` like every other condition.
+  Unknown top-level keys, other EDN types and malformed literals are refused
+  (`:ofb.edn/…`)."
+  (:require [clojure.string :as str]
+            [cljs.reader :as reader]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]))
+
+(def builtin-prefixes {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl "sh" r/sh})
+
+(defn- refuse [code msg data] (sf/refuse! (keyword "ofb.edn" (name code)) msg data))
+
+;; ── reader ───────────────────────────────────────────────────────────────────
+
+(defn- expand [table s]
+  (cond
+    (not (string? s)) (refuse :expected-iri (str "Expected an IRI string, got " (pr-str s)) {})
+    :else
+    (let [i (str/index-of s ":")
+          p (when i (subs s 0 i))]
+      (cond
+        (and p (contains? table p)) (str (table p) (subs s (inc i)))
+        (re-find #"^[A-Za-z][A-Za-z0-9+.-]*://" s) s
+        (re-find #"^(?:urn|tag|mailto):" s) s
+        p (refuse :unknown-prefix (str "Undeclared prefix '" p ":' (and not a hierarchical or urn: IRI)") {:value s})
+        :else (refuse :not-absolute-iri (str "Not an absolute IRI: " s) {:value s})))))
+
+(defn- lit [table m]
+  (let [ks (set (keys m))]
+    (when-not (and (string? (:value m))
+                   (contains? #{#{:value} #{:value :datatype} #{:value :lang}} ks))
+      (refuse :malformed-literal "A literal is {:value s}, {:value s :datatype iri} or {:value s :lang tag}" {:literal (pr-str m)}))
+    (cond
+      (:lang m) (do (when-not (and (string? (:lang m)) (re-matches #"[A-Za-z]+(-[A-Za-z0-9]+)*" (:lang m)))
+                      (refuse :malformed-literal "Bad language tag" {:literal (pr-str m)}))
+                    (list 'lit (:value m) (list 'lang (:lang m))))
+      (:datatype m) (list 'lit (:value m) (sf/iri (expand table (:datatype m))))
+      :else (list 'lit (:value m) (sf/iri r/xsd-string)))))
+
+(defn- term [table x]
+  (cond
+    (string? x) (sf/iri (expand table x))
+    (map? x) (lit table x)
+    (and (number? x) (js/Number.isInteger x)) x
+    (and (vector? x) (keyword? (first x)) (nil? (namespace (first x))))
+    (apply list (symbol (name (first x))) (map #(term table %) (rest x)))
+    :else (refuse :unexpected-value (str "Not part of the EDN convention: " (pr-str x)) {})))
+
+(defn- rdf-term [table x]
+  (cond
+    (and (string? x) (str/starts-with? x "_:")) (r/blank (subs x 2))
+    (string? x) (r/iri (expand table x))
+    (map? x) (let [[_ lex tag] (lit table x)]
+               (if (= 'lang (sf/head tag)) (r/lang-literal lex (second tag)) (r/literal lex (sf/iri-value tag))))
+    :else (refuse :unexpected-value (str "Not an RDF term: " (pr-str x)) {})))
+
+(defn parse
+  "EDN text → `{:iri … :axioms […] :quads […]}` (fail closed)."
+  [text]
+  (let [doc (try (reader/read-string {:readers {} :default (fn [tag _] (refuse :tagged-literal (str "Tagged literal #" tag) {}))}
+                                     (str text))
+                 (catch :default e
+                   (if (sf/error-code e) (throw e) (refuse :syntax (ex-message e) {}))))]
+    (when-not (map? doc) (refuse :expected-map "The document must be one EDN map" {}))
+    (when-let [bad (seq (remove #{:ontology :prefixes :axioms :quads} (keys doc)))]
+      (refuse :unknown-key (str "Unknown top-level key " (pr-str (first bad))) {}))
+    (let [prefixes (:prefixes doc {})
+          _ (when-not (and (map? prefixes) (every? string? (keys prefixes)) (every? string? (vals prefixes)))
+              (refuse :malformed-prefixes ":prefixes must map strings to strings" {}))
+          table (merge builtin-prefixes prefixes)
+          axioms (:axioms doc [])
+          quads (:quads doc [])]
+      (when-not (and (vector? axioms) (vector? quads))
+        (refuse :expected-vector ":axioms and :quads must be vectors" {}))
+      (when (some? (:ontology doc)) (expand table (:ontology doc)))
+      {:iri (when (some? (:ontology doc)) (expand table (:ontology doc)))
+       :axioms (mapv (fn [a]
+                       (when-not (vector? a) (refuse :expected-axiom "An axiom is a vector" {}))
+                       (term table a))
+                     axioms)
+       :quads (mapv (fn [q]
+                      (when-not (and (vector? q) (<= 3 (count q) 4))
+                        (refuse :malformed-quad "A quad is [s p o] or [s p o g]" {}))
+                      (let [[s p o g] (map #(rdf-term table %) q)]
+                        (r/quad s p o g)))
+                    quads)})))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(defn write
+  "Model → EDN text (one axiom / quad per line)."
+  [{:keys [iri axioms residual]} {:keys [prefixes]}]
+  (let [table (merge builtin-prefixes prefixes)
+        s (fn [v] (or (r/short-iri table v) v))]
+    (letfn [(edn [x]
+              (cond
+                (sf/iri? x) (pr-str (s (sf/iri-value x)))
+                (= 'lit (sf/head x))
+                (let [[_ lex tag] x]
+                  (cond
+                    (= 'lang (sf/head tag)) (str "{:value " (pr-str lex) " :lang " (pr-str (second tag)) "}")
+                    (= r/xsd-string (sf/iri-value tag)) (str "{:value " (pr-str lex) "}")
+                    :else (str "{:value " (pr-str lex) " :datatype " (pr-str (s (sf/iri-value tag))) "}")))
+                (sf/int-term? x) (str x)
+                (seq? x) (str "[:" (first x) " " (str/join " " (map edn (rest x))) "]")
+                :else (sf/refuse! :ofb.edn/unprintable (str "Cannot print " (pr-str x)) {})))
+            (rdf [t]
+              (case (:type t)
+                :iri (pr-str (s (:value t)))
+                :blank (pr-str (str "_:" (:value t)))
+                :literal (edn (r/term->sform t))))]
+      (str "{:ontology " (if iri (pr-str iri) "nil")
+           "\n :prefixes {" (str/join " " (for [[p ns] (sort prefixes)] (str (pr-str p) " " (pr-str ns)))) "}"
+           "\n :axioms\n ["
+           (str/join "\n  " (map edn (sf/sort-dedup (map owl/canonical-expr axioms))))
+           "]\n :quads\n ["
+           (str/join "\n  " (for [{:keys [subject predicate object graph]} (r/canonical-statements residual)]
+                              (str "[" (str/join " " (map rdf (cond-> [subject predicate object] graph (conj graph)))) "]")))
+           "]}\n"))))

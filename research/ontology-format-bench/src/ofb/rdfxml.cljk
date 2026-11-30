@@ -1,0 +1,334 @@
+(ns ofb.rdfxml
+  "RDF 1.1 XML Syntax (W3C REC) reader and writer, implemented natively for
+  the bench (no XML or RDF library is vendored for it).
+
+  XML layer: elements, attributes, namespaces (`xmlns`, `xmlns:p`), text,
+  CDATA, comments, processing instructions, the predefined and numeric
+  character references, and `<!ENTITY n \"v\">` declarations in an internal
+  DOCTYPE subset (the `&owl;` idiom of OWL tools). External entities are
+  refused.
+
+  RDF/XML grammar covered: `rdf:RDF`; node elements (`rdf:Description` or a
+  typed node element) with `rdf:about`, `rdf:ID`, `rdf:nodeID` or none;
+  property attributes; property elements with `rdf:resource`, `rdf:nodeID`,
+  `rdf:datatype`, `xml:lang`, a nested node element, text, or
+  `rdf:parseType=\"Resource\"` / `\"Collection\"`; `xml:base` for `rdf:ID`
+  and fragment references. Refused by name (`:ofb.rdfxml/unsupported`):
+  `rdf:parseType=\"Literal\"` (XML literals), `rdf:li` / `rdf:_n` container
+  membership, reification (`rdf:ID` on a property element), relative IRIs
+  other than `#frag`. Syntax errors are `:ofb.rdfxml/syntax`."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]))
+
+(def xml-ns "http://www.w3.org/XML/1998/namespace")
+
+(defn- syntax! [msg & [data]] (sf/refuse! :ofb.rdfxml/syntax msg (or data {})))
+(defn- unsupported! [msg] (sf/refuse! :ofb.rdfxml/unsupported msg {}))
+
+;; ── XML layer ────────────────────────────────────────────────────────────────
+
+(def ^:private predefined {"lt" "<" "gt" ">" "amp" "&" "quot" "\"" "apos" "'"})
+
+(defn- decode-refs [s entities]
+  (str/replace s #"&(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z_][A-Za-z0-9._-]*);?"
+               (fn [[whole ref]]
+                 (when-not (str/ends-with? whole ";") (syntax! (str "Unterminated reference " whole)))
+                 (cond
+                   (str/starts-with? ref "#x") (js/String.fromCodePoint (js/parseInt (subs ref 2) 16))
+                   (str/starts-with? ref "#") (js/String.fromCodePoint (js/parseInt (subs ref 1) 10))
+                   (contains? predefined ref) (predefined ref)
+                   (contains? entities ref) (entities ref)
+                   :else (syntax! (str "Undeclared entity &" ref ";"))))))
+
+(defn- parse-doctype
+  "Entity declarations of an internal subset. Returns [entities end-index]."
+  [s i]
+  (let [end (loop [j i depth 0]
+              (when (>= j (count s)) (syntax! "Unterminated DOCTYPE"))
+              (let [c (.charAt s j)]
+                (cond (= c "[") (recur (inc j) (inc depth))
+                      (= c "]") (recur (inc j) (dec depth))
+                      (and (= c ">") (zero? depth)) j
+                      :else (recur (inc j) depth))))
+        body (subs s i end)]
+    (when (re-find #"<!ENTITY\s+%|SYSTEM|PUBLIC" body)
+      (unsupported! "External or parameter entities"))
+    [(reduce (fn [m [_ n v1 v2]] (assoc m n (decode-refs (or v1 v2) m)))
+             {}
+             (re-seq #"<!ENTITY\s+([A-Za-z_][A-Za-z0-9._-]*)\s+(?:\"([^\"]*)\"|'([^']*)')\s*>" body))
+     (inc end)]))
+
+(defn- parse-xml
+  "XML text → root element `{:name \"p:l\" :attrs [[name value]…] :children […]}`;
+  text children are strings."
+  [text]
+  (let [s (str text) n (count s)
+        entities (volatile! {})
+        pos (volatile! 0)]
+    (letfn [(starts? [t] (= t (subs s @pos (min n (+ @pos (count t))))))
+            (skip-to [t what] (let [j (str/index-of s t @pos)]
+                                (when-not j (syntax! (str "Unterminated " what)))
+                                (vreset! pos (+ j (count t)))))
+            (skip-misc []
+              (loop []
+                (cond
+                  (>= @pos n) nil
+                  (re-matches #"\s" (.charAt s @pos)) (do (vswap! pos inc) (recur))
+                  (starts? "<?") (do (skip-to "?>" "processing instruction") (recur))
+                  (starts? "<!--") (do (skip-to "-->" "comment") (recur))
+                  (starts? "<!DOCTYPE") (let [[es j] (parse-doctype s @pos)]
+                                          (vreset! entities es) (vreset! pos j) (recur))
+                  :else nil)))
+            (element []
+              (let [m (re-find #"^<([A-Za-z_][A-Za-z0-9._:-]*)" (subs s @pos))]
+                (when-not m (syntax! (str "Expected an element at offset " @pos)))
+                (vswap! pos + (count (first m)))
+                (let [attrs (loop [attrs []]
+                              (let [rest-s (subs s @pos)
+                                    ws (re-find #"^\s*" rest-s)]
+                                (vswap! pos + (count ws))
+                                (cond
+                                  (starts? "/>") (do (vswap! pos + 2) (with-meta attrs {:empty true}))
+                                  (starts? ">") (do (vswap! pos inc) attrs)
+                                  :else
+                                  (let [a (re-find #"^([A-Za-z_][A-Za-z0-9._:-]*)\s*=\s*(?:\"([^\"<]*)\"|'([^'<]*)')" (subs s @pos))]
+                                    (when (or (not a) (and (seq attrs) (empty? ws)))
+                                      (syntax! (str "Bad attribute at offset " @pos)))
+                                    (vswap! pos + (count (first a)))
+                                    (recur (conj attrs [(a 1) (decode-refs (or (a 2) (a 3)) @entities)]))))))]
+                  (when (not= (count attrs) (count (distinct (map first attrs))))
+                    (syntax! (str "Duplicate attribute on <" (m 1) ">")))
+                  (if (:empty (meta attrs))
+                    {:name (m 1) :attrs attrs :children []}
+                    (let [children (loop [cs []]
+                                     (when (>= @pos n) (syntax! (str "Unclosed <" (m 1) ">")))
+                                     (cond
+                                       (starts? "</")
+                                       (let [c (re-find #"^</([A-Za-z_][A-Za-z0-9._:-]*)\s*>" (subs s @pos))]
+                                         (when-not (= (m 1) (second c))
+                                           (syntax! (str "Mismatched end tag for <" (m 1) "> at offset " @pos)))
+                                         (vswap! pos + (count (first c)))
+                                         cs)
+                                       (starts? "<!--") (do (skip-to "-->" "comment") (recur cs))
+                                       (starts? "<?") (do (skip-to "?>" "processing instruction") (recur cs))
+                                       (starts? "<![CDATA[")
+                                       (let [j (str/index-of s "]]>" @pos)]
+                                         (when-not j (syntax! "Unterminated CDATA"))
+                                         (let [t (subs s (+ @pos 9) j)] (vreset! pos (+ j 3)) (recur (conj cs t))))
+                                       (starts? "<") (recur (conj cs (element)))
+                                       :else
+                                       (let [j (or (str/index-of s "<" @pos) n)
+                                             t (decode-refs (subs s @pos j) @entities)]
+                                         (vreset! pos j) (recur (conj cs t)))))]
+                      {:name (m 1) :attrs attrs :children children})))))]
+      (skip-misc)
+      (let [root (element)]
+        (skip-misc)
+        (when (< @pos n) (syntax! (str "Trailing content at offset " @pos)))
+        root))))
+
+(defn- resolve-names
+  "Expand element and attribute names against in-scope namespaces. Returns
+  the element with `:iri` (ns + local) on it and on each attribute, plus the
+  in-scope `:lang` and `:base`."
+  [el scope]
+  (let [decls (into {} (keep (fn [[k v]]
+                               (cond (= k "xmlns") ["" v]
+                                     (str/starts-with? k "xmlns:") [(subs k 6) v])))
+                    (:attrs el))
+        scope (merge scope decls)
+        expand (fn [qname attr?]
+                 (let [[p l] (if (str/includes? qname ":") (str/split qname #":" 2) [nil qname])]
+                   (cond
+                     (= p "xml") (str xml-ns l)
+                     (and (nil? p) attr?) (syntax! (str "Unqualified attribute " qname))
+                     :else (if-let [ns (get scope (or p ""))]
+                             (str ns l)
+                             (syntax! (str "Undeclared namespace prefix in " qname))))))
+        attrs (vec (keep (fn [[k v]]
+                           (when-not (or (= k "xmlns") (str/starts-with? k "xmlns:"))
+                             [(expand k true) v]))
+                         (:attrs el)))
+        amap (into {} attrs)
+        lang (if (contains? amap (str xml-ns "lang")) (amap (str xml-ns "lang")) (:lang scope))
+        base (or (amap (str xml-ns "base")) (:base scope))
+        scope (assoc scope :lang lang :base base)]
+    {:iri (expand (:name el) false)
+     :attrs attrs
+     :lang (when (seq lang) lang)
+     :base base
+     :children (mapv #(if (string? %) % (resolve-names % scope)) (:children el))}))
+
+;; ── RDF/XML grammar ──────────────────────────────────────────────────────────
+
+(def ^:private rdf r/rdf)
+(defn- rdf* [l] (str rdf l))
+
+(def ^:private syntax-attrs
+  (set (map rdf* ["about" "ID" "nodeID" "resource" "datatype" "parseType"])))
+
+(defn- resolve-ref [base v]
+  (cond
+    (re-find #"^[A-Za-z][A-Za-z0-9+.-]*:" v) v
+    (and (str/starts-with? v "#") base) (str (first (str/split base #"#")) v)
+    :else (unsupported! (str "Relative IRI " (pr-str v) " (only absolute IRIs and #fragments with xml:base)"))))
+
+(defn- element-children [el]
+  (let [{texts true els false} (group-by string? (:children el))]
+    (when (some #(not (str/blank? %)) texts)
+      (syntax! (str "Unexpected text inside <" (:iri el) ">")))
+    els))
+
+(defn parse
+  "RDF/XML text → statements (fail closed)."
+  [text]
+  (let [root (resolve-names (parse-xml text) {})
+        out (volatile! [])
+        fresh (r/fresh-blank-fn "x")
+        emit! (fn [s p o] (vswap! out conj (r/quad s (r/iri p) o)))
+        node-ids (volatile! {})
+        node-id (fn [v] (or (@node-ids v) (let [b (r/blank (str "n" (count @node-ids)))] (vswap! node-ids assoc v b) b)))]
+    (letfn [(attr [el k] (some (fn [[a v]] (when (= a k) v)) (:attrs el)))
+            (check-name! [iri]
+              (when (or (= iri (rdf* "li")) (re-matches #".*#_[0-9]+" iri) )
+                (when (str/starts-with? iri rdf) (unsupported! "Container membership (rdf:li, rdf:_n)"))))
+            (node [el]
+              (let [about (attr el (rdf* "about")) id (attr el (rdf* "ID")) nid (attr el (rdf* "nodeID"))
+                    _ (when (< 1 (count (filter some? [about id nid])))
+                        (syntax! "A node element takes at most one of rdf:about, rdf:ID, rdf:nodeID"))
+                    subj (cond about (r/iri (resolve-ref (:base el) about))
+                               id (r/iri (resolve-ref (:base el) (str "#" id)))
+                               nid (node-id nid)
+                               :else (fresh))]
+                (check-name! (:iri el))
+                (when-not (= (:iri el) (rdf* "Description")) (emit! subj r/rdf-type (r/iri (:iri el))))
+                (doseq [[a v] (:attrs el)
+                        :when (not (or (contains? syntax-attrs a) (str/starts-with? a xml-ns)))]
+                  (if (= a r/rdf-type)
+                    (emit! subj r/rdf-type (r/iri (resolve-ref (:base el) v)))
+                    (emit! subj a (if (:lang el) (r/lang-literal v (:lang el)) (r/literal v)))))
+                (doseq [p (element-children el)] (property subj p))
+                subj))
+            (property [subj el]
+              (let [p (:iri el)
+                    pt (attr el (rdf* "parseType"))
+                    res (attr el (rdf* "resource")) nid (attr el (rdf* "nodeID")) dt (attr el (rdf* "datatype"))
+                    extra (remove (fn [[a _]] (or (contains? syntax-attrs a) (str/starts-with? a xml-ns))) (:attrs el))]
+                (check-name! p)
+                (when (attr el (rdf* "ID")) (unsupported! "Reification (rdf:ID on a property element)"))
+                (when (seq extra) (unsupported! "Property attributes on a property element"))
+                (cond
+                  (= pt "Literal") (unsupported! "rdf:parseType=\"Literal\" (XML literals)")
+                  (= pt "Resource") (let [b (fresh)]
+                                      (emit! subj p b)
+                                      (doseq [c (element-children el)] (property b c)))
+                  (= pt "Collection") (let [items (mapv node (element-children el))
+                                            [h qs] (r/write-list items fresh)]
+                                        (vswap! out into qs)
+                                        (emit! subj p h))
+                  (some? pt) (unsupported! (str "rdf:parseType=" (pr-str pt)))
+                  (or res nid)
+                  (do (when (or (seq (:children el)) (and res nid)) (syntax! "rdf:resource / rdf:nodeID take an empty element"))
+                      (emit! subj p (if res (r/iri (resolve-ref (:base el) res)) (node-id nid))))
+                  :else
+                  (let [els (filter map? (:children el))]
+                    (cond
+                      (seq els) (do (when (or (> (count els) 1) dt) (syntax! (str "Property <" p "> takes one node element")))
+                                    (element-children el)
+                                    (emit! subj p (node (first els))))
+                      :else (let [lex (apply str (:children el))]
+                              (emit! subj p (cond dt (r/literal lex (resolve-ref (:base el) dt))
+                                                  (:lang el) (r/lang-literal lex (:lang el))
+                                                  :else (r/literal lex)))))))))]
+      (if (= (:iri root) (rdf* "RDF"))
+        (doseq [c (element-children root)] (node c))
+        (node root))
+      (r/statements @out))))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(def builtin-prefixes {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl "sh" r/sh})
+
+(defn- esc [s] (-> s (str/replace "&" "&amp;") (str/replace "<" "&lt;") (str/replace ">" "&gt;")
+                   (str/replace "\"" "&quot;")))
+
+(def ^:private ncname #"[A-Za-z_][A-Za-z0-9_.-]*")
+
+(defn- qname-table
+  "Prefix table extended so that every IRI in `iris` has a QName."
+  [table iris]
+  (reduce (fn [t iri]
+            (if (some (fn [[_ ns]] (and (str/starts-with? iri ns) (re-matches ncname (subs iri (count ns))))) t)
+              t
+              (let [m (re-find #"^(.*[#/])([A-Za-z_][A-Za-z0-9_.-]*)$" iri)]
+                (when-not m (sf/refuse! :ofb.rdfxml/unprintable (str "No XML QName for predicate " iri) {}))
+                (assoc t (str "ns" (count t)) (m 1)))))
+          table (sort iris)))
+
+(defn write
+  "Statements → RDF/XML text. Blank nodes used once as an object are nested,
+  well-formed lists of such nodes or IRIs are written as
+  `rdf:parseType=\"Collection\"`, and a subject with an rdf:type IRI is
+  written as a typed node element."
+  ([qs] (write qs nil))
+  ([qs {:keys [prefixes]}]
+   (let [qs (r/canonical-statements qs)
+         idx (r/by-subject qs)
+         ref-count (frequencies (map :object qs))
+         inline? (fn [node] (and (r/blank? node) (= 1 (get ref-count node 0))))
+         lists (into {} (keep (fn [node]
+                                (when (inline? node)
+                                  (when-let [l (r/read-list idx node)]
+                                    (when (every? #(or (r/iri? %) (and (inline? %) (seq (get idx %)))) (:items l))
+                                      [node l]))))
+                              (distinct (map :object qs))))
+         in-list (reduce into #{} (map (comp #(set (map :subject %)) :consumed val) lists))
+         type-of (fn [sub] (first (sort (keep #(when (and (= r/rdf-type (:value (:predicate %))) (r/iri? (:object %)))
+                                                  (:value (:object %)))
+                                               (get idx sub)))))
+         table (qname-table (merge builtin-prefixes prefixes)
+                            (concat (map (comp :value :predicate) qs) (keep type-of (keys idx))))
+         q (fn [iri] (some (fn [[p ns]] (when (and (str/starts-with? iri ns) (re-matches ncname (subs iri (count ns))))
+                                          (str p ":" (subs iri (count ns)))))
+                           (sort-by (comp - count val) table)))]
+     (letfn [(node-el [sub indent attr]
+               (let [t (type-of sub)
+                     tag (if t (q t) "rdf:Description")
+                     props (remove #(and t (= r/rdf-type (:value (:predicate %))) (= t (:value (:object %))))
+                                   (sort-by (fn [x] [(:value (:predicate x)) (r/serialize-nquads [x])]) (get idx sub)))]
+                 (str indent "<" tag attr
+                      (if (empty? props)
+                        "/>"
+                        (str ">\n" (str/join "\n" (map #(prop-el % (str indent "  ")) props)) "\n" indent "</" tag ">")))))
+             (prop-el [{:keys [predicate object]} indent]
+               (let [p (q (:value predicate))]
+                 (cond
+                   (r/literal? object)
+                   (str indent "<" p
+                        (cond (:language object) (str " xml:lang=\"" (esc (:language object)) "\"")
+                              (= r/xsd-string (:datatype object)) ""
+                              :else (str " rdf:datatype=\"" (esc (:datatype object)) "\""))
+                        ">" (esc (:value object)) "</" p ">")
+                   (r/iri? object) (str indent "<" p " rdf:resource=\"" (esc (:value object)) "\"/>")
+                   (contains? lists object)
+                   (str indent "<" p " rdf:parseType=\"Collection\">\n"
+                        (str/join "\n" (map #(if (r/iri? %)
+                                               (str indent "  <rdf:Description rdf:about=\"" (esc (:value %)) "\"/>")
+                                               (node-el % (str indent "  ") ""))
+                                            (:items (lists object))))
+                        "\n" indent "</" p ">")
+                   (and (inline? object) (seq (get idx object)))
+                   (str indent "<" p ">\n" (node-el object (str indent "  ") "") "\n" indent "</" p ">")
+                   :else (str indent "<" p " rdf:nodeID=\"" (:value object) "\"/>"))))]
+       (let [subjects (distinct (map :subject qs))
+             top (remove #(or (and (inline? %) (seq (get idx %))) (contains? in-list %)) subjects)
+             ;; an inline blank whose only reference is from inside a list we
+             ;; did not take, or an empty inline blank, is written at top level
+             body (for [sub top]
+                    (node-el sub "  " (if (r/blank? sub)
+                                        (str " rdf:nodeID=\"" (:value sub) "\"")
+                                        (str " rdf:about=\"" (esc (:value sub)) "\""))))]
+         (str "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rdf:RDF"
+              (apply str (for [[p ns] (sort table)] (str "\n    xmlns:" p "=\"" (esc ns) "\"")))
+              ">\n" (str/join "\n" body) "\n</rdf:RDF>\n"))))))

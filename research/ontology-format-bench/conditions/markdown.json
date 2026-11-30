@@ -1,0 +1,33 @@
+{
+  "id": "markdown",
+  "name": "Markdown, deterministic structured convention",
+  "phase": 2,
+  "converter": "markdown",
+  "media_type": "text/markdown",
+  "spec": [
+    "https://spec.commonmark.org/0.31.2/",
+    "src/ofb/markdown.cljk (the bench's convention)",
+    "https://www.w3.org/TR/owl2-manchester-syntax/ (value expressions)"
+  ],
+  "covers": {
+    "ontology": "fragment",
+    "residual_rdf": true
+  },
+  "reader": "ofb.markdown/parse (line-based: headings, bullets, one triple table; values in Manchester expression syntax; no LLM)",
+  "families": {
+    "T1": "partial",
+    "T2": "partial",
+    "T3": "in-scope",
+    "T4": "in-scope"
+  },
+  "out_of_scope": [
+    "general class inclusions (SubClassOf with a complex left-hand side)",
+    "axioms about an undeclared entity, including annotations on an IRI that is not a declared entity (an entity section would add a Declaration)",
+    "property axioms whose subject is an inverse property expression"
+  ],
+  "prompt": {
+    "grammar_summary": "conditions/markdown.grammar.md",
+    "examples": 2,
+    "prefixes": "The task text names every namespace; M-v2s receives the same table as its declared prefixes (README Q2)."
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "obo",
+  "name": "OBO Flat File Format 1.4 (subset)",
+  "phase": 2,
+  "converter": "obo",
+  "media_type": "text/obo",
+  "spec": [
+    "https://owlcollab.github.io/oboformat/doc/obo-syntax.html",
+    "https://owlcollab.github.io/oboformat/doc/GO.format.obo-1_4.html"
+  ],
+  "covers": {
+    "ontology": "fragment",
+    "residual_rdf": false
+  },
+  "reader": "ofb.obo/parse (native; OBO 1.4 \u2192 OWL 2 mapping for the covered tags; no OWL API / ROBOT)",
+  "families": {
+    "T1": "partial",
+    "T2": "partial",
+    "T3": "partial",
+    "T4": "out-of-scope"
+  },
+  "out_of_scope": [
+    "data properties and data values (DataProperty declarations, domains, ranges, assertions, functional data properties)",
+    "annotation properties other than rdfs:label (name) and rdfs:comment (comment); language-tagged or typed annotation values",
+    "a second name / comment / domain / range / intersection_of / union_of definition on one stanza",
+    "universal (only) and cardinality restrictions, complement, nominals, nested class expressions",
+    "n-ary DisjointClasses; SameIndividual, DifferentIndividuals",
+    "irreflexive and asymmetric properties; inverse property expressions; property chains longer than two",
+    "general class inclusions and axioms about an undeclared subject",
+    "SHACL shapes graphs and other non-OWL RDF (T4)"
+  ],
+  "prompt": {
+    "grammar_summary": "conditions/obo.grammar.md",
+    "examples": 2,
+    "prefixes": "The task text names every namespace; M-v2s receives the same table as its declared prefixes (README Q2)."
+  }
+}

@@ -81,7 +81,7 @@
 (deftest oracle-end-to-end
   (doseq [{:keys [subject opts]} u/subjects
           t (u/tasks subject)
-          cid formats/phase-1-ids]
+          cid formats/all-ids]
     (let [g (u/gold subject)
           records (h/run {:task t :condition-id cid :gold g :grammar "(grammar summary)" :opts opts
                           :model-fn (oracle t cid g opts false) :temperature 0 :loop? false :run-id "test"})
@@ -94,7 +94,7 @@
 (deftest loop-feeds-back-checker-output
   (let [{:keys [subject opts]} (first u/subjects)
         g (u/gold subject)]
-    (doseq [cid formats/phase-1-ids
+    (doseq [cid formats/all-ids
             t (filter #(#{"pizza-slice/T1/001" "pizza-slice/T4/002"} (:id %)) (u/tasks subject))
             :when (h/applicable? t cid)]
       (let [records (h/run {:task t :condition-id cid :gold g :grammar "" :opts opts

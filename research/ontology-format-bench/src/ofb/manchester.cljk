@@ -1,0 +1,610 @@
+(ns ofb.manchester
+  "OWL 2 Manchester Syntax (W3C Working Group Note, 2nd ed.) reader and
+  writer for the ofb.owl fragment, implemented natively (no OWL API / JVM).
+
+  The text is tokenized and parsed into frames; class expressions are parsed
+  into untyped trees and typed afterwards from the frames in the document
+  (every frame declares its subject, as in the OWL API). A name in a class
+  position is a class; a property is a data property when it is declared as
+  one, or when its filler is a datatype or its value a literal; otherwise it
+  is an object property.
+
+  Frames and sections covered: `Prefix:`, `Ontology:`; `Class:` (SubClassOf,
+  EquivalentTo, DisjointWith, Annotations), `ObjectProperty:` (SubPropertyOf,
+  SubPropertyChain, EquivalentTo, DisjointWith, InverseOf, Domain, Range,
+  Characteristics, Annotations), `DataProperty:` (SubPropertyOf,
+  EquivalentTo, DisjointWith, Domain, Range, Characteristics: Functional,
+  Annotations), `Individual:` (Types, Facts, SameAs, DifferentFrom,
+  Annotations), `AnnotationProperty:` / `Datatype:` (Annotations), and the
+  misc frames DisjointClasses, EquivalentClasses, DisjointProperties,
+  EquivalentProperties, SameIndividual, DifferentIndividuals.
+
+  What Manchester cannot carry (`scope`, reported per axiom):
+  - general class inclusions (SubClassOf with a complex left side): the
+    syntax has no frame for them;
+  - axioms about an undeclared entity, including annotations on an IRI that
+    is not a declared entity: writing the frame would add a Declaration;
+  - property axioms whose subject is an inverse property expression;
+  - non-OWL RDF (SHACL shapes graphs): T4 is out of scope.
+  Refused by name: axiom annotations, negative facts, HasKey,
+  DisjointUnionOf, imports, data ranges other than named datatypes
+  (`:ofb.manchester/unsupported`); `:ofb.manchester/syntax`,
+  `:ofb.manchester/unknown-prefix`."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]))
+
+(defn- syntax! [msg & [pos]] (sf/refuse! :ofb.manchester/syntax (str msg (when pos (str " at offset " pos))) {:offset pos}))
+(defn- unsupported! [msg] (sf/refuse! :ofb.manchester/unsupported (str msg " is outside the bench fragment") {}))
+
+(def builtin-prefixes {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl})
+
+(def frame-keywords #{"Class" "ObjectProperty" "DataProperty" "AnnotationProperty" "Individual" "Datatype"})
+(def misc-keywords #{"DisjointClasses" "EquivalentClasses" "DisjointProperties" "EquivalentProperties"
+                     "SameIndividual" "DifferentIndividuals"})
+(def section-keywords #{"Annotations" "SubClassOf" "EquivalentTo" "DisjointWith" "DisjointUnionOf" "HasKey"
+                        "SubPropertyOf" "SubPropertyChain" "Domain" "Range" "Characteristics" "InverseOf"
+                        "Types" "Facts" "SameAs" "DifferentFrom" "Import"})
+(def all-keywords (into (into (into #{"Prefix" "Ontology"} frame-keywords) misc-keywords) section-keywords))
+
+(def characteristic-words
+  {"Functional" 'FunctionalObjectProperty "InverseFunctional" 'InverseFunctionalObjectProperty
+   "Reflexive" 'ReflexiveObjectProperty "Irreflexive" 'IrreflexiveObjectProperty
+   "Symmetric" 'SymmetricObjectProperty "Asymmetric" 'AsymmetricObjectProperty
+   "Transitive" 'TransitiveObjectProperty})
+(def characteristic-of-head (into {} (map (fn [[k v]] [v k])) characteristic-words))
+
+(def kind->frame {'Class "Class" 'ObjectProperty "ObjectProperty" 'DataProperty "DataProperty"
+                  'AnnotationProperty "AnnotationProperty" 'NamedIndividual "Individual" 'Datatype "Datatype"})
+(def frame->kind (into {} (map (fn [[k v]] [v k])) kind->frame))
+
+;; ── tokens ───────────────────────────────────────────────────────────────────
+
+(def ^:private punct {"(" :lparen ")" :rparen "{" :lbrace "}" :rbrace "," :comma})
+
+(defn tokenize
+  "Text → tokens `{:t … :v … :pos …}`. `:kw` for `Word:` keywords, `:iri`,
+  `:pname`, `:word`, `:int`, `:dec`, `:lit`, and the punctuation `( ) { } ,`."
+  [text]
+  (let [s (str text) n (count s)]
+    (loop [i 0 out []]
+      (if (>= i n)
+        out
+        (let [c (.charAt s i)]
+          (cond
+            (re-matches #"\s" c) (recur (inc i) out)
+            (contains? punct c) (recur (inc i) (conj out {:t (punct c) :pos i}))
+            (= c "<") (let [j (str/index-of s ">" i)]
+                        (when-not j (syntax! "Unterminated IRI" i))
+                        (recur (inc j) (conj out {:t :iri :v (subs s (inc i) j) :pos i})))
+            (= c "\"")
+            (let [sb (array)
+                  j (loop [j (inc i)]
+                      (when (>= j n) (syntax! "Unterminated string" i))
+                      (let [d (.charAt s j)]
+                        (cond (= d "\"") (inc j)
+                              (= d "\\") (do (.push sb (.charAt s (inc j))) (recur (+ j 2)))
+                              :else (do (.push sb d) (recur (inc j))))))
+                  lex (.join sb "")]
+              (cond
+                (= "^^" (subs s j (min n (+ j 2))))
+                (let [k (+ j 2)]
+                  (if (= "<" (.charAt s k))
+                    (let [e (str/index-of s ">" k)]
+                      (when-not e (syntax! "Unterminated IRI" k))
+                      (recur (inc e) (conj out {:t :lit :v lex :dt {:t :iri :v (subs s (inc k) e)} :pos i})))
+                    (let [m (re-find #"^[^\s(){},<>\"]+" (subs s k))]
+                      (when-not m (syntax! "Expected a datatype after ^^" k))
+                      (recur (+ k (count m)) (conj out {:t :lit :v lex :dt {:t :pname :v m :pos k} :pos i})))))
+                (= "@" (subs s j (min n (inc j))))
+                (let [m (re-find #"^@([A-Za-z]+(?:-[A-Za-z0-9]+)*)" (subs s j))]
+                  (when-not m (syntax! "Bad language tag" j))
+                  (recur (+ j (count (first m))) (conj out {:t :lit :v lex :lang (second m) :pos i})))
+                :else (recur j (conj out {:t :lit :v lex :pos i}))))
+            :else
+            (let [m (re-find #"^[^\s(){},<>\"]+" (subs s i))
+                  kw (when (str/ends-with? m ":") (subs m 0 (dec (count m))))]
+              (recur (+ i (count m))
+                     (conj out (cond
+                                 (and kw (contains? all-keywords kw)) {:t :kw :v kw :pos i}
+                                 (re-matches #"[+-]?[0-9]+" m) {:t :int :v m :pos i}
+                                 (re-matches #"[+-]?[0-9]*\.[0-9]+(?:[eE][+-]?[0-9]+)?[fF]?" m) {:t :dec :v m :pos i}
+                                 (str/includes? m ":") {:t :pname :v m :pos i}
+                                 :else {:t :word :v m :pos i}))))))))))
+
+;; ── untyped expression parser (shared with ofb.markdown) ─────────────────────
+
+(def restriction-words #{"some" "only" "value" "Self" "min" "max" "exactly"})
+
+(defn make-parser
+  "A cursor over `tokens` with prefix table `table` (atom or map)."
+  [tokens table]
+  {:toks (vec tokens) :pos (volatile! 0) :table table})
+
+(defn- peek-t [{:keys [toks pos]}] (get toks @pos))
+(defn- next-t [{:keys [toks pos] :as p}]
+  (let [t (peek-t p)] (when-not t (syntax! "Unexpected end of input")) (vswap! pos inc) t))
+(defn at-end? [p] (nil? (peek-t p)))
+(defn peek-token [p] (peek-t p))
+(defn next-token [p] (next-t p))
+
+(defn expand-pname [table v pos]
+  (let [i (str/index-of v ":") pfx (subs v 0 i) local (subs v (inc i))
+        tbl (if (satisfies? IDeref table) @table table)]
+    (if-let [ns (get tbl pfx)]
+      (str ns local)
+      (sf/refuse! :ofb.manchester/unknown-prefix (str "Undeclared prefix '" pfx ":'") {:prefix pfx :offset pos}))))
+
+(defn- iri-of [p t]
+  (case (:t t)
+    :iri (:v t)
+    :pname (expand-pname (:table p) (:v t) (:pos t))
+    (syntax! (str "Expected a name, got " (or (:v t) (name (:t t)))) (:pos t))))
+
+(defn name-token? [t] (contains? #{:iri :pname} (:t t)))
+
+(defn parse-name [p] (iri-of p (next-t p)))
+
+(defn- literal-of [p t]
+  (case (:t t)
+    :lit (list 'lit (:v t) (cond (:dt t) (sf/iri (iri-of p (:dt t)))
+                                 (:lang t) (list 'lang (:lang t))
+                                 :else (sf/iri r/xsd-string)))
+    :int (list 'lit (str/replace (:v t) #"^\+" "") (sf/iri r/xsd-integer))
+    :dec (if (re-find #"[fF]$" (:v t))
+           (list 'lit (subs (:v t) 0 (dec (count (:v t)))) (sf/iri (str r/xsd "float")))
+           (list 'lit (:v t) (sf/iri (str r/xsd "decimal"))))
+    nil))
+
+(defn parse-literal-or-name
+  "A literal term, or `{:name iri}`."
+  [p]
+  (let [t (next-t p)]
+    (or (when-let [l (literal-of p t)] {:lit l})
+        (when (name-token? t) {:name (iri-of p t)})
+        (syntax! "Expected a literal or a name" (:pos t)))))
+
+(defn- prop-expr [p]
+  (let [t (peek-t p)]
+    (if (and (= :word (:t t)) (= "inverse" (:v t)))
+      (do (next-t p)
+          (if (= :lparen (:t (peek-t p)))
+            (do (next-t p) (let [n (parse-name p)] (when-not (= :rparen (:t (next-t p))) (syntax! "Expected )")) {:inverse n}))
+            {:inverse (parse-name p)}))
+      {:name (parse-name p)})))
+
+(declare parse-description)
+
+(defn- primary-start? [t]
+  (or (name-token? t) (contains? #{:lparen :lbrace} (:t t))
+      (and (= :word (:t t)) (contains? #{"not" "inverse"} (:v t)))))
+
+(defn- parse-primary [p]
+  (let [t (peek-t p)]
+    (cond
+      (nil? t) (syntax! "Expected a class expression")
+      (and (= :word (:t t)) (= "not" (:v t))) (do (next-t p) {:op :not :arg (parse-primary p)})
+      (= :lparen (:t t)) (do (next-t p)
+                             (let [d (parse-description p)]
+                               (when-not (= :rparen (:t (next-t p))) (syntax! "Expected )" (:pos t)))
+                               d))
+      (= :lbrace (:t t)) (do (next-t p)
+                             (loop [items [(parse-name p)]]
+                               (let [u (next-t p)]
+                                 (case (:t u)
+                                   :comma (recur (conj items (parse-name p)))
+                                   :rbrace {:op :oneof :items items}
+                                   (syntax! "Expected , or }" (:pos u))))))
+      (or (name-token? t) (and (= :word (:t t)) (= "inverse" (:v t))))
+      (let [save @(:pos p)
+            pe (prop-expr p)
+            u (peek-t p)]
+        (if (and (= :word (:t u)) (contains? restriction-words (:v u)))
+          (do (next-t p)
+              (case (:v u)
+                "some" {:op :some :prop pe :filler (parse-primary p)}
+                "only" {:op :only :prop pe :filler (parse-primary p)}
+                "value" {:op :value :prop pe :v (parse-literal-or-name p)}
+                "Self" {:op :self :prop pe}
+                ("min" "max" "exactly")
+                (let [nt (next-t p)]
+                  (when-not (and (= :int (:t nt)) (re-matches #"[0-9]+" (:v nt)))
+                    (syntax! "Expected a non-negative integer" (:pos nt)))
+                  {:op :card :kind (keyword (:v u)) :n (js/parseInt (:v nt) 10) :prop pe
+                   :filler (when (primary-start? (peek-t p)) (parse-primary p))})))
+          (do (when (:inverse pe) (syntax! "inverse needs a restriction" (:pos t)))
+              (vreset! (:pos p) save)
+              {:name (parse-name p)})))
+      :else (syntax! (str "Unexpected " (or (:v t) (name (:t t)))) (:pos t)))))
+
+(defn- parse-conjunction [p]
+  (loop [args [(parse-primary p)]]
+    (let [t (peek-t p)]
+      (if (and (= :word (:t t)) (= "and" (:v t)))
+        (do (next-t p) (recur (conj args (parse-primary p))))
+        (if (= 1 (count args)) (first args) {:op :and :args args})))))
+
+(defn parse-description [p]
+  (loop [args [(parse-conjunction p)]]
+    (let [t (peek-t p)]
+      (if (and (= :word (:t t)) (= "or" (:v t)))
+        (do (next-t p) (recur (conj args (parse-conjunction p))))
+        (if (= 1 (count args)) (first args) {:op :or :args args})))))
+
+;; ── typing ───────────────────────────────────────────────────────────────────
+
+(defn- builtin-datatype? [iri]
+  (or (str/starts-with? iri r/xsd) (= iri (str r/rdfs "Literal")) (= iri r/rdf-lang-string)
+      (= iri (str r/rdf "PlainLiteral")) (= iri (str r/owl "real")) (= iri (str r/owl "rational"))))
+
+(defn typer
+  "Typing context from the declared kinds `{iri #{kind…}}`."
+  [kinds]
+  (let [has? (fn [iri k] (contains? (get kinds iri) k))
+        datatype? (fn [iri] (or (has? iri 'Datatype) (builtin-datatype? iri)))]
+    (letfn [(ope [pe] (if (:inverse pe)
+                        (list 'ObjectInverseOf (owl/entity 'ObjectProperty (:inverse pe)))
+                        (owl/entity 'ObjectProperty (:name pe))))
+            (data-prop? [pe filler]
+              (and (:name pe)
+                   (or (has? (:name pe) 'DataProperty)
+                       (and (not (has? (:name pe) 'ObjectProperty))
+                            (or (and (:name filler) (datatype? (:name filler)))
+                                (:lit filler))))))
+            (dr [x] (if (:name x) (owl/entity 'Datatype (:name x)) (unsupported! "A data range other than a named datatype")))
+            (ce [x]
+              (case (:op x)
+                nil (if (:name x) (owl/entity 'Class (:name x)) (syntax! "Expected a class expression"))
+                :and (apply list 'ObjectIntersectionOf (map ce (:args x)))
+                :or (apply list 'ObjectUnionOf (map ce (:args x)))
+                :not (list 'ObjectComplementOf (ce (:arg x)))
+                :oneof (apply list 'ObjectOneOf (map #(owl/entity 'NamedIndividual %) (:items x)))
+                (:some :only)
+                (if (data-prop? (:prop x) (:filler x))
+                  (list (if (= :some (:op x)) 'DataSomeValuesFrom 'DataAllValuesFrom)
+                        (owl/entity 'DataProperty (:name (:prop x))) (dr (:filler x)))
+                  (list (if (= :some (:op x)) 'ObjectSomeValuesFrom 'ObjectAllValuesFrom)
+                        (ope (:prop x)) (ce (:filler x))))
+                :value (if (data-prop? (:prop x) (:v x))
+                         (do (when-not (:lit (:v x)) (syntax! "A data property value must be a literal"))
+                             (list 'DataHasValue (owl/entity 'DataProperty (:name (:prop x))) (:lit (:v x))))
+                         (do (when-not (:name (:v x)) (syntax! "An object property value must be an individual"))
+                             (list 'ObjectHasValue (ope (:prop x)) (owl/entity 'NamedIndividual (:name (:v x))))))
+                :self (list 'ObjectHasSelf (ope (:prop x)))
+                :card (let [data? (data-prop? (:prop x) (:filler x))
+                            h (symbol (str (if data? "Data" "Object")
+                                           (case (:kind x) :min "Min" :max "Max" :exactly "Exact") "Cardinality"))]
+                        (apply list h (:n x)
+                               (if data? (owl/entity 'DataProperty (:name (:prop x))) (ope (:prop x)))
+                               (when (:filler x) [(if data? (dr (:filler x)) (ce (:filler x)))])))))]
+      {:ce ce :ope ope :dr dr :datatype? datatype? :has? has?})))
+
+;; ── printing (shared with ofb.markdown) ──────────────────────────────────────
+
+(defn- esc [s] (-> s (str/replace "\\" "\\\\") (str/replace "\"" "\\\"")))
+
+(defn printer [table]
+  (let [nm (fn [iri] (or (r/short-iri table iri) (str "<" iri ">")))]
+    (letfn [(lit [[_ lex tag]]
+              (cond (= 'lang (sf/head tag)) (str "\"" (esc lex) "\"@" (second tag))
+                    (= r/xsd-string (sf/iri-value tag)) (str "\"" (esc lex) "\"")
+                    :else (str "\"" (esc lex) "\"^^" (nm (sf/iri-value tag)))))
+            (pe [t] (if (= 'ObjectInverseOf (sf/head t)) (str "inverse " (nm (owl/entity-iri (second t)))) (nm (owl/entity-iri t))))
+            (atomic? [t] (or (owl/entity? t) (= 'ObjectOneOf (sf/head t))))
+            (sub [t] (if (atomic? t) (ce t) (str "(" (ce t) ")")))
+            (ce [t]
+              (let [h (sf/head t) a (vec (rest t))]
+                (case h
+                  (Class Datatype NamedIndividual) (nm (owl/entity-iri t))
+                  ObjectIntersectionOf (str/join " and " (map sub a))
+                  ObjectUnionOf (str/join " or " (map sub a))
+                  ObjectComplementOf (str "not " (sub (a 0)))
+                  ObjectOneOf (str "{" (str/join ", " (map #(nm (owl/entity-iri %)) a)) "}")
+                  (ObjectSomeValuesFrom DataSomeValuesFrom) (str (pe (a 0)) " some " (sub (a 1)))
+                  (ObjectAllValuesFrom DataAllValuesFrom) (str (pe (a 0)) " only " (sub (a 1)))
+                  ObjectHasValue (str (pe (a 0)) " value " (nm (owl/entity-iri (a 1))))
+                  DataHasValue (str (pe (a 0)) " value " (lit (a 1)))
+                  ObjectHasSelf (str (pe (a 0)) " Self")
+                  (ObjectMinCardinality ObjectMaxCardinality ObjectExactCardinality
+                   DataMinCardinality DataMaxCardinality DataExactCardinality)
+                  (str (pe (a 1)) " " (cond (str/includes? (str h) "Min") "min" (str/includes? (str h) "Max") "max" :else "exactly")
+                       " " (a 0) (when (> (count a) 2) (str " " (sub (a 2)))))
+                  (sf/refuse! :ofb.manchester/unprintable (str "Cannot print " (sf/print-term t)) {}))))]
+      {:name nm :lit lit :pe pe :ce ce
+       :value (fn [v] (cond (sf/iri? v) (nm (sf/iri-value v)) (= 'lit (sf/head v)) (lit v) :else (ce v)))})))
+
+;; ── frames: axioms ⇄ placements (shared with ofb.markdown) ───────────────────
+
+(defn declared-kinds
+  "`{iri #{kind…}}` from the Declaration axioms."
+  [axioms]
+  (reduce (fn [m a] (if (= 'Declaration (sf/head a))
+                      (update m (owl/entity-iri (second a)) (fnil conj #{}) (first (second a)))
+                      m))
+          {} axioms))
+
+(def ^:private kind-order ['AnnotationProperty 'Datatype 'ObjectProperty 'DataProperty 'Class 'NamedIndividual])
+
+(defn placement
+  "Where an axiom goes: `[:frame kind iri section value]`, `[:decl kind iri]`,
+  `[:misc keyword [terms]]`, or `[:out reason]`. `kinds` are the declared
+  kinds; an axiom about an undeclared subject is `:out` unless `lenient?`
+  (then the frame is written anyway, which adds a Declaration on reading)."
+  [a kinds lenient?]
+  (let [h (sf/head a) x (vec (rest a))
+        named? owl/entity?
+        frame (fn [kind subj section v]
+                (let [iri (owl/entity-iri subj)]
+                  (if (or lenient? (contains? (get kinds iri) kind))
+                    [:frame kind iri section v]
+                    [:out (str "its subject " iri " is not declared as a " kind
+                               " (a Manchester frame would declare it)")])))]
+    (case h
+      Declaration [:decl (first (x 0)) (owl/entity-iri (x 0))]
+      SubClassOf (if (named? (x 0)) (frame 'Class (x 0) "SubClassOf" (x 1))
+                     [:out "a general class inclusion (complex left-hand side) has no Manchester frame"])
+      EquivalentClasses (cond (and (= 2 (count x)) (named? (x 0))) (frame 'Class (x 0) "EquivalentTo" (x 1))
+                              (and (= 2 (count x)) (named? (x 1))) (frame 'Class (x 1) "EquivalentTo" (x 0))
+                              :else [:misc "EquivalentClasses" x])
+      DisjointClasses [:misc "DisjointClasses" x]
+      SubObjectPropertyOf (cond
+                            (= 'ObjectPropertyChain (sf/head (x 0)))
+                            (if (named? (x 1)) (frame 'ObjectProperty (x 1) "SubPropertyChain" (x 0))
+                                [:out "a property chain under an inverse property has no Manchester frame"])
+                            (named? (x 0)) (frame 'ObjectProperty (x 0) "SubPropertyOf" (x 1))
+                            :else [:out "a sub-property axiom on an inverse property has no Manchester frame"])
+      EquivalentObjectProperties (if (and (= 2 (count x)) (named? (x 0))) (frame 'ObjectProperty (x 0) "EquivalentTo" (x 1))
+                                     [:misc "EquivalentProperties" x])
+      DisjointObjectProperties [:misc "DisjointProperties" x]
+      InverseObjectProperties (cond (named? (x 0)) (frame 'ObjectProperty (x 0) "InverseOf" (x 1))
+                                    (named? (x 1)) (frame 'ObjectProperty (x 1) "InverseOf" (x 0))
+                                    :else [:out "InverseObjectProperties of two inverse expressions has no Manchester frame"])
+      (ObjectPropertyDomain ObjectPropertyRange)
+      (if (named? (x 0)) (frame 'ObjectProperty (x 0) (if (= h 'ObjectPropertyDomain) "Domain" "Range") (x 1))
+          [:out "a domain / range on an inverse property has no Manchester frame"])
+      (FunctionalObjectProperty InverseFunctionalObjectProperty ReflexiveObjectProperty IrreflexiveObjectProperty
+       SymmetricObjectProperty AsymmetricObjectProperty TransitiveObjectProperty)
+      (if (named? (x 0)) (frame 'ObjectProperty (x 0) "Characteristics" (characteristic-of-head h))
+          [:out "a characteristic of an inverse property has no Manchester frame"])
+      SubDataPropertyOf (frame 'DataProperty (x 0) "SubPropertyOf" (x 1))
+      EquivalentDataProperties (if (= 2 (count x)) (frame 'DataProperty (x 0) "EquivalentTo" (x 1))
+                                   [:misc "EquivalentProperties" x])
+      DisjointDataProperties [:misc "DisjointProperties" x]
+      DataPropertyDomain (frame 'DataProperty (x 0) "Domain" (x 1))
+      DataPropertyRange (frame 'DataProperty (x 0) "Range" (x 1))
+      FunctionalDataProperty (frame 'DataProperty (x 0) "Characteristics" "Functional")
+      SameIndividual (if (= 2 (count x)) (frame 'NamedIndividual (x 0) "SameAs" (x 1)) [:misc "SameIndividual" x])
+      DifferentIndividuals (if (= 2 (count x)) (frame 'NamedIndividual (x 0) "DifferentFrom" (x 1))
+                               [:misc "DifferentIndividuals" x])
+      ClassAssertion (frame 'NamedIndividual (x 1) "Types" (x 0))
+      (ObjectPropertyAssertion DataPropertyAssertion) (frame 'NamedIndividual (x 1) "Facts" [(x 0) (x 2)])
+      AnnotationAssertion
+      (let [iri (sf/iri-value (x 1))
+            k (first (filter #(contains? (get kinds iri) %) kind-order))]
+        (cond k [:frame k iri "Annotations" [(x 0) (x 2)]]
+              lenient? [:frame 'Class iri "Annotations" [(x 0) (x 2)]]
+              :else [:out (str "an annotation on " iri ", which is not a declared entity, needs a frame that would declare it")]))
+      [:out (str h " is not covered")])))
+
+(defn scope
+  "`{:in [axioms] :out [[axiom reason]…]}`."
+  [axioms]
+  (let [kinds (declared-kinds axioms)]
+    (reduce (fn [acc a] (let [p (placement a kinds false)]
+                          (if (= :out (first p)) (update acc :out conj [a (second p)]) (update acc :in conj a))))
+            {:in [] :out []} axioms)))
+
+(def section-order
+  ["Annotations" "SubClassOf" "EquivalentTo" "DisjointWith" "SubPropertyOf" "SubPropertyChain" "InverseOf"
+   "Domain" "Range" "Characteristics" "Types" "Facts" "SameAs" "DifferentFrom"])
+
+(defn frames
+  "Axioms → `{:frames [{:kind k :iri i :sections [[section [values…]]…]}…] :misc [[kw terms]…]}`
+  in a deterministic order (lenient placement: every axiom gets a frame)."
+  [axioms]
+  (let [axioms (sf/sort-dedup (map owl/canonical-expr axioms))
+        kinds (declared-kinds axioms)
+        ps (map #(placement % kinds true) axioms)
+        fs (reduce (fn [m p]
+                     (case (first p)
+                       :decl (update m [(nth p 1) (nth p 2)] #(or % {}))
+                       :frame (let [[_ k i s v] p] (update-in m [[k i] s] (fnil conj []) v))
+                       m))
+                   {} ps)
+        rank (zipmap kind-order (range))]
+    {:frames (vec (for [[[k i] secs] (sort-by (fn [[[k i] _]] [(rank k) i]) fs)]
+                    {:kind k :iri i
+                     :sections (vec (for [s section-order :when (contains? secs s)] [s (secs s)]))}))
+     :misc (vec (keep #(when (= :misc (first %)) [(nth % 1) (nth % 2)]) ps))}))
+
+(defn frame-axioms
+  "One typed frame `{:kind k :iri i :sections [[section [typed values]]…]}` → axioms."
+  [{:keys [kind iri sections]}]
+  (let [e (owl/entity kind iri)]
+    (into [(list 'Declaration e)]
+          (mapcat (fn [[s vs]]
+                    (for [v vs]
+                      (case [kind s]
+                        [Class "SubClassOf"] (list 'SubClassOf e v)
+                        [Class "EquivalentTo"] (list 'EquivalentClasses e v)
+                        [Class "DisjointWith"] (list 'DisjointClasses e v)
+                        [ObjectProperty "SubPropertyOf"] (list 'SubObjectPropertyOf e v)
+                        [ObjectProperty "SubPropertyChain"] (list 'SubObjectPropertyOf v e)
+                        [ObjectProperty "EquivalentTo"] (list 'EquivalentObjectProperties e v)
+                        [ObjectProperty "DisjointWith"] (list 'DisjointObjectProperties e v)
+                        [ObjectProperty "InverseOf"] (list 'InverseObjectProperties e v)
+                        [ObjectProperty "Domain"] (list 'ObjectPropertyDomain e v)
+                        [ObjectProperty "Range"] (list 'ObjectPropertyRange e v)
+                        [ObjectProperty "Characteristics"] (list (characteristic-words v) e)
+                        [DataProperty "SubPropertyOf"] (list 'SubDataPropertyOf e v)
+                        [DataProperty "EquivalentTo"] (list 'EquivalentDataProperties e v)
+                        [DataProperty "DisjointWith"] (list 'DisjointDataProperties e v)
+                        [DataProperty "Domain"] (list 'DataPropertyDomain e v)
+                        [DataProperty "Range"] (list 'DataPropertyRange e v)
+                        [DataProperty "Characteristics"] (if (= "Functional" v) (list 'FunctionalDataProperty e)
+                                                             (unsupported! (str "Data property characteristic " v)))
+                        [NamedIndividual "Types"] (list 'ClassAssertion v e)
+                        [NamedIndividual "Facts"] (let [[p o] v]
+                                                    (if (= 'DataProperty (sf/head p))
+                                                      (list 'DataPropertyAssertion p e o)
+                                                      (list 'ObjectPropertyAssertion p e o)))
+                        [NamedIndividual "SameAs"] (list 'SameIndividual e v)
+                        [NamedIndividual "DifferentFrom"] (list 'DifferentIndividuals e v)
+                        (if (= s "Annotations")
+                          (let [[ap val] v] (list 'AnnotationAssertion ap (sf/iri iri) val))
+                          (sf/refuse! :ofb.manchester/syntax (str "Section " s ": is not allowed in a " (kind->frame kind) ": frame") {})))))
+                  sections))))
+
+(defn misc-axiom [kw terms]
+  (let [h ({"DisjointClasses" 'DisjointClasses "EquivalentClasses" 'EquivalentClasses
+            "SameIndividual" 'SameIndividual "DifferentIndividuals" 'DifferentIndividuals} kw)]
+    (cond
+      h (apply list h terms)
+      :else (let [data? (every? #(= 'DataProperty (sf/head %)) terms)]
+              (apply list (symbol (str (if (= kw "DisjointProperties") "Disjoint" "Equivalent")
+                                       (if data? "DataProperties" "ObjectProperties")))
+                     terms)))))
+
+;; ── section value parsing (typed), shared with ofb.markdown ─────────────────
+
+(defn parse-section-value
+  "Parse one value of `section` in a `kind` frame from parser `p` (untyped);
+  returns a function of the typer that yields the typed value."
+  [p kind section]
+  (case section
+    ("SubClassOf" "EquivalentTo" "DisjointWith" "Domain" "Range" "Types")
+    (if (and (contains? #{'ObjectProperty 'DataProperty} kind) (contains? #{"EquivalentTo" "DisjointWith" "SubPropertyOf"} section))
+      (let [pe (prop-expr p)]
+        (fn [{:keys [ope]}] (if (= kind 'DataProperty) (owl/entity 'DataProperty (:name pe)) (ope pe))))
+      (let [d (parse-description p)]
+        (fn [{:keys [ce dr]}] (if (and (= kind 'DataProperty) (= section "Range")) (dr d) (ce d)))))
+    "SubPropertyOf" (let [pe (prop-expr p)]
+                      (fn [{:keys [ope]}] (if (= kind 'DataProperty) (owl/entity 'DataProperty (:name pe)) (ope pe))))
+    "InverseOf" (let [pe (prop-expr p)] (fn [{:keys [ope]}] (ope pe)))
+    "SubPropertyChain" (let [pes (loop [pes [(prop-expr p)]]
+                                   (let [t (peek-t p)]
+                                     (if (and (= :word (:t t)) (= "o" (:v t)))
+                                       (do (next-t p) (recur (conj pes (prop-expr p))))
+                                       pes)))]
+                         (when (< (count pes) 2) (syntax! "A property chain needs two or more properties"))
+                         (fn [{:keys [ope]}] (apply list 'ObjectPropertyChain (map ope pes))))
+    "Characteristics" (let [t (next-t p)]
+                        (when-not (and (= :word (:t t)) (contains? characteristic-words (:v t)))
+                          (syntax! (str "Unknown characteristic " (:v t)) (:pos t)))
+                        (constantly (:v t)))
+    ("SameAs" "DifferentFrom") (let [n (parse-name p)] (constantly (owl/entity 'NamedIndividual n)))
+    "Facts" (let [t (peek-t p)]
+              (when (and (= :word (:t t)) (= "not" (:v t))) (unsupported! "Negative property assertions"))
+              (let [pn (parse-name p) v (parse-literal-or-name p)]
+                (fn [{:keys [has?]}]
+                  (if (or (:lit v) (has? pn 'DataProperty))
+                    (do (when-not (:lit v) (syntax! "A data property fact needs a literal value"))
+                        [(owl/entity 'DataProperty pn) (:lit v)])
+                    [(owl/entity 'ObjectProperty pn) (owl/entity 'NamedIndividual (:name v))]))))
+    "Annotations" (let [t (peek-t p)]
+                    (when (= :kw (:t t)) (unsupported! "Annotations on annotations"))
+                    (let [ap (parse-name p) v (parse-literal-or-name p)]
+                      (constantly [(owl/entity 'AnnotationProperty ap) (if (:lit v) (:lit v) (sf/iri (:name v)))])))
+    ("DisjointUnionOf" "HasKey") (unsupported! section)
+    (syntax! (str "Unknown section " section))))
+
+(defn parse-misc-value [p kw]
+  (case kw
+    ("DisjointClasses" "EquivalentClasses") (let [d (parse-description p)] (fn [{:keys [ce]}] (ce d)))
+    ("DisjointProperties" "EquivalentProperties")
+    (let [pe (prop-expr p)]
+      (fn [{:keys [ope has?]}] (if (and (:name pe) (has? (:name pe) 'DataProperty)) (owl/entity 'DataProperty (:name pe)) (ope pe))))
+    ("SameIndividual" "DifferentIndividuals") (let [n (parse-name p)] (constantly (owl/entity 'NamedIndividual n)))))
+
+;; ── document reader ─────────────────────────────────────────────────────────
+
+(defn parse
+  "Manchester text → `{:iri … :axioms […]}` (fail closed)."
+  [text]
+  (let [table (atom builtin-prefixes)
+        p (make-parser (tokenize text) table)
+        kw? (fn [t & vs] (and (= :kw (:t t)) (or (empty? vs) (contains? (set vs) (:v t)))))]
+    ;; prefixes
+    (loop []
+      (when (kw? (peek-t p) "Prefix")
+        (next-t p)
+        (let [t (next-t p)
+              pfx (cond (and (#{:pname :kw} (:t t)) (str/ends-with? (str (:v t)) ":")) (subs (:v t) 0 (dec (count (:v t))))
+                        (= :kw (:t t)) (:v t)
+                        :else (syntax! "Expected a prefix name ending in ':'" (:pos t)))
+              it (next-t p)]
+          (when-not (= :iri (:t it)) (syntax! "Expected <namespace>" (:pos it)))
+          (swap! table assoc pfx (:v it)))
+        (recur)))
+    (when-not (kw? (next-t p) "Ontology") (syntax! "Expected Ontology:"))
+    (let [iri (when (= :iri (:t (peek-t p))) (:v (next-t p)))
+          _ (when (= :iri (:t (peek-t p))) (next-t p))
+          _ (when (kw? (peek-t p) "Import") (unsupported! "Imports"))
+          _ (when (kw? (peek-t p) "Annotations") (unsupported! "Ontology annotations"))
+          items (loop [items []]
+                  (let [t (peek-t p)]
+                    (cond
+                      (nil? t) items
+                      (kw? t "Prefix") (syntax! "Prefix: after Ontology:" (:pos t))
+                      (and (= :kw (:t t)) (contains? frame-keywords (:v t)))
+                      (let [_ (next-t p)
+                            kind (frame->kind (:v t))
+                            subj (parse-name p)
+                            sections (loop [secs []]
+                                       (let [s (peek-t p)]
+                                         (if (and (= :kw (:t s)) (contains? section-keywords (:v s)))
+                                           (do (next-t p)
+                                               (let [vals (loop [vs [(parse-section-value p kind (:v s))]]
+                                                            (if (= :comma (:t (peek-t p)))
+                                                              (do (next-t p) (recur (conj vs (parse-section-value p kind (:v s)))))
+                                                              vs))]
+                                                 (recur (conj secs [(:v s) vals]))))
+                                           secs)))]
+                        (recur (conj items {:kind kind :iri subj :sections sections})))
+                      (and (= :kw (:t t)) (contains? misc-keywords (:v t)))
+                      (let [_ (next-t p)
+                            vals (loop [vs [(parse-misc-value p (:v t))]]
+                                   (if (= :comma (:t (peek-t p)))
+                                     (do (next-t p) (recur (conj vs (parse-misc-value p (:v t)))))
+                                     vs))]
+                        (when (< (count vals) 2) (syntax! (str (:v t) ": needs two or more operands") (:pos t)))
+                        (recur (conj items {:misc (:v t) :vals vals})))
+                      :else (syntax! (str "Expected a frame, got " (or (:v t) (name (:t t)))) (:pos t)))))
+          kinds (reduce (fn [m {:keys [kind iri]}] (if kind (update m iri (fnil conj #{}) kind) m)) {} items)
+          ty (typer kinds)]
+      {:iri iri
+       :axioms (vec (mapcat (fn [it]
+                              (if (:misc it)
+                                [(misc-axiom (:misc it) (map #(% ty) (:vals it)))]
+                                (frame-axioms (update it :sections (fn [ss] (mapv (fn [[s vs]] [s (mapv #(% ty) vs)]) ss))))))
+                            items))})))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(defn write
+  "`{:iri … :axioms …}` → Manchester text."
+  [{:keys [iri axioms]} {:keys [prefixes]}]
+  (let [table (merge builtin-prefixes prefixes)
+        {nm :name :keys [ce pe value]} (printer table)
+        {fs :frames misc :misc} (frames axioms)
+        v-str (fn [kind s v]
+                (case s
+                  "Characteristics" v
+                  "Facts" (str (nm (owl/entity-iri (first v))) " " (value (second v)))
+                  "Annotations" (str (nm (owl/entity-iri (first v))) " " (value (second v)))
+                  "SubPropertyChain" (str/join " o " (map pe (rest v)))
+                  ("SubPropertyOf" "InverseOf") (pe v)
+                  ("EquivalentTo" "DisjointWith") (if (#{'ObjectProperty 'DataProperty} kind) (pe v) (ce v))
+                  (ce v)))]
+    (str (str/join "" (for [[p ns] (sort table)] (str "Prefix: " p ": <" ns ">\n")))
+         "\nOntology:" (when iri (str " <" iri ">")) "\n"
+         (str/join "" (for [{:keys [kind iri sections]} fs]
+                        (str "\n" (kind->frame kind) ": " (nm iri) "\n"
+                             (str/join "" (for [[s vs] sections]
+                                            (str "    " s ":\n"
+                                                 (str/join ",\n" (map #(str "        " (v-str kind s %)) vs)) "\n"))))))
+         (str/join "" (for [[kw ts] misc]
+                        (str "\n" kw ": " (str/join ", " (map #(if (owl/entity? %) (nm (owl/entity-iri %))
+                                                                    (if (= 'ObjectInverseOf (sf/head %)) (pe %) (ce %)))
+                                                              ts)) "\n"))))))
