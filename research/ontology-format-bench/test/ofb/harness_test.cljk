@@ -196,7 +196,8 @@
             names (local-names ns (str (u/slurp* (str "gold/" variant_of "/model.edn"))
                                        (u/slurp* (str "gold/" variant_of "/tasks.json"))))
             ;; what a prompt can show: the model and each item's instruction, input and expected terms
-            model-text (u/slurp* (str "gold/" subject "/model.edn"))
+            ;; the model's axioms and residual quads, not its file header (comments, :subject, :source)
+            model-text (pr-str ((juxt :axioms :residual) (u/gold subject)))
             all (str model-text (str/join "\n" (map #(str (:instruction %) (pr-str (:input %)) (pr-str (:expected %))) vs)))
             ;; the IRI-only variant keeps label values on purpose: drop literals before looking
             text (if (= masking "iri-label-masked") all (str/replace all #"\\?\"[^\"\\]*\\?\"" ""))]

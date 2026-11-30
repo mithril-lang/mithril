@@ -184,7 +184,22 @@ From the smoke test (`runner/smoke-2026-11-30.json`):
 `tools/run_bench.cljk phase1 --dry-run --calibration runner/smoke-2026-11-30.json`
 gives:
 
-ESTIMATE_TABLE
+| | Sonnet 5.5 | Grok 4.7 | DeepSeek V4.1 Flash | Total |
+|---|---|---|---|---|
+| Expected (1.6 calls per loop run, gold-length replies) | $98.85 | $87.26 | $13.46 | **$199.58** |
+| Worst case (6 calls per loop run, every reply 8,192 tokens) | $1,998.63 | $1,457.92 | $254.19 | $3,710.73 |
+
+The matrix has 15,120 jobs. 1,350 of them are out of scope and make no call.
+The expected number of calls is 17,901, with about 53 M input tokens and
+22 M output tokens; the worst case is 48,195 calls.
+
+Most of the expected cost is T2 prompts and replies. T2 resends and returns
+the whole ontology, and Sonnet's tokenizer counts 0.53 tokens per character.
+
+The worst case is not reachable in practice, because no reply in the smoke
+test came near 8,192 tokens. It is still why the cap matters. Run the
+matrix with `--cap 1000`. Order it model by model, cheapest first, so that a
+cap stop leaves complete models rather than a thin slice of all three.
 
 The owner's cap is $1,000. The runner stops before a call would exceed the
 configured cap. The cap is checked before every call against that call's
