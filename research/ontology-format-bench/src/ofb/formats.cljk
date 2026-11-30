@@ -23,7 +23,9 @@
             [ofb.turtle :as ttl]
             [ofb.ofn :as ofn]
             [ofb.jsonld :as jsonld]
-            [ofb.datalog :as dl]))
+            [ofb.datalog :as dl]
+            [ofb.nquads :as nq]
+            [ofb.edn :as edn]))
 
 (defn- whole [m] {:model (model/normalize m) :out-of-scope []})
 
@@ -88,10 +90,29 @@
    :write (fn [m opts] (mv2/write-document m {:sugar? true :prefixes (:prefixes opts)}))
    :read (fn [text opts] (mv2/read-document text {:sugar? true :prefixes (:prefixes opts)}))})
 
+;; ── Phase 2 conditions (MITHRIL-2897) ────────────────────────────────────────
+
+(def n-quads
+  {:id "nquads"
+   :scope whole
+   :write (fn [m _] (nq/write (model/rdf-view m)))
+   :read (fn [text _] (model/from-rdf (nq/parse text)))})
+
+(def edn-data
+  {:id "edn"
+   :scope whole
+   :write (fn [m opts] (edn/write (model/normalize m) opts))
+   :read (fn [text _] (let [{:keys [iri axioms quads]} (edn/parse text)]
+                        (model/from-rdf (into (owl/->rdf {:iri iri :axioms axioms}) quads))))})
+
 (def registry
-  (atom (into {} (map (juxt :id identity)) [turtle owl-functional json-ld datalog m-v1 m-v2c m-v2s])))
+  (atom (into {} (map (juxt :id identity))
+              [turtle owl-functional json-ld datalog m-v1 m-v2c m-v2s
+               n-quads edn-data])))
 
 (def phase-1-ids ["turtle" "owl-functional" "jsonld" "datalog" "m-v1" "m-v2c" "m-v2s"])
+(def phase-2-ids ["nquads" "edn"])
+(def all-ids (into phase-1-ids phase-2-ids))
 
 (defn register [converter] (swap! registry assoc (:id converter) converter))
 (defn converter [id] (or (get @registry id) (sf/refuse! :ofb.formats/unknown-condition (str "No converter " id) {})))

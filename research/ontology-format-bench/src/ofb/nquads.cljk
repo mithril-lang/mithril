@@ -1,0 +1,28 @@
+(ns ofb.nquads
+  "N-Quads 1.1 (W3C REC) condition: the RDF view as canonical N-Quads.
+
+  The writer prints RDFC-1.0 canonical N-Quads (canonical labels, code point
+  line order), the same text the graph digest hashes. The reader is the
+  vendored `nquads.core` parser; its refusals are reported as
+  `:ofb.nquads/syntax` with the vendored code in `:nquads-error`. A statement
+  in a named graph is refused by the reverse OWL mapping
+  (`:ofb.owl/named-graph`): every bench condition keeps the ontology and the
+  shapes in the default graph."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]))
+
+(defn write
+  "Statements → canonical N-Quads text."
+  [qs]
+  (r/nquads qs))
+
+(defn parse
+  "N-Quads text → statements (fail closed)."
+  [text]
+  (try
+    (r/parse-nquads (str text (when-not (str/ends-with? (str text) "\n") "\n")))
+    (catch :default e
+      (if-let [code (:nquads/error (ex-data e))]
+        (sf/refuse! :ofb.nquads/syntax (ex-message e) {:nquads-error code})
+        (throw e)))))
