@@ -29,7 +29,8 @@
             [ofb.rdfxml :as rdfxml]
             [ofb.manchester :as manchester]
             [ofb.markdown :as markdown]
-            [ofb.obo :as obo]))
+            [ofb.obo :as obo]
+            [ofb.linkml :as linkml]))
 
 (defn- whole [m] {:model (model/normalize m) :out-of-scope []})
 
@@ -148,13 +149,20 @@
    :read (fn [text _] (let [{:keys [iri axioms]} (obo/parse text)]
                         (model/from-rdf (owl/->rdf {:iri iri :axioms axioms}))))})
 
+(def linkml-yaml
+  {:id "linkml"
+   :scope (axiom-scope linkml/scope false)
+   :write (fn [m opts] (linkml/write (model/normalize m) opts))
+   :read (fn [text _] (let [{:keys [iri axioms]} (linkml/parse text)]
+                        (model/from-rdf (owl/->rdf {:iri iri :axioms axioms}))))})
+
 (def registry
   (atom (into {} (map (juxt :id identity))
               [turtle owl-functional json-ld datalog m-v1 m-v2c m-v2s
-               n-quads edn-data rdf-xml manchester-syntax markdown-convention obo-format])))
+               n-quads edn-data rdf-xml manchester-syntax markdown-convention obo-format linkml-yaml])))
 
 (def phase-1-ids ["turtle" "owl-functional" "jsonld" "datalog" "m-v1" "m-v2c" "m-v2s"])
-(def phase-2-ids ["nquads" "edn" "rdfxml" "manchester" "markdown" "obo"])
+(def phase-2-ids ["nquads" "edn" "rdfxml" "manchester" "markdown" "obo" "linkml"])
 (def all-ids (into phase-1-ids phase-2-ids))
 
 (defn register [converter] (swap! registry assoc (:id converter) converter))

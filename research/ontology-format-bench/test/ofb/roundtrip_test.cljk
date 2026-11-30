@@ -25,6 +25,11 @@
                          :axioms ["AnnotationAssertion" "DataPropertyAssertion" "DataPropertyDomain" "DataPropertyRange"
                                   "Declaration" "DisjointClasses" "EquivalentClasses" "FunctionalDataProperty"
                                   "SubClassOf" "SubClassOf"]}
+                  "linkml" {:residual-quads 13
+                            :axioms ["AnnotationAssertion" "ClassAssertion" "ClassAssertion" "DataPropertyAssertion"
+                                     "Declaration" "Declaration" "DisjointClasses" "EquivalentClasses"
+                                     "FunctionalDataProperty" "FunctionalObjectProperty" "ObjectPropertyAssertion"
+                                     "SubClassOf" "SubClassOf" "SubClassOf" "SubClassOf" "SubClassOf"]}
                   "datalog" {:residual-quads 13
                              :axioms ["DataPropertyRange" "EquivalentClasses" "FunctionalDataProperty"
                                       "FunctionalObjectProperty" "SubClassOf" "SubClassOf" "SubClassOf"
@@ -32,6 +37,7 @@
    "jev-decision-v2" {"owl-functional" {:residual-quads 74}
                       "manchester" {:residual-quads 74}
                       "obo" {:residual-quads 74 :axioms []}
+                      "linkml" {:residual-quads 74 :axioms []}
                       "datalog" {:residual-quads 74 :axioms []}}})
 
 (deftest registry
