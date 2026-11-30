@@ -27,12 +27,14 @@
    "jev-decision-v2" {"owl-functional" {:residual-quads 74}
                       "datalog" {:residual-quads 74 :axioms []}}})
 
-(deftest phase-1-registry
-  (is (= (set formats/phase-1-ids) (set (keys @formats/registry)))))
+(deftest registry
+  (is (= (set formats/all-ids) (set (keys @formats/registry))))
+  (is (= 7 (count formats/phase-1-ids)))
+  (is (= 8 (count formats/phase-2-ids))))
 
 (deftest roundtrips
   (doseq [{:keys [subject opts]} u/subjects
-          id formats/phase-1-ids]
+          id formats/all-ids]
     (testing (str subject " × " id)
       (let [g (u/gold subject)
             {:keys [ok? diff out-of-scope]} (formats/roundtrip id g opts)
@@ -46,7 +48,7 @@
 (deftest gold-is-format-independent
   (testing "every condition's rendering of the gold reads back to the same identity"
     (doseq [{:keys [subject opts]} u/subjects
-            id ["turtle" "jsonld" "m-v1" "m-v2c" "m-v2s"]]
+            id ["turtle" "jsonld" "m-v1" "m-v2c" "m-v2s" "nquads" "edn"]]
       (let [g (u/gold subject)
             {:keys [actual]} (formats/roundtrip id g opts)]
         (is (= (model/identity-of g) (model/identity-of actual)) (str subject " " id))))))
