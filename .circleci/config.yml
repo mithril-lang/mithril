@@ -29,8 +29,8 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Check grammar reachability and token rules
-          command: python3 scripts/check-language-grammar.py site/lang.mithril.fund/grammar.ebnf
+          name: Check grammar, overview drift, and token rules
+          command: python3 scripts/check-language-grammar.py site/lang.mithril.fund/grammar.ebnf site/lang.mithril.fund/index.html
       - run:
           name: Check the language reference and record source-bound hashes
           command: |

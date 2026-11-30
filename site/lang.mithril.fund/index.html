@@ -66,24 +66,25 @@
         <div class="section-intro">
           <p class="eyebrow">02 · Source grammar</p>
           <h2 id="grammar-title">Forms are read, checked, then compiled.</h2>
-            <p>The grammar below describes the canonical reader-level shape. Token decoding follows the ClojureScript reader; each form tag defines its own allowed fields, argument positions, types, and vocabulary. The reader accepts one top-level form and treats it as data; it does not run Clojure, resolve namespaces, or invoke host functions.</p>
+            <p>The excerpt below shows the canonical reader shape and the token rules that decide source spelling. The published <a href="./grammar.ebnf">grammar.ebnf</a> is the token-layer table of record. Each form tag defines its own allowed fields, argument positions, types, and vocabulary; the reader accepts one top-level form and treats it as data without running Clojure, resolving namespaces, or invoking host functions.</p>
         </div>
         <div class="grammar-layout">
           <div class="grammar-notes">
             <h3>Reader rules</h3>
             <ul>
-              <li>A source file contains exactly one tagged top-level form.</li>
+              <li>A source file contains exactly one tagged top-level form. An unmarked source is <code>mithril.form/v0</code>; <code>(mithril/form:v1)</code> opts in to the versioned data profile.</li>
               <li>Fields are keyword/value pairs; duplicate fields are rejected.</li>
               <li>Vectors preserve ordered values. Nested forms must use admitted tags.</li>
-              <li>Strings, integers, booleans, <code>nil</code>, vectors, and nested tags are the supported general values.</li>
+              <li>Integers are exact bigints in <code>[-2^63, 2^63-1]</code>. Decimal and hexadecimal tokens are admitted without <code>js/Number</code> conversion.</li>
+              <li><code>#?</code>/<code>#?@</code> conditionals are opt-in data-profile forms. <code>[:sum ...]</code> is code-profile surface sugar; native Amu and public-library profiles refuse sums.</li>
               <li>Positional forms such as RDF constructors are specified by their own tag contract.</li>
               <li>JSON-LD is a distinct, mutually convertible representation with its own JSON-LD syntax and pinned context.</li>
             </ul>
             <a class="text-link" href="./grammar.ebnf" download>Download the EBNF reader grammar <span aria-hidden="true">↓</span></a>
           </div>
-          <pre class="grammar-code"><code>form-source  = trivia, tagged-form, trivia ;<br>tagged-form  = "(", symbol, { trivia, argument }, trivia, ")" ;<br>argument     = keyword, trivia, value | value ;<br>value        = string | integer | boolean | nil | vector | tagged-form ;<br>vector       = "[", [ value, { trivia, value } ], "]" ;<br><br>symbol       = reader-symbol-token ;<br>keyword      = reader-keyword-token ;<br>integer      = reader-integer-token ;<br>boolean      = "true" | "false" ;<br>nil          = "nil" ;<br>string       = '"', { character | escape }, '"' ;<br>trivia       = { whitespace | comma | comment } ;</code></pre>
+          <pre class="grammar-code"><code>form-source       = trivia, tagged-form, trivia ;<br>versioned-source  = trivia, [ version-marker, trivia ], tagged-form, trivia ;<br>tagged-form       = "(", symbol, { trivia, argument }, trivia, ")" ;<br>argument          = keyword, trivia, value | value ;<br>value             = string | integer | boolean | nil | vector<br>                  | conditional | sum-type | tagged-form ;<br>symbol            = ? 1 to 128 characters, none of them trivia, "(", ")", "[",<br>                      "]", "{", "}", '"', ";", or a refused dispatch character<br>                      (@, ^, `, ~, \\, #); a numeric-looking token is an integer<br>                      token, never a symbol; nil, true and false are literals ? ;<br>keyword           = ":", ? 1 to 127 characters under the symbol rule ? ;<br>integer           = [ "-" | "+" ], ( "0", ( "x" | "X" ), hex-digit, { hex-digit }<br>                                   | "0"<br>                                   | non-zero-digit, { digit } ) ;<br>version-marker    = "(mithril/form:v1)" ;<br>conditional        = "#?", "(", feature-test, value, { feature-test, value }, ")"<br>                   | "#?@", "(", feature-test, value, { feature-test, value }, ")" ;<br>feature-test      = keyword | "[", keyword, { keyword }, "]" ;<br>sum-type          = "[", ":sum", sum-name, sum-case, { sum-case }, "]" ;</code></pre>
         </div>
-        <p class="fine-print">This EBNF describes the canonical source spelling; lexical tokens follow <code>cljs.reader</code>. It is not a promise that every tag accepts every syntactically valid value. Type and field rules are defined by the selected Mithril vocabulary and compiler profile. <a href="./grammar.ebnf">Full EBNF</a>.</p>
+        <p class="fine-print">This compact excerpt is checked against the published grammar. The full EBNF carries every production, profile restriction, and named refusal; it is not a promise that every tag accepts every syntactically valid value. Type and field rules remain defined by the selected Mithril vocabulary and compiler profile. <a href="./grammar.ebnf">Full EBNF</a>.</p>
       </section>
 
       <section class="section execution" id="execution" aria-labelledby="execution-title">
