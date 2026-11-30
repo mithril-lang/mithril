@@ -37,7 +37,10 @@ def main():
         rid = r["run_id"]
         current.setdefault(rid, []).append(r)
         if r.get("job_complete"):
-            jobs[rid] = current.pop(rid)  # a rerun after a crash replaces nothing: first complete wins
+            recs = current.pop(rid)
+            local = any(x.get("api_error") and not str(x["api_error"]).startswith("OpenRouter") for x in recs)
+            if not local:
+                jobs[rid] = recs  # a rerun replaces a job that had failed locally (disk full, guard)
     rows = []
     for rid, recs in sorted(jobs.items()):
         task_id, cid, model, mode, rep = rid.split("|")

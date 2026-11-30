@@ -83,25 +83,44 @@
     (keep #(try (js->clj (js/JSON.parse %)) (catch :default _ nil)) (str/split-lines (str (fs/readFileSync file))))
     []))
 
-(def done-ids (atom (set (keep #(when (get % "job_complete") (get % "run_id")) (lines records-file)))))
+(defn- remote-error? [msg] (str/starts-with? (str msg) "OpenRouter"))
+
+;; A job counts as done when its last record is job_complete and none of its
+;; records failed locally (only provider errors count as a finished job).
+(defn- all-files [prefix]
+  (map #(f %) (filter #(and (str/starts-with? % prefix) (str/ends-with? % ".jsonl")) (fs/readdirSync out))))
+
+(def done-ids
+  ;; completed jobs from every shard's file, so the shard count can change between restarts
+  (atom (let [rs (mapcat lines (all-files "shard-"))
+              local-fail (set (keep #(when (and (get % "api_error") (not (remote-error? (get % "api_error")))) (get % "run_id")) rs))]
+          (set (keep #(when (and (get % "job_complete") (not (local-fail (get % "run_id")))) (get % "run_id")) rs)))))
+(def base-done (count @done-ids))   ; jobs done by any shard before this process started
 (def spent (atom (reduce + 0 (keep #(get % "usd") (lines calls-file)))))
 (def inflight (atom {}))   ; call id → reserve
 
+(def busy (atom 0))
 (defn write-ledger! []
   (fs/writeFileSync (ledger-file shard)
                     (js/JSON.stringify (clj->js {:shard shard :spent @spent :inflight (reduce + 0 (vals @inflight))
-                                                 :done (count @done-ids) :jobs (count my-jobs)
+                                                 :done (count @done-ids) :new (- (count @done-ids) base-done)
+                                                 :jobs (count my-jobs)
                                                  :updated (.toISOString (js/Date.))}))))
 
-(defn global []
-  (reduce (fn [acc i]
-            (let [l (ledger-file i)
-                  v (if (= i shard)
-                      {"spent" @spent "inflight" (reduce + 0 (vals @inflight)) "done" (count @done-ids)}
-                      (if (fs/existsSync l) (try (js->clj (js/JSON.parse (str (fs/readFileSync l)))) (catch :default _ {})) {}))]
-              (-> acc (update :spent + (get v "spent" 0)) (update :inflight + (get v "inflight" 0))
-                  (update :done + (get v "done" 0)))))
-          {:spent 0 :inflight 0 :done 0} (range shards)))
+(defn global
+  "Spend and in-flight reserves over every ledger file (old shard counts
+  included); jobs done = all completed before start + new completions of
+  every live shard."
+  []
+  (let [names (filter #(re-matches #"ledger-\d+\.json" %) (fs/readdirSync out))]
+    (reduce (fn [acc nm]
+              (let [i (js/parseInt (subs nm 7))
+                    v (if (= i shard)
+                        {"spent" @spent "inflight" (reduce + 0 (vals @inflight)) "new" (- (count @done-ids) base-done)}
+                        (try (js->clj (js/JSON.parse (str (fs/readFileSync (f nm))))) (catch :default _ {})))]
+                (-> acc (update :spent + (get v "spent" 0)) (update :inflight + (get v "inflight" 0))
+                    (update :done + (get v "new" 0)))))
+            {:spent 0 :inflight 0 :done base-done} names)))
 
 (def stop (atom nil))
 
@@ -136,15 +155,24 @@
             (.then (fn [reply]
                      (let [usd (if (number? (:provider-cost reply)) (:provider-cost reply)
                                    (runner/usd cfg (:tokens-in reply) (:tokens-out reply)))]
-                       (fs/appendFileSync calls-file (str (js/JSON.stringify (clj->js {:run_id run-id :usd usd :model model
-                                                                                        :t (.toISOString (js/Date.))})) "\n"))
+                       ;; count the spend in memory first: a failed log append (disk full) must not hide it
                        (swap! spent + usd)
                        (swap! inflight dissoc id)
-                       (write-ledger!)
+                       (try
+                         (fs/appendFileSync calls-file (str (js/JSON.stringify (clj->js {:run_id run-id :usd usd :model model
+                                                                                          :t (.toISOString (js/Date.))})) "\n"))
+                         (write-ledger!)
+                         (catch :default e (js/console.error "spend log write failed:" (ex-message e) "usd" usd)))
                        reply))
                    (fn [e] (swap! inflight dissoc id) (write-ledger!) (throw e))))))))
 
-(def prompt-cache (atom {}))
+(def prompt-file (f "prompts.json"))
+(def prompt-cache
+  ;; render-prompt output per item × condition, rendered once (--render-prompts) and shared by all shards
+  (atom (if (fs/existsSync prompt-file)
+          (into {} (map (fn [[k v]] [(str/split k #"\|") {:text (get v "text") :digest (get v "digest")}]))
+                (js->clj (js/JSON.parse (str (fs/readFileSync prompt-file)))))
+          {})))
 (defn prompt-of [{:keys [task condition-id gold grammar opts]}]
   (let [k [(:id task) condition-id]]
     (or (get @prompt-cache k)
@@ -155,8 +183,8 @@
         ctx {:table table :adapter (guarded-adapter (:run-id j)) :ledger (runner/ledger 1e9)}]
     (.then (runner/run-one ctx job)
            (fn [{:keys [records api-error]}]
-             (let [guarded? (some #(and (:api-error %) (str/includes? (:api-error %) "spend guard")) records)]
-               (when-not guarded?   ; a job the guard refused is not complete: it reruns on resume
+             (let [guarded? (some #(and (:api-error %) (not (remote-error? (:api-error %)))) records)]
+               (when-not guarded?   ; refused by the guard or a local failure: not complete, reruns on resume
                  (let [scored (remove :api-error records)
                        cps (when (and (seq scored) (not-any? :out-of-scope records) (not-any? :api-error records))
                              (h/checkpoints scored))
@@ -174,20 +202,34 @@
               (js/Promise.resolve nil)
               (let [j (first @queue)]
                 (swap! queue rest)
-                (-> (run-job j)
+                (swap! busy inc)
+                (-> (js/Promise.resolve nil)
+                    (.then #(run-job j))
                     (.catch (fn [e] (js/console.error "job error" (:run-id j) (ex-message e))))
-                    (.then next!)))))]
+                    (.then (fn [_] (swap! busy dec) (next!)))))))]
     (next!)))
+
+(defn stats! []
+  (js/console.error (str (.toISOString (js/Date.)) " shard " shard ": busy " @busy ", live calls " (count @inflight)
+                         ", done " (count @done-ids) "/" (count my-jobs) ", $" (.toFixed @spent 4))))
+
+(when (some #{"--render-prompts"} args)
+  (doseq [j all-jobs :when (h/applicable? (:task j) (:condition-id j))] (prompt-of j))
+  (fs/writeFileSync prompt-file (js/JSON.stringify (clj->js (into {} (map (fn [[[i c] p]] [(str i "|" c) p])) @prompt-cache))))
+  (println "rendered" (count @prompt-cache) "prompts")
+  (js/process.exit 0))
 
 (let [todo (vec (remove #(contains? @done-ids (:run-id %)) my-jobs))]
   (println (str "shard " shard "/" shards ": " (count my-jobs) " jobs, " (count @done-ids) " done, "
                 (count todo) " to run; spent so far $" @spent))
   (if dry?
     (println "dry run")
-    (let [queue (atom todo)]
+    (let [queue (atom todo)
+          timer (js/setInterval stats! 60000)]
       (write-ledger!)
       (.then (js/Promise.all (clj->js (for [_ (range concurrency)] (worker queue))))
              (fn [_]
+               (js/clearInterval timer)
                (write-ledger!)
                (println (str "shard " shard " finished: " (count @done-ids) "/" (count my-jobs)
                              " done, $" @spent (when @stop (str ", stopped: " (name @stop))))))))))
