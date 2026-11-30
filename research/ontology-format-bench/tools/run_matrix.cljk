@@ -1,0 +1,192 @@
+(ns run-matrix
+  "Resumable Phase 1 matrix runner (MITHRIL-2898). Run one process per shard
+  from the repo root:
+
+    node .test-engine/cli.js --classpath research/ontology-format-bench/src \\
+      research/ontology-format-bench/tools/run_matrix.cljk \\
+      --shard 0 --shards 6 --concurrency 8 [--cap 1000] [--pause-at 500] [--dry-run]
+
+  - Jobs: the 15,120 jobs of the pre-registered Phase 1 plan, dealt to shards
+    by position in a seeded shuffle of the run ids (so every shard, and any
+    prefix of a shard, is a balanced sample of the matrix).
+  - Resume: every job's records are appended to raw/shard-<i>.jsonl in one
+    write when the job completes, the last one marked job_complete. A restart
+    skips completed jobs; a job cut off by a crash is redone.
+  - Spend: every call's cost is appended to raw/calls-<i>.jsonl as soon as it
+    returns, so the spend survives crashes. Before each call the process sums
+    the spend and in-flight reserves of all shards (raw/ledger-<j>.json) and
+    makes the call only if the total plus this call's worst case stays within
+    --cap. If the total reaches --pause-at while fewer than half the jobs are
+    complete, every shard stops and raw/PAUSED is written.
+  - The API key comes from the environment (runner/models.json
+    credential_env) and is never written."
+  (:require ["fs" :as fs]
+            ["path" :as path]
+            [clojure.string :as str]
+            [cljs.reader :as edn]
+            [ofb.sform :as sf]
+            [ofb.model :as model]
+            [ofb.formats :as formats]
+            [ofb.harness :as h]
+            [ofb.runner :as runner]))
+
+(def root "research/ontology-format-bench/")
+(defn slurp* [p] (str (fs/readFileSync (str root p))))
+(def table (js->clj (js/JSON.parse (slurp* "runner/models.json")) :keywordize-keys true))
+(def raw-subjects (get (js->clj (js/JSON.parse (slurp* "gold/subjects.json"))) "subjects"))
+(def models (vec (map #(subs (str %) 1) (keys (:models table)))))
+
+(defn arg [args flag default]
+  (if-let [i (some #(when (= flag (nth args %)) %) (range (count args)))] (nth args (inc i) default) default))
+(def args (vec (drop 1 (drop-while #(not (str/ends-with? % "run_matrix.cljk")) js/process.argv))))
+(def shard (js/parseInt (arg args "--shard" "0")))
+(def shards (js/parseInt (arg args "--shards" "1")))
+(def concurrency (js/parseInt (arg args "--concurrency" "4")))
+(def cap (js/parseFloat (arg args "--cap" "1000")))
+(def pause-at (js/parseFloat (arg args "--pause-at" "500")))
+(def dry? (some #{"--dry-run"} args))
+(def out (arg args "--out" (str root "results/phase1/raw")))
+
+(defn reader-opts [subject]
+  (let [prefixes (get (first (filter #(= subject (get % "subject")) raw-subjects)) "prefixes")]
+    {:prefixes (into {} (remove (fn [[p _]] (contains? sf/builtin-prefixes p))) prefixes)}))
+
+(def items
+  (vec (for [s raw-subjects :when (not (get s "variant_of"))
+             :let [subject (get s "subject")
+                   gold (model/from-gold (edn/read-string (slurp* (str "gold/" subject "/model.edn"))))]
+             t (:tasks (js->clj (js/JSON.parse (slurp* (str "gold/" subject "/tasks.json"))) :keywordize-keys true))]
+         {:task t :gold gold :opts (reader-opts subject)})))
+
+(def grammar (into {} (for [c formats/phase-1-ids] [c (slurp* (str "conditions/" c ".grammar.md"))])))
+
+(def all-jobs (runner/plan {:items items :conditions formats/phase-1-ids :models models
+                            :loops [false true] :runs 3 :grammar-of grammar}))
+
+(defn- hash32 [s] (reduce (fn [h c] (bit-or 0 (+ (* h 31) (.charCodeAt c 0)))) 7 s))
+(defn- seeded-order [jobs] (sort-by (fn [j] [(hash32 (str "ofb-phase1-2026-11-30|" (:run-id j))) (:run-id j)]) jobs))
+
+(def ordered (vec (seeded-order all-jobs)))
+(def my-jobs (vec (keep-indexed (fn [i j] (when (= shard (mod i shards)) j)) ordered)))
+
+;; ── files ────────────────────────────────────────────────────────────────────
+
+(fs/mkdirSync out #js {:recursive true})
+(defn f [name] (path/join out name))
+(def records-file (f (str "shard-" shard ".jsonl")))
+(def calls-file (f (str "calls-" shard ".jsonl")))
+(defn ledger-file [i] (f (str "ledger-" i ".json")))
+(def paused-file (f "PAUSED"))
+
+(defn- lines [file]
+  (if (fs/existsSync file)
+    (keep #(try (js->clj (js/JSON.parse %)) (catch :default _ nil)) (str/split-lines (str (fs/readFileSync file))))
+    []))
+
+(def done-ids (atom (set (keep #(when (get % "job_complete") (get % "run_id")) (lines records-file)))))
+(def spent (atom (reduce + 0 (keep #(get % "usd") (lines calls-file)))))
+(def inflight (atom {}))   ; call id → reserve
+
+(defn write-ledger! []
+  (fs/writeFileSync (ledger-file shard)
+                    (js/JSON.stringify (clj->js {:shard shard :spent @spent :inflight (reduce + 0 (vals @inflight))
+                                                 :done (count @done-ids) :jobs (count my-jobs)
+                                                 :updated (.toISOString (js/Date.))}))))
+
+(defn global []
+  (reduce (fn [acc i]
+            (let [l (ledger-file i)
+                  v (if (= i shard)
+                      {"spent" @spent "inflight" (reduce + 0 (vals @inflight)) "done" (count @done-ids)}
+                      (if (fs/existsSync l) (try (js->clj (js/JSON.parse (str (fs/readFileSync l)))) (catch :default _ {})) {}))]
+              (-> acc (update :spent + (get v "spent" 0)) (update :inflight + (get v "inflight" 0))
+                  (update :done + (get v "done" 0)))))
+          {:spent 0 :inflight 0 :done 0} (range shards)))
+
+(def stop (atom nil))
+
+(defn guard!
+  "May a call with worst case `reserve` be made now? Records the reserve."
+  [call-id reserve]
+  (let [{:keys [spent inflight done]} (global)]
+    (cond
+      (fs/existsSync paused-file) (do (reset! stop :paused) false)
+      (and (>= spent pause-at) (< done (/ (count all-jobs) 2)))
+      (do (fs/writeFileSync paused-file (str "Paused at $" spent " with " done " of " (count all-jobs) " jobs complete\n"))
+          (reset! stop :paused) false)
+      (> (+ spent inflight reserve) cap) (do (reset! stop :cap) false)
+      :else (do (swap! inflight assoc call-id reserve) (write-ledger!) true))))
+
+;; ── calls ────────────────────────────────────────────────────────────────────
+
+(def base-adapter (runner/with-retries (runner/openrouter-adapter table) 6 3000))
+(def call-seq (atom 0))
+
+(defn guarded-adapter
+  "An adapter that checks the global cap first and logs each call's cost."
+  [run-id]
+  (fn [model req]
+    (let [cfg (runner/model-config table model)
+          reserve (runner/reserve-usd cfg (:messages req))
+          id (swap! call-seq inc)]
+      (if-not (guard! id reserve)
+        (js/Promise.reject (ex-info "spend guard" {:ofb.runner/error :guard}))
+        (-> (base-adapter model req)
+            (.then (fn [reply]
+                     (let [usd (if (number? (:provider-cost reply)) (:provider-cost reply)
+                                   (runner/usd cfg (:tokens-in reply) (:tokens-out reply)))]
+                       (fs/appendFileSync calls-file (str (js/JSON.stringify (clj->js {:run_id run-id :usd usd :model model
+                                                                                        :t (.toISOString (js/Date.))})) "\n"))
+                       (swap! spent + usd)
+                       (swap! inflight dissoc id)
+                       (write-ledger!)
+                       reply))
+                   (fn [e] (swap! inflight dissoc id) (write-ledger!) (throw e))))))))
+
+(def prompt-cache (atom {}))
+(defn prompt-of [{:keys [task condition-id gold grammar opts]}]
+  (let [k [(:id task) condition-id]]
+    (or (get @prompt-cache k)
+        (let [p (h/render-prompt task condition-id gold grammar opts)] (swap! prompt-cache assoc k p) p))))
+
+(defn run-job [j]
+  (let [job (if (h/applicable? (:task j) (:condition-id j)) (assoc j :prompt (prompt-of j)) j)
+        ctx {:table table :adapter (guarded-adapter (:run-id j)) :ledger (runner/ledger 1e9)}]
+    (.then (runner/run-one ctx job)
+           (fn [{:keys [records api-error]}]
+             (let [guarded? (some #(and (:api-error %) (str/includes? (:api-error %) "spend guard")) records)]
+               (when-not guarded?   ; a job the guard refused is not complete: it reruns on resume
+                 (let [scored (remove :api-error records)
+                       cps (when (and (seq scored) (not-any? :out-of-scope records) (not-any? :api-error records))
+                             (h/checkpoints scored))
+                       recs (map-indexed (fn [i r] (cond-> r
+                                                     cps (assoc :checkpoints cps)
+                                                     (= i (dec (count records))) (assoc :job-complete true)))
+                                         records)]
+                   (fs/appendFileSync records-file (apply str (map #(str (h/->json %) "\n") recs)))
+                   (swap! done-ids conj (:run-id j))
+                   (write-ledger!))))))))
+
+(defn worker [queue]
+  (letfn [(next! []
+            (if (or @stop (empty? @queue))
+              (js/Promise.resolve nil)
+              (let [j (first @queue)]
+                (swap! queue rest)
+                (-> (run-job j)
+                    (.catch (fn [e] (js/console.error "job error" (:run-id j) (ex-message e))))
+                    (.then next!)))))]
+    (next!)))
+
+(let [todo (vec (remove #(contains? @done-ids (:run-id %)) my-jobs))]
+  (println (str "shard " shard "/" shards ": " (count my-jobs) " jobs, " (count @done-ids) " done, "
+                (count todo) " to run; spent so far $" @spent))
+  (if dry?
+    (println "dry run")
+    (let [queue (atom todo)]
+      (write-ledger!)
+      (.then (js/Promise.all (clj->js (for [_ (range concurrency)] (worker queue))))
+             (fn [_]
+               (write-ledger!)
+               (println (str "shard " shard " finished: " (count @done-ids) "/" (count my-jobs)
+                             " done, $" @spent (when @stop (str ", stopped: " (name @stop))))))))))

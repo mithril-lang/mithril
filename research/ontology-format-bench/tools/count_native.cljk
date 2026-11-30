@@ -1,0 +1,43 @@
+(ns count-native
+  "Native token counts of the Phase 1 grammar cards (MITHRIL-2898,
+  preregistration.md §8 step 2). For each model, one baseline call with the
+  message \"x\" and one call per card (max_tokens 16, pinned provider); the
+  card's count is prompt_tokens(card) - prompt_tokens(\"x\") + 1, which
+  removes the chat-template overhead. Writes conditions/cards.native-tokens.json.
+  Run from the repo root:
+    node .test-engine/cli.js --classpath research/ontology-format-bench/src \\
+      research/ontology-format-bench/tools/count_native.cljk"
+  (:require ["fs" :as fs]
+            [ofb.formats :as formats]
+            [ofb.runner :as runner]))
+
+(def root "research/ontology-format-bench/")
+(defn slurp* [p] (str (fs/readFileSync (str root p))))
+(def table (js->clj (js/JSON.parse (slurp* "runner/models.json")) :keywordize-keys true))
+(def adapter (runner/with-retries (runner/openrouter-adapter table)))
+(def models ["anthropic/claude-sonnet-5.5" "x-ai/grok-4.7" "deepseek/deepseek-v4.1-flash-1017"])
+
+(defn tokens-in [model text]
+  (.then (adapter model {:messages [{:role "user" :content text}] :temperature nil :max-tokens 16})
+         (fn [r] {:tokens (:tokens-in r) :usd (:provider-cost r) :provider (get-in r [:model :provider])})))
+
+(defn seq-p [fs] (reduce (fn [p f] (.then p (fn [acc] (.then (f) #(conj acc %))))) (js/Promise.resolve []) fs))
+
+(defn model-row [m]
+  (.then (seq-p (cons #(tokens-in m "x")
+                      (for [c formats/phase-1-ids] #(tokens-in m (slurp* (str "conditions/" c ".grammar.md"))))))
+         (fn [[base & cards]]
+           (let [counts (zipmap formats/phase-1-ids (map #(+ 1 (- (:tokens %) (:tokens base))) cards))
+                 mean (/ (reduce + (vals counts)) (count counts))]
+             {:model m :provider (:provider base) :baseline (:tokens base) :counts counts :mean mean
+              :max-deviation (apply max (map #(/ (js/Math.abs (- % mean)) mean) (vals counts)))
+              :usd (reduce + (keep :usd (cons base cards)))}))))
+
+(defn write! [rows]
+  (fs/writeFileSync (str root "conditions/cards.native-tokens.json")
+                    (str (js/JSON.stringify (clj->js {:description "Native prompt-token counts of the grammar cards (tools/count_native.cljk, 2026-11-30); prompt_tokens(card) - prompt_tokens(\"x\") + 1 on each model's pinned provider."
+                                                      :models rows}) nil 2) "\n"))
+  (doseq [r rows] (println (:model r) (:provider r) (:counts r) "mean" (:mean r) "maxdev" (:max-deviation r) "usd" (:usd r))))
+
+(let [p (seq-p (map (fn [m] #(model-row m)) models))]
+  (.catch (.then p write!) (fn [e] (println "FAILED" (ex-message e)) (js/process.exit 1))))

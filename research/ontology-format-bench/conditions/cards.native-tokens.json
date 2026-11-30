@@ -1,0 +1,66 @@
+{
+  "description": "Native prompt-token counts of the grammar cards (tools/count_native.cljk, 2026-11-30); prompt_tokens(card) - prompt_tokens(\"x\") + 1 on each model's pinned provider.",
+  "models": [
+    {
+      "model": "anthropic/claude-sonnet-5.5",
+      "provider": "openrouter/Anthropic",
+      "baseline": 9,
+      "counts": {
+        "turtle": 616,
+        "owl-functional": 648,
+        "jsonld": 553,
+        "datalog": 570,
+        "m-v1": 567,
+        "m-v2c": 635,
+        "m-v2s": 648
+      },
+      "mean": 605.2857142857143,
+      "max-deviation": 0.08638187396742986,
+      "usd": 0.009883999999999999
+    },
+    {
+      "model": "x-ai/grok-4.7",
+      "provider": "openrouter/xAI",
+      "baseline": 1216,
+      "counts": {
+        "turtle": 382,
+        "owl-functional": 359,
+        "jsonld": 381,
+        "datalog": 397,
+        "m-v1": 393,
+        "m-v2c": 347,
+        "m-v2s": 360
+      },
+      "mean": 374.14285714285717,
+      "max-deviation": 0.07254677357770148,
+      "usd": 0.039656
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "provider": "openrouter/DeepSeek",
+      "baseline": 31,
+      "counts": {
+        "turtle": 394,
+        "owl-functional": 352,
+        "jsonld": 390,
+        "datalog": 362,
+        "m-v1": 394,
+        "m-v2c": 374,
+        "m-v2s": 386
+      },
+      "mean": 378.85714285714283,
+      "max-deviation": 0.07088989441930613,
+      "usd": 0.00030377400000000004
+    }
+  ],
+  "card_sha256": {
+    "turtle": "f3f30a641a0a84504b93be8060a14c3c2883eb0c6a04be0a1b1a7ff7484f6a6f",
+    "owl-functional": "4d7c83f5cd02d8ba9bc90631ac2dec2014e7f8f85e9868deb34a9c676edccc42",
+    "jsonld": "1b93a44fd1b2a27391572300959f8a4bfdd7ab5e02e2f36eaa9f4cf3164ea592",
+    "datalog": "75cf5f75a7299c53c617ac8e18166e93236ec38017768149de24f29a896f41d2",
+    "m-v1": "6eeee5648fd8d103366d8c44442f1a781f9bb1ae148d2e1c03c80a67459bec3c",
+    "m-v2c": "9dc28442fb2be131f553688868bfe768131a3f9dc224248fcf14ebe611ed4e2a",
+    "m-v2s": "e1e8dde089eaf17c0a14afb41dfca1032e7af13638e6a95e5218ccedf89e8f8c"
+  },
+  "limit_note": "The 400-token limit is defined under the proxy tokenizers (cards.tokens.json); native Sonnet counts run about 1.65x o200k on these cards. The +-10 % matching holds under every native and proxy count."
+}
