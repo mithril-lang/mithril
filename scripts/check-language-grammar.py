@@ -2,15 +2,21 @@
 """Consistency checks for the published Mithril form grammar.
 
 String-only checks cannot see an unreachable production or a token rule that
-contradicts its own refusal prose. This script parses grammar.ebnf and fails on:
+contradicts its own refusal prose. This script parses grammar.ebnf and the
+overview excerpt, then fails on:
 
   * a production no entry point reaches
   * a reference to an undefined production
   * an integer token the production admits while the prose refuses it
+  * an overview excerpt that omits or changes displayed grammar productions
+  * missing exact-bigint, version-marker, conditional or sum-type claims
 
-Usage: check-language-grammar.py site/lang.mithril.fund/grammar.ebnf
+Usage: check-language-grammar.py site/lang.mithril.fund/grammar.ebnf \
+           [site/lang.mithril.fund/index.html]
 """
 
+from html import unescape
+from pathlib import Path
 import re
 import sys
 
@@ -19,9 +25,37 @@ ENTRIES = ("form-source", "versioned-source")
 INTEGER_ACCEPTED = ("0", "42", "-12", "+42", "0x1f", "-0XFF", "9223372036854775807")
 INTEGER_REFUSED = ("", "-", "+", "0377", "00", "2r1010", "42N", "1e5", "0x", "1.5", "0b101")
 
+OVERVIEW_PRODUCTIONS = (
+    "form-source",
+    "versioned-source",
+    "tagged-form",
+    "argument",
+    "value",
+    "symbol",
+    "keyword",
+    "integer",
+    "version-marker",
+    "conditional",
+    "feature-test",
+    "sum-type",
+)
+OVERVIEW_REQUIRED_TEXT = (
+    "[-2^63, 2^63-1]",
+    "exact bigints",
+    "(mithril/form:v1)",
+    "#?",
+    "#?@",
+    "[:sum ...]",
+    "token-layer table of record",
+)
+
 QUOTED = re.compile(r"'(?:[^']*)'|\"(?:[^\"\\]|\\.)*\"")
 DEFINITION = re.compile(r"^([a-z][a-z0-9-]*)[ \t]*=[ \t]*(.*?)(?=^[a-z][a-z0-9-]*[ \t]*=|\Z)", re.S | re.M)
 TOKEN = re.compile(r"'(?:[^']*)'|\"(?:[^\"\\]|\\.)*\"|…|[\[\]{}()|]|[a-z][a-z0-9-]*|[^\s,]")
+GRAMMAR_EXCERPT = re.compile(
+    r'<pre class="grammar-code"><code>(.*?)</code></pre>', re.S
+)
+PRODUCTION_PREFIX = re.compile(r"^([a-z][a-z0-9-]*)\s*=", re.M)
 
 
 def strip_comments(text):
@@ -130,6 +164,68 @@ def parse(text):
     return table
 
 
+def normalized_production(production):
+    normalized = re.sub(r"\s+", " ", production).strip()
+    return normalized[:-1].rstrip() if normalized.endswith(";") else normalized
+
+
+def published_productions(text):
+    productions = {}
+    current = []
+    current_name = None
+
+    def finish():
+        if current_name:
+            productions[current_name] = "\n".join(current)
+
+    for line in text.splitlines():
+        match = PRODUCTION_PREFIX.match(line)
+        if match:
+            finish()
+            current = [line]
+            current_name = match.group(1)
+        elif current:
+            current.append(line)
+    finish()
+    return productions
+
+
+def overview_text(path):
+    html = Path(path).read_text(encoding="utf-8")
+    match = GRAMMAR_EXCERPT.search(html)
+    if not match:
+        raise ValueError("overview has no grammar-code excerpt")
+    excerpt = unescape(match.group(1).replace("<br>", "\n"))
+    plain = re.sub(r"<[^>]+>", " ", html)
+    plain = unescape(re.sub(r"\s+", " ", plain))
+    return excerpt, plain
+
+
+def check_overview(overview_path, grammar_path):
+    errors = []
+    with open(grammar_path, encoding="utf-8") as handle:
+        # Keep ? prose ? here: symbol and keyword use it as their token rule.
+        grammar_text = strip_comments(handle.read())
+    grammar = published_productions(grammar_text)
+    excerpt, page_text = overview_text(overview_path)
+    overview = published_productions(excerpt)
+
+    for name in OVERVIEW_PRODUCTIONS:
+        if name not in overview:
+            errors.append("overview excerpt omits production %s" % name)
+        elif name not in grammar:
+            errors.append("grammar omits overview production %s" % name)
+        elif normalized_production(overview[name]) != normalized_production(grammar[name]):
+            errors.append("overview production %s differs from grammar.ebnf" % name)
+
+    for text in OVERVIEW_REQUIRED_TEXT:
+        if text not in page_text:
+            errors.append("overview does not state %r" % text)
+    if "cljs.reader" in page_text:
+        errors.append("overview delegates lexical tokens to cljs.reader")
+    return errors
+
+
 def references(expr):
     for alternative in expr:
         for factor in alternative:
@@ -165,7 +261,7 @@ def render_factor(factor, table, stack):
     raise ValueError("unknown node %r" % (kind,))
 
 
-def check(path):
+def check(path, overview_path=None):
     with open(path, encoding="utf-8") as handle:
         text = strip_prose(strip_comments(handle.read()))
     table = parse(text)
@@ -198,15 +294,18 @@ def check(path):
             if integer.fullmatch(token):
                 errors.append("integer admits %r but the prose refuses it" % token)
 
+    if overview_path:
+        errors.extend(check_overview(overview_path, path))
+
     return len(table), errors
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         print(__doc__.strip().splitlines()[-1], file=sys.stderr)
         return 2
     try:
-        count, errors = check(sys.argv[1])
+        count, errors = check(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)
     except (OSError, ValueError) as error:
         print("%s: %s" % (sys.argv[1], error), file=sys.stderr)
         return 1
@@ -214,7 +313,10 @@ def main():
         print("%s: %s" % (sys.argv[1], error), file=sys.stderr)
     if errors:
         return 1
-    print("%s: %d productions, all reachable, integer tokens as documented" % (sys.argv[1], count))
+    print(
+        "%s: %d productions, all reachable, integer tokens%s as documented"
+        % (sys.argv[1], count, " and overview excerpt" if len(sys.argv) == 3 else "")
+    )
     return 0
 
 
