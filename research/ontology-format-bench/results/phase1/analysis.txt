@@ -1,0 +1,20 @@
+Phase 1 analysis: 7583 jobs, 697 out of scope, 0 API errors, 6886 runs analysed
+== C1a: m-v2s vs turtle
+  model full; items 119, runs 2118
+  accuracy m-v2s 0.893, turtle 0.906; OR 0.66 [0.38, 1.15], p = 0.144
+== C1b: m-v2s vs owl-functional
+  fit 'full' rejected: singular
+  model no_item_model; items 90, runs 1607
+  accuracy m-v2s 0.925, owl-functional 0.914; OR 0.91 [0.54, 1.54], p = 0.725
+== C2: m-v2s vs m-v2c
+  model full; items 120, runs 2145
+  accuracy m-v2s 0.889, m-v2c 0.888; OR 0.82 [0.46, 1.44], p = 0.488
+== C3: m-v2s vs m-v1
+  model full; items 120, runs 2120
+  accuracy m-v2s 0.889, m-v1 0.858; OR 1.08 [0.65, 1.79], p = 0.764
+== C5: loop on vs off
+  model full
+  accuracy off 0.878, on (final) 0.916; OR 1.83 [1.39, 2.43], p = 2.33e-05
+  within loop arm: round 0 0.891, 1 0.915, 3 0.916, 5 0.916; r5 - r0 = 0.026 [0.017, 0.036] (item bootstrap)
+== Holm-adjusted p: C1a 0.578, C1b 1, C2 1, C3 1, C5 0.000117
+== Kruskal–Wallis over per-item accuracy: chi2 = 31.75, df = 6, p = 1.82e-05

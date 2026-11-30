@@ -1,0 +1,861 @@
+{
+  "generated": "2026-11-30 21:37:29 JST",
+  "jobs": 7583,
+  "out_of_scope": 697,
+  "api_errors": 0,
+  "runs_analysed": 6886,
+  "key_contrasts": [
+    {
+      "id": "C1a",
+      "a": "m-v2s",
+      "b": "turtle",
+      "items": 119,
+      "runs": 2118,
+      "model": "full",
+      "warnings": {},
+      "accuracy": {
+        "m-v2s": 0.893242,
+        "turtle": 0.906108
+      },
+      "odds_ratio": 0.659429,
+      "ci": [0.376959, 1.153566],
+      "p": 0.144486,
+      "bootstrap": {
+        "items": 119,
+        "diff": -0.011041,
+        "ci": [-0.039216, 0.020334],
+        "signflip_p": 0.478352
+      },
+      "p_holm": 0.577942
+    },
+    {
+      "id": "C1b",
+      "a": "m-v2s",
+      "b": "owl-functional",
+      "items": 90,
+      "runs": 1607,
+      "model": "no_item_model",
+      "warnings": {},
+      "accuracy": {
+        "m-v2s": 0.924936,
+        "owl-functional": 0.91352
+      },
+      "odds_ratio": 0.90976,
+      "ci": [0.536606, 1.542403],
+      "p": 0.725497,
+      "bootstrap": {
+        "items": 90,
+        "diff": 0.015031,
+        "ci": [-0.024074, 0.056637],
+        "signflip_p": 0.469153
+      },
+      "p_holm": 1
+    },
+    {
+      "id": "C2",
+      "a": "m-v2s",
+      "b": "m-v2c",
+      "items": 120,
+      "runs": 2145,
+      "model": "full",
+      "warnings": {},
+      "accuracy": {
+        "m-v2s": 0.888674,
+        "m-v2c": 0.88759
+      },
+      "odds_ratio": 0.817836,
+      "ci": [0.463145, 1.444161],
+      "p": 0.488221,
+      "bootstrap": {
+        "items": 120,
+        "diff": -0.003654,
+        "ci": [-0.028423, 0.020332],
+        "signflip_p": 0.770723
+      },
+      "p_holm": 1
+    },
+    {
+      "id": "C3",
+      "a": "m-v2s",
+      "b": "m-v1",
+      "items": 120,
+      "runs": 2120,
+      "model": "full",
+      "warnings": {},
+      "accuracy": {
+        "m-v2s": 0.888674,
+        "m-v1": 0.858326
+      },
+      "odds_ratio": 1.080456,
+      "ci": [0.652189, 1.789949],
+      "p": 0.763834,
+      "bootstrap": {
+        "items": 120,
+        "diff": 0.017967,
+        "ci": [-0.015519, 0.050827],
+        "signflip_p": 0.29727
+      },
+      "p_holm": 1
+    },
+    {
+      "id": "C5",
+      "a": "loop on",
+      "b": "loop off",
+      "runs": 6886,
+      "model": "full",
+      "warnings": {},
+      "accuracy": {
+        "off": 0.877606,
+        "on": 0.9161
+      },
+      "odds_ratio": 1.834774,
+      "ci": [1.385049, 2.430526],
+      "p": 0.000023,
+      "within_loop": {
+        "r0": 0.890873,
+        "r1": 0.914683,
+        "r3": 0.915533,
+        "r5": 0.9161
+      },
+      "r5_minus_r0": {
+        "diff": 0.026028,
+        "ci": [0.017291, 0.035817]
+      },
+      "p_holm": 0.000117
+    }
+  ],
+  "kruskal_wallis": {
+    "chi2": 31.748593,
+    "df": 6,
+    "p": 0.000018
+  },
+  "dunn_bonferroni": [
+    {
+      "a": "turtle",
+      "b": "owl-functional",
+      "z": "0.645163727538783",
+      "p_bonf": "1"
+    },
+    {
+      "a": "turtle",
+      "b": "jsonld",
+      "z": "-0.930845061868481",
+      "p_bonf": "1"
+    },
+    {
+      "a": "turtle",
+      "b": "datalog",
+      "z": "0.504843329677343",
+      "p_bonf": "1"
+    },
+    {
+      "a": "turtle",
+      "b": "m-v1",
+      "z": "3.07547740154925",
+      "p_bonf": "0.0441348294122759"
+    },
+    {
+      "a": "turtle",
+      "b": "m-v2c",
+      "z": "3.07379453226418",
+      "p_bonf": "0.0443845379631922"
+    },
+    {
+      "a": "turtle",
+      "b": "m-v2s",
+      "z": "2.83632297759368",
+      "p_bonf": "0.0958361660026716"
+    },
+    {
+      "a": "owl-functional",
+      "b": "jsonld",
+      "z": "-1.50901804600098",
+      "p_bonf": "1"
+    },
+    {
+      "a": "owl-functional",
+      "b": "datalog",
+      "z": "-0.100383764181751",
+      "p_bonf": "1"
+    },
+    {
+      "a": "owl-functional",
+      "b": "m-v1",
+      "z": "2.20698988586974",
+      "p_bonf": "0.573610085074176"
+    },
+    {
+      "a": "owl-functional",
+      "b": "m-v2c",
+      "z": "2.20542858191023",
+      "p_bonf": "0.575904718789547"
+    },
+    {
+      "a": "owl-functional",
+      "b": "m-v2s",
+      "z": "1.98511124540225",
+      "p_bonf": "0.989774014504569"
+    },
+    {
+      "a": "jsonld",
+      "b": "datalog",
+      "z": "1.32334988829411",
+      "p_bonf": "1"
+    },
+    {
+      "a": "jsonld",
+      "b": "m-v1",
+      "z": "4.00826780527182",
+      "p_bonf": "0.00128448046465153"
+    },
+    {
+      "a": "jsonld",
+      "b": "m-v2c",
+      "z": "4.00658493598675",
+      "p_bonf": "0.00129366255905815"
+    },
+    {
+      "a": "jsonld",
+      "b": "m-v2s",
+      "z": "3.76911338131626",
+      "p_bonf": "0.00344039766276343"
+    },
+    {
+      "a": "datalog",
+      "b": "m-v1",
+      "z": "2.19737441236769",
+      "p_bonf": "0.587868060514855"
+    },
+    {
+      "a": "datalog",
+      "b": "m-v2c",
+      "z": "2.19589534083036",
+      "p_bonf": "0.590088141321218"
+    },
+    {
+      "a": "datalog",
+      "b": "m-v2s",
+      "z": "1.98718191278514",
+      "p_bonf": "0.984947070979269"
+    },
+    {
+      "a": "m-v1",
+      "b": "m-v2c",
+      "z": "-0.0016864010188289",
+      "p_bonf": "1"
+    },
+    {
+      "a": "m-v1",
+      "b": "m-v2s",
+      "z": "-0.239656322564179",
+      "p_bonf": "1"
+    },
+    {
+      "a": "m-v2c",
+      "b": "m-v2s",
+      "z": "-0.23796992154535",
+      "p_bonf": "1"
+    }
+  ],
+  "descriptives": [
+    {
+      "condition": "turtle",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "off",
+      "correct": 0.901639,
+      "syntax_ok": 1,
+      "contract_ok": 0.95082,
+      "correct_r0": 0.901639,
+      "usd": 0.013282,
+      "tokens_out": 761.245902
+    },
+    {
+      "condition": "owl-functional",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "off",
+      "correct": 0.937984,
+      "syntax_ok": 0.968992,
+      "contract_ok": 0.713178,
+      "correct_r0": 0.937984,
+      "usd": 0.012263,
+      "tokens_out": 716.054264
+    },
+    {
+      "condition": "jsonld",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "off",
+      "correct": 0.922156,
+      "syntax_ok": 1,
+      "contract_ok": 0.934132,
+      "correct_r0": 0.922156,
+      "usd": 0.020769,
+      "tokens_out": 1264.275449
+    },
+    {
+      "condition": "datalog",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "off",
+      "correct": 0.935185,
+      "syntax_ok": 1,
+      "contract_ok": 0.638889,
+      "correct_r0": 0.935185,
+      "usd": 0.011029,
+      "tokens_out": 645.444444
+    },
+    {
+      "condition": "m-v1",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "off",
+      "correct": 0.783069,
+      "syntax_ok": 0.883598,
+      "contract_ok": 0.931217,
+      "correct_r0": 0.783069,
+      "usd": 0.012717,
+      "tokens_out": 662.518519
+    },
+    {
+      "condition": "m-v2c",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "off",
+      "correct": 0.968254,
+      "syntax_ok": 1,
+      "contract_ok": 0.878307,
+      "correct_r0": 0.968254,
+      "usd": 0.019326,
+      "tokens_out": 1131.296296
+    },
+    {
+      "condition": "m-v2s",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "off",
+      "correct": 0.939227,
+      "syntax_ok": 0.994475,
+      "contract_ok": 0.950276,
+      "correct_r0": 0.939227,
+      "usd": 0.013066,
+      "tokens_out": 756.80663
+    },
+    {
+      "condition": "turtle",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "off",
+      "correct": 0.844828,
+      "syntax_ok": 0.939655,
+      "contract_ok": 1,
+      "correct_r0": 0.844828,
+      "usd": 0.001158,
+      "tokens_out": 1812.681034
+    },
+    {
+      "condition": "owl-functional",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "off",
+      "correct": 0.97931,
+      "syntax_ok": 1,
+      "contract_ok": 0.993103,
+      "correct_r0": 0.97931,
+      "usd": 0.000695,
+      "tokens_out": 1052.662069
+    },
+    {
+      "condition": "jsonld",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "off",
+      "correct": 0.867925,
+      "syntax_ok": 0.962264,
+      "contract_ok": 0.962264,
+      "correct_r0": 0.867925,
+      "usd": 0.001455,
+      "tokens_out": 2231.415094
+    },
+    {
+      "condition": "datalog",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "off",
+      "correct": 0.905172,
+      "syntax_ok": 1,
+      "contract_ok": 0.982759,
+      "correct_r0": 0.905172,
+      "usd": 0.001132,
+      "tokens_out": 1782.491379
+    },
+    {
+      "condition": "m-v1",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "off",
+      "correct": 0.752688,
+      "syntax_ok": 0.801075,
+      "contract_ok": 0.967742,
+      "correct_r0": 0.752688,
+      "usd": 0.001411,
+      "tokens_out": 2179.198925
+    },
+    {
+      "condition": "m-v2c",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "off",
+      "correct": 0.834171,
+      "syntax_ok": 0.904523,
+      "contract_ok": 0.954774,
+      "correct_r0": 0.834171,
+      "usd": 0.00172,
+      "tokens_out": 2672.824121
+    },
+    {
+      "condition": "m-v2s",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "off",
+      "correct": 0.762712,
+      "syntax_ok": 0.887006,
+      "contract_ok": 0.903955,
+      "correct_r0": 0.762712,
+      "usd": 0.001851,
+      "tokens_out": 2943.728814
+    },
+    {
+      "condition": "turtle",
+      "model": "x-ai/grok-4.7",
+      "loop": "off",
+      "correct": 0.898396,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.898396,
+      "usd": 0.011348,
+      "tokens_out": 1419.786096
+    },
+    {
+      "condition": "owl-functional",
+      "model": "x-ai/grok-4.7",
+      "loop": "off",
+      "correct": 0.791045,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.791045,
+      "usd": 0.009754,
+      "tokens_out": 1240.208955
+    },
+    {
+      "condition": "jsonld",
+      "model": "x-ai/grok-4.7",
+      "loop": "off",
+      "correct": 0.919753,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.919753,
+      "usd": 0.019377,
+      "tokens_out": 2643.216049
+    },
+    {
+      "condition": "datalog",
+      "model": "x-ai/grok-4.7",
+      "loop": "off",
+      "correct": 0.92381,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.92381,
+      "usd": 0.010498,
+      "tokens_out": 1351.380952
+    },
+    {
+      "condition": "m-v1",
+      "model": "x-ai/grok-4.7",
+      "loop": "off",
+      "correct": 0.862857,
+      "syntax_ok": 0.988571,
+      "contract_ok": 1,
+      "correct_r0": 0.862857,
+      "usd": 0.019893,
+      "tokens_out": 2783.051429
+    },
+    {
+      "condition": "m-v2c",
+      "model": "x-ai/grok-4.7",
+      "loop": "off",
+      "correct": 0.875706,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.875706,
+      "usd": 0.017385,
+      "tokens_out": 2312.288136
+    },
+    {
+      "condition": "m-v2s",
+      "model": "x-ai/grok-4.7",
+      "loop": "off",
+      "correct": 0.890805,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.890805,
+      "usd": 0.013371,
+      "tokens_out": 1826.793103
+    },
+    {
+      "condition": "turtle",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "on",
+      "correct": 0.945055,
+      "syntax_ok": 1,
+      "contract_ok": 0.895604,
+      "correct_r0": 0.945055,
+      "usd": 0.012754,
+      "tokens_out": 723.049451
+    },
+    {
+      "condition": "owl-functional",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "on",
+      "correct": 0.895833,
+      "syntax_ok": 1,
+      "contract_ok": 0.729167,
+      "correct_r0": 0.868056,
+      "usd": 0.011501,
+      "tokens_out": 641.430556
+    },
+    {
+      "condition": "jsonld",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "on",
+      "correct": 0.951087,
+      "syntax_ok": 1,
+      "contract_ok": 0.934783,
+      "correct_r0": 0.951087,
+      "usd": 0.020709,
+      "tokens_out": 1274.777174
+    },
+    {
+      "condition": "datalog",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "on",
+      "correct": 0.915254,
+      "syntax_ok": 1,
+      "contract_ok": 0.627119,
+      "correct_r0": 0.90678,
+      "usd": 0.01013,
+      "tokens_out": 555.364407
+    },
+    {
+      "condition": "m-v1",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "on",
+      "correct": 0.95082,
+      "syntax_ok": 1,
+      "contract_ok": 0.972678,
+      "correct_r0": 0.852459,
+      "usd": 0.021745,
+      "tokens_out": 1473.819672
+    },
+    {
+      "condition": "m-v2c",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "on",
+      "correct": 0.9375,
+      "syntax_ok": 1,
+      "contract_ok": 0.909091,
+      "correct_r0": 0.9375,
+      "usd": 0.022646,
+      "tokens_out": 1479.244318
+    },
+    {
+      "condition": "m-v2s",
+      "model": "anthropic/claude-sonnet-5.5",
+      "loop": "on",
+      "correct": 0.912791,
+      "syntax_ok": 1,
+      "contract_ok": 0.930233,
+      "correct_r0": 0.912791,
+      "usd": 0.013163,
+      "tokens_out": 779.186047
+    },
+    {
+      "condition": "turtle",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "on",
+      "correct": 0.887967,
+      "syntax_ok": 1,
+      "contract_ok": 0.966805,
+      "correct_r0": 0.80083,
+      "usd": 0.001327,
+      "tokens_out": 2077.80083
+    },
+    {
+      "condition": "owl-functional",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "on",
+      "correct": 0.992481,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.992481,
+      "usd": 0.0008,
+      "tokens_out": 1241.300752
+    },
+    {
+      "condition": "jsonld",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "on",
+      "correct": 0.974138,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.969828,
+      "usd": 0.001308,
+      "tokens_out": 2009.663793
+    },
+    {
+      "condition": "datalog",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "on",
+      "correct": 0.965517,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.965517,
+      "usd": 0.00093,
+      "tokens_out": 1453.224138
+    },
+    {
+      "condition": "m-v1",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "on",
+      "correct": 0.892655,
+      "syntax_ok": 0.988701,
+      "contract_ok": 0.988701,
+      "correct_r0": 0.762712,
+      "usd": 0.002642,
+      "tokens_out": 4217.242938
+    },
+    {
+      "condition": "m-v2c",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "on",
+      "correct": 0.814208,
+      "syntax_ok": 1,
+      "contract_ok": 0.84153,
+      "correct_r0": 0.786885,
+      "usd": 0.002838,
+      "tokens_out": 4474.961749
+    },
+    {
+      "condition": "m-v2s",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "loop": "on",
+      "correct": 0.934641,
+      "syntax_ok": 1,
+      "contract_ok": 0.934641,
+      "correct_r0": 0.921569,
+      "usd": 0.001428,
+      "tokens_out": 2238.20915
+    },
+    {
+      "condition": "turtle",
+      "model": "x-ai/grok-4.7",
+      "loop": "on",
+      "correct": 0.941489,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.941489,
+      "usd": 0.012159,
+      "tokens_out": 1597.18617
+    },
+    {
+      "condition": "owl-functional",
+      "model": "x-ai/grok-4.7",
+      "loop": "on",
+      "correct": 0.882353,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.882353,
+      "usd": 0.009211,
+      "tokens_out": 1150.720588
+    },
+    {
+      "condition": "jsonld",
+      "model": "x-ai/grok-4.7",
+      "loop": "on",
+      "correct": 0.871951,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.871951,
+      "usd": 0.018029,
+      "tokens_out": 2309.237805
+    },
+    {
+      "condition": "datalog",
+      "model": "x-ai/grok-4.7",
+      "loop": "on",
+      "correct": 0.847619,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.847619,
+      "usd": 0.013078,
+      "tokens_out": 1799.361905
+    },
+    {
+      "condition": "m-v1",
+      "model": "x-ai/grok-4.7",
+      "loop": "on",
+      "correct": 0.915254,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.847458,
+      "usd": 0.022277,
+      "tokens_out": 3150.649718
+    },
+    {
+      "condition": "m-v2c",
+      "model": "x-ai/grok-4.7",
+      "loop": "on",
+      "correct": 0.898936,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.888298,
+      "usd": 0.016518,
+      "tokens_out": 2165.446809
+    },
+    {
+      "condition": "m-v2s",
+      "model": "x-ai/grok-4.7",
+      "loop": "on",
+      "correct": 0.897727,
+      "syntax_ok": 1,
+      "contract_ok": 1,
+      "correct_r0": 0.897727,
+      "usd": 0.013749,
+      "tokens_out": 1900.255682
+    }
+  ],
+  "by_family": [
+    {
+      "condition": "turtle",
+      "family": "T1",
+      "correct": 0.920502
+    },
+    {
+      "condition": "owl-functional",
+      "family": "T1",
+      "correct": 0.756458
+    },
+    {
+      "condition": "jsonld",
+      "family": "T1",
+      "correct": 0.97479
+    },
+    {
+      "condition": "datalog",
+      "family": "T1",
+      "correct": 0.731844
+    },
+    {
+      "condition": "m-v1",
+      "family": "T1",
+      "correct": 0.78777
+    },
+    {
+      "condition": "m-v2c",
+      "family": "T1",
+      "correct": 0.884615
+    },
+    {
+      "condition": "m-v2s",
+      "family": "T1",
+      "correct": 0.863636
+    },
+    {
+      "condition": "turtle",
+      "family": "T2",
+      "correct": 1
+    },
+    {
+      "condition": "owl-functional",
+      "family": "T2",
+      "correct": 1
+    },
+    {
+      "condition": "jsonld",
+      "family": "T2",
+      "correct": 1
+    },
+    {
+      "condition": "datalog",
+      "family": "T2",
+      "correct": 0.991561
+    },
+    {
+      "condition": "m-v1",
+      "family": "T2",
+      "correct": 0.966543
+    },
+    {
+      "condition": "m-v2c",
+      "family": "T2",
+      "correct": 0.88968
+    },
+    {
+      "condition": "m-v2s",
+      "family": "T2",
+      "correct": 0.92674
+    },
+    {
+      "condition": "turtle",
+      "family": "T3",
+      "correct": 1
+    },
+    {
+      "condition": "owl-functional",
+      "family": "T3",
+      "correct": 0.98155
+    },
+    {
+      "condition": "jsonld",
+      "family": "T3",
+      "correct": 0.979167
+    },
+    {
+      "condition": "datalog",
+      "family": "T3",
+      "correct": 0.97619
+    },
+    {
+      "condition": "m-v1",
+      "family": "T3",
+      "correct": 0.992453
+    },
+    {
+      "condition": "m-v2c",
+      "family": "T3",
+      "correct": 0.992647
+    },
+    {
+      "condition": "m-v2s",
+      "family": "T3",
+      "correct": 0.97786
+    },
+    {
+      "condition": "turtle",
+      "family": "T4",
+      "correct": 0.697842
+    },
+    {
+      "condition": "jsonld",
+      "family": "T4",
+      "correct": 0.74552
+    },
+    {
+      "condition": "m-v1",
+      "family": "T4",
+      "correct": 0.694545
+    },
+    {
+      "condition": "m-v2c",
+      "family": "T4",
+      "correct": 0.792642
+    },
+    {
+      "condition": "m-v2s",
+      "family": "T4",
+      "correct": 0.773279
+    }
+  ],
+  "session": {
+    "R": "R version 4.6.2 (2026-10-29)",
+    "lme4": "2.1.0",
+    "emmeans": "2.0.5"
+  }
+}
