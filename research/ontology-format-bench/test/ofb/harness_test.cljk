@@ -114,7 +114,8 @@
       (is (= (:digest p1) (:digest p2)))
       (is (not= (:digest p1) (:digest (h/render-prompt t "m-v2s" g "G" opts)))))
     (testing "the expected edit is not in the prompt"
-      (is (not (str/includes? (:text p1) "pizza:Food ."))))
+      (is (str/includes? (:text p1) "rdfs:range pizza:PizzaTopping"))
+      (is (not (str/includes? (:text p1) "rdfs:range pizza:Food"))))
     (testing "a run record has the run-record.schema.json required fields"
       (let [rec (first (h/run {:task t :condition-id "turtle" :gold g :grammar "G" :opts opts
                                :model-fn (oracle t "turtle" g opts false) :temperature 0 :loop? false :run-id "r1"}))
