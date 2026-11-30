@@ -38,7 +38,9 @@ def main():
         current.setdefault(rid, []).append(r)
         if r.get("job_complete"):
             recs = current.pop(rid)
-            local = any(x.get("api_error") and not str(x["api_error"]).startswith("OpenRouter") for x in recs)
+            # local failures and credit exhaustion (HTTP 402) are not finished jobs; their reruns replace them
+            local = any(x.get("api_error") and (not str(x["api_error"]).startswith("OpenRouter")
+                                                or "HTTP 402" in str(x["api_error"])) for x in recs)
             if not local:
                 jobs[rid] = recs  # a rerun replaces a job that had failed locally (disk full, guard)
     rows = []

@@ -83,7 +83,11 @@
     (keep #(try (js->clj (js/JSON.parse %)) (catch :default _ nil)) (str/split-lines (str (fs/readFileSync file))))
     []))
 
-(defn- remote-error? [msg] (str/starts-with? (str msg) "OpenRouter"))
+(defn- remote-error?
+  "A provider error that finishes a job (excluded as api_error). HTTP 402
+  (account credit exhausted) does not: the job reruns once credit is back."
+  [msg]
+  (and (str/starts-with? (str msg) "OpenRouter") (not (str/includes? (str msg) "HTTP 402"))))
 
 ;; A job counts as done when its last record is job_complete and none of its
 ;; records failed locally (only provider errors count as a finished job).
@@ -164,7 +168,16 @@
                          (write-ledger!)
                          (catch :default e (js/console.error "spend log write failed:" (ex-message e) "usd" usd)))
                        reply))
-                   (fn [e] (swap! inflight dissoc id) (write-ledger!) (throw e))))))))
+                   (fn [e]
+                     (swap! inflight dissoc id)
+                     (write-ledger!)
+                     ;; out of account credit: stop every shard (raw/PAUSED); resume after a top-up
+                     (when (= 402 (:status (ex-data e)))
+                       (try (fs/writeFileSync paused-file (str "Paused: OpenRouter HTTP 402 (credit exhausted) at "
+                                                               (.toISOString (js/Date.)) "\n"))
+                            (catch :default _ nil))
+                       (reset! stop :credits))
+                     (throw e))))))))
 
 (def prompt-file (f "prompts.json"))
 (def prompt-cache
