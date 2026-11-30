@@ -7,7 +7,8 @@
             [ofb.sform-test]
             [ofb.mv2-test]
             [ofb.roundtrip-test]
-            [ofb.harness-test]))
+            [ofb.harness-test]
+            [ofb.phase2-test]))
 
 (defmethod t/report [::t/default :end-run-tests] [m]
   (println (str "ofb: " (:test m) " tests, " (:pass m) " assertions passed, "
@@ -15,4 +16,4 @@
   (when (pos? (+ (:fail m) (:error m)))
     (js/process.exit 1)))
 
-(t/run-tests 'ofb.sform-test 'ofb.mv2-test 'ofb.roundtrip-test 'ofb.harness-test)
+(t/run-tests 'ofb.sform-test 'ofb.mv2-test 'ofb.roundtrip-test 'ofb.harness-test 'ofb.phase2-test)

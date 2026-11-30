@@ -1,0 +1,179 @@
+(ns ofb.phase2-test
+  "Phase 2 conditions (MITHRIL-2897): reader refusals by name, hand-written
+  spellings that must give the same canonical model as the Phase 1 snippet,
+  and the declared out-of-scope behaviour that the gold subjects do not
+  exercise (CLIF identifications, Manchester GCIs, OBO / LinkML limits)."
+  (:require [cljs.test :refer [deftest is testing]]
+            [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.owl :as owl]
+            [ofb.model :as model]
+            [ofb.formats :as formats]
+            [ofb.turtle :as ttl]
+            [ofb.nquads :as nq]
+            [ofb.edn :as edn]
+            [ofb.rdfxml :as rdfxml]
+            [ofb.manchester :as ms]
+            [ofb.markdown :as md]
+            [ofb.obo :as obo]
+            [ofb.linkml :as linkml]
+            [ofb.clif :as clif]
+            [ofb.test-util :as u :refer [refusal]]))
+
+(def ex {"ex" "https://ex.org/"})
+
+(def reference
+  "The ontology of the Phase 1 cross-format snippet (roundtrip-test)."
+  (model/from-rdf (ttl/parse "@prefix ex: <https://ex.org/> .
+   @prefix owl: <http://www.w3.org/2002/07/owl#> .
+   @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+   ex:o a owl:Ontology .
+   ex:A a owl:Class . ex:B a owl:Class . ex:C a owl:Class .
+   ex:p a owl:ObjectProperty .
+   ex:A rdfs:subClassOf [ a owl:Restriction ; owl:onProperty ex:p ; owl:someValuesFrom ex:B ] ,
+                        [ a owl:Class ; owl:unionOf ( ex:B ex:C ) ] .
+   ex:A rdfs:label \"A\"@en .")))
+
+(defn- read-as [id text] ((:read (formats/converter id)) text {:prefixes ex}))
+
+(deftest hand-written-spellings
+  (testing "each Phase 2 format spelled by hand gives the reference model"
+    (doseq [[id text]
+            {"manchester" "Prefix: ex: <https://ex.org/>
+Ontology: <https://ex.org/o>
+Class: ex:B
+Class: ex:C
+ObjectProperty: ex:p
+Class: ex:A
+    Annotations: rdfs:label \"A\"@en
+    SubClassOf: ex:p some ex:B, ex:C or ex:B"
+             "markdown" "# Ontology <https://ex.org/o>
+
+## Prefixes
+- ex: <https://ex.org/>
+
+## Class: ex:A
+- annotation: rdfs:label \"A\"@en
+- subclass of: ex:p some ex:B
+- subclass of: ex:B or ex:C
+
+## Class: ex:B
+## Class: ex:C
+## Object property: ex:p"
+             "edn" "{:ontology \"ex:o\" :prefixes {\"ex\" \"https://ex.org/\"}
+  :axioms [[:Declaration [:Class \"ex:A\"]] [:Declaration [:Class \"ex:B\"]] [:Declaration [:Class \"ex:C\"]]
+           [:Declaration [:ObjectProperty \"ex:p\"]]
+           [:SubClassOf [:Class \"ex:A\"] [:ObjectSomeValuesFrom [:ObjectProperty \"ex:p\"] [:Class \"ex:B\"]]]
+           [:SubClassOf [:Class \"ex:A\"] [:ObjectUnionOf [:Class \"ex:C\"] [:Class \"ex:B\"]]]
+           [:AnnotationAssertion [:AnnotationProperty \"rdfs:label\"] \"ex:A\" {:value \"A\" :lang \"en\"}]]}"
+             "clif" "(cl:text
+  (owl:Ontology ex:o)
+  (owl:Class ex:A) (owl:Class ex:B) (owl:Class ex:C) (owl:ObjectProperty ex:p)
+  /* A ⊑ ∃p.B */
+  (forall (u) (if (ex:A u) (exists (w) (and (ex:p u w) (ex:B w)))))
+  (forall (x) (if (ex:A x) (or (ex:C x) (ex:B x))))
+  (rdfs:label ex:A (rdf:langString 'A' 'en')))"
+             "rdfxml" "<?xml version=\"1.0\"?>
+<!DOCTYPE rdf:RDF [ <!ENTITY ex \"https://ex.org/\"> ]>
+<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns:owl=\"http://www.w3.org/2002/07/owl#\"
+         xmlns:rdfs=\"http://www.w3.org/2000/01/rdf-schema#\" xml:base=\"https://ex.org/o\">
+  <owl:Ontology rdf:about=\"&ex;o\"/>
+  <owl:Class rdf:about=\"&ex;B\"/> <owl:Class rdf:about=\"&ex;C\"/>
+  <owl:ObjectProperty rdf:about=\"&ex;p\"/>
+  <owl:Class rdf:about=\"&ex;A\">
+    <rdfs:label xml:lang=\"en\">A</rdfs:label>
+    <rdfs:subClassOf><owl:Restriction><owl:onProperty rdf:resource=\"&ex;p\"/><owl:someValuesFrom rdf:resource=\"&ex;B\"/></owl:Restriction></rdfs:subClassOf>
+    <rdfs:subClassOf><owl:Class><owl:unionOf rdf:parseType=\"Collection\"><owl:Class rdf:about=\"&ex;B\"/><owl:Class rdf:about=\"&ex;C\"/></owl:unionOf></owl:Class></rdfs:subClassOf>
+  </owl:Class>
+</rdf:RDF>"}]
+      (let [m (read-as id text)]
+        (is (model/same? reference m) id)
+        (is (= (:axioms reference) (:axioms m)) id)))))
+
+(deftest reader-refusals
+  (testing "N-Quads"
+    (is (= :ofb.nquads/syntax (refusal #(nq/parse "<https://ex.org/a> <https://ex.org/p> ."))))
+    (is (= :ofb.owl/named-graph (refusal #(read-as "nquads" "<https://ex.org/a> <https://ex.org/p> <https://ex.org/b> <https://ex.org/g> .")))))
+  (testing "EDN"
+    (is (= :ofb.edn/syntax (refusal #(edn/parse "{:axioms ["))))
+    (is (= :ofb.edn/unknown-key (refusal #(edn/parse "{:axiom []}"))))
+    (is (= :ofb.edn/not-absolute-iri (refusal #(edn/parse "{:axioms [[:Declaration [:Class \"zz:A\"]]]}"))))
+    (is (= :ofb.edn/malformed-literal (refusal #(edn/parse "{:axioms [[:DataHasValue [:DataProperty \"ex:d\"] {:value 5}]]}")))))
+  (testing "RDF/XML"
+    (is (= :ofb.rdfxml/syntax (refusal #(rdfxml/parse "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description>"))))
+    (is (= :ofb.rdfxml/unsupported
+           (refusal #(rdfxml/parse "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns:ex=\"https://ex.org/\"><rdf:Description rdf:about=\"https://ex.org/a\"><ex:p rdf:parseType=\"Literal\"><b/></ex:p></rdf:Description></rdf:RDF>"))))
+    (is (= :ofb.rdfxml/unsupported
+           (refusal #(rdfxml/parse "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"rel\"/></rdf:RDF>")))))
+  (testing "Manchester"
+    (is (= :ofb.manchester/unknown-prefix (refusal #(ms/parse "Ontology: Class: zz:A"))))
+    (is (= :ofb.manchester/syntax (refusal #(ms/parse "Ontology: Class: <https://ex.org/A> SubClassOf: <https://ex.org/p> some"))))
+    (is (= :ofb.manchester/unsupported (refusal #(ms/parse "Ontology: Class: <https://ex.org/A> HasKey: <https://ex.org/p>"))))
+    (is (= :ofb.manchester/unsupported
+           (refusal #(ms/parse "Ontology: Individual: <https://ex.org/i> Facts: not <https://ex.org/p> <https://ex.org/j>")))))
+  (testing "Markdown"
+    (is (= :ofb.markdown/syntax (refusal #(md/parse "# Ontology\n\n## Class: <https://ex.org/A>\nsome prose"))))
+    (is (= :ofb.markdown/syntax (refusal #(md/parse "# Ontology\n\n## Class: <https://ex.org/A>\n- kind of: <https://ex.org/B>"))))
+    (is (= :ofb.markdown/syntax (refusal #(md/parse "# Ontology\n\n## Klass: <https://ex.org/A>")))))
+  (testing "OBO"
+    (is (= :ofb.obo/unsupported (refusal #(obo/parse "format-version: 1.4\n\n[Term]\nid: X:1\nis_a: X:2 {cardinality=\"2\"}"))))
+    (is (= :ofb.obo/unsupported (refusal #(obo/parse "format-version: 1.4\n\n[Term]\nid: X:1\ndef: \"text\" []"))))
+    (is (= :ofb.obo/syntax (refusal #(obo/parse "format-version: 1.4\n\n[Term]\nis_a: X:2"))))
+    (is (= '[(Declaration (Class (iri "http://purl.obolibrary.org/obo/GO_0000001")))]
+           (:axioms (obo/parse "format-version: 1.4\n\n[Term]\nid: GO:0000001")))
+        "an ID without an idspace takes the OBO default purl"))
+  (testing "LinkML"
+    (is (= :ofb.linkml/yaml (refusal #(linkml/parse "id: https://ex.org/o\nclasses:\n  A: &x\n    class_uri: https://ex.org/A"))))
+    (is (= :ofb.linkml/unsupported (refusal #(linkml/parse "id: https://ex.org/o\nclasses:\n  A:\n    class_uri: https://ex.org/A\n    slot_usage: {}"))))
+    (is (= :ofb.linkml/unknown-element (refusal #(linkml/parse "id: https://ex.org/o\nclasses:\n  A:\n    class_uri: https://ex.org/A\n    is_a: B")))))
+  (testing "CLIF"
+    (is (= :ofb.clif/syntax (refusal #(clif/parse "(forall (x) (if (ex:A x) (ex:B x))" {:prefixes ex}))))
+    (is (= :ofb.clif/unbound-name (refusal #(clif/parse "(ex:A a)" {:prefixes ex}))))
+    (is (= :ofb.clif/unknown-prefix (refusal #(clif/parse "(zz:A ex:a)" {:prefixes ex}))))
+    (is (= :ofb.clif/unrecognized
+           (refusal #(clif/parse "(forall (x) (if (ex:A x) (or (ex:B x) (exists (y) (ex:p y y)))))" {:prefixes ex}))))))
+
+(defn- term [s] (first (sf/read-terms s)))
+(def A '(Class (iri "https://ex.org/A")))
+(def B '(Class (iri "https://ex.org/B")))
+(def p '(ObjectProperty (iri "https://ex.org/p")))
+(def decls [(list 'Declaration A) (list 'Declaration B) (list 'Declaration p)])
+
+(defn- out-heads [id axioms]
+  (let [{:keys [out-of-scope]} ((:scope (formats/converter id)) (model/make "https://ex.org/o" axioms []))]
+    (mapv :axiom (filter #(= :axiom (:kind %)) out-of-scope))))
+
+(deftest declared-scope-limits
+  (testing "CLIF reports the axioms its first-order translation identifies with another"
+    (let [min1 (list 'SubClassOf A (list 'ObjectMinCardinality 1 p B))
+          chain (list 'SubObjectPropertyOf (list 'ObjectPropertyChain p p) p)
+          some* (list 'SubClassOf A (list 'ObjectSomeValuesFrom p B))
+          trans (list 'TransitiveObjectProperty p)]
+      (is (= (mapv sf/print-term (map owl/canonical-expr [min1 chain]))
+             (sort (out-heads "clif" (concat decls [min1 chain some* trans]))))))
+    (let [m (model/make "https://ex.org/o" (concat decls [(list 'SubClassOf A (list 'ObjectMinCardinality 1 p B))]) [])
+          back (read-as "clif" ((:write (formats/converter "clif")) m {:prefixes ex}))]
+      (is (some #(= 'ObjectSomeValuesFrom (sf/head (nth % 2 nil))) (filter #(= 'SubClassOf (sf/head %)) (:axioms back)))
+          "min 1 comes back as some")))
+  (testing "Manchester and Markdown refuse a GCI and an undeclared frame subject"
+    (let [gci (list 'SubClassOf (list 'ObjectSomeValuesFrom p A) B)
+          undeclared (list 'SubClassOf '(Class (iri "https://ex.org/Z")) A)]
+      (doseq [id ["manchester" "markdown"]]
+        (is (= (sort (map (comp sf/print-term owl/canonical-expr) [gci undeclared]))
+               (sort (out-heads id (concat decls [gci undeclared])))) id))))
+  (testing "OBO and LinkML keep an `R some B` / named-superclass split"
+    (let [rel (list 'SubClassOf A (list 'ObjectSomeValuesFrom p B))]
+      (is (empty? (out-heads "obo" (concat decls [rel]))))
+      (is (= [(sf/print-term rel)] (out-heads "linkml" (concat decls [rel])))))))
+
+(deftest condition-table
+  (testing "every registered condition has conditions/<id>.json, and a family marked out-of-scope there is out of scope in every task of that family"
+    (doseq [id formats/all-ids]
+      (let [c (js->clj (js/JSON.parse (u/slurp* (str "conditions/" id ".json"))))]
+        (is (= id (c "id") (c "converter")))
+        (is (= (if (some #{id} formats/phase-1-ids) 1 2) (c "phase")) id)
+        (is (seq (u/slurp* (get-in c ["prompt" "grammar_summary"]))) id)
+        (doseq [{:keys [subject]} u/subjects
+                t (u/tasks subject)
+                :when (= "out-of-scope" (get-in c ["families" (:family t)]))]
+          (is (contains? (set (map name (keys (:out_of_scope t)))) id) (str (:id t) " " id)))))))
