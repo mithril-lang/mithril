@@ -10,38 +10,44 @@
             [ofb.model :as model]
             [ofb.formats :as formats]
             [ofb.harness :as h]
+            [ofb.items :as items]
             [ofb.test-util :as u :refer [refusal]]))
 
-(def reference-repairs
-  "A minimal repair for each T4 item, as N-Quads lines to remove / add."
-  {"pizza-slice/T4/001" {:remove ["<https://example.org/bench/data#p1> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b2> ."]
-                         :add []}
-   "pizza-slice/T4/002" {:remove ["<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"263\"^^<http://www.w3.org/2001/XMLSchema#string> ."]
-                         :add ["<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"263\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
-                               "<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b3> ."]}
-   "jev-decision-v2/T4/001" {:remove ["<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#step> \"3\"^^<http://www.w3.org/2001/XMLSchema#string> ."]
-                             :add ["<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#step> \"3\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
-                                   "<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#modelId> \"model-1\" ."]}})
+(defn- repair-of
+  "The item's reference repair (`reference-repair` in the task file)."
+  [task]
+  (:reference-repair task))
 
 (defn- repaired-nquads [task]
-  (let [{:keys [remove add]} (reference-repairs (:id task))
-        lines (str/split-lines (get-in task [:input :data-nquads]))]
-    (str (str/join "\n" (concat (clojure.core/remove (set remove) lines) add)) "\n")))
+  (items/apply-repair (get-in task [:input :data-nquads]) (repair-of task)))
 
 (deftest task-files
   (doseq [{:keys [subject]} u/subjects
           t (u/tasks subject)]
     (is (= :no-refusal (refusal #(h/check-task! t))) (:id t)))
-  (testing "Phase 0 gold covers T1–T4 for both subjects"
-    (doseq [{:keys [subject]} u/subjects]
-      (is (= #{"T1" "T2" "T3" "T4"} (set (map :family (u/tasks subject)))) subject))))
+  (testing "every item names its subject"
+    (doseq [{:keys [subject]} u/subjects t (u/tasks subject)]
+      (is (= subject (:subject t)) (:id t))))
+  (testing "Phase 1 gold: 30 items per family, half internal and half public (MITHRIL-2910)"
+    (let [base (remove :variant_of u/subjects)
+          all (for [{:keys [subject kind]} base t (u/tasks subject)] (assoc t :kind kind))]
+      (doseq [fam ["T1" "T2" "T3" "T4"]
+              :let [ts (filter #(= fam (:family %)) all)]]
+        (is (= 30 (count ts)) fam)
+        (is (= 15 (count (filter #(= "internal" (:kind %)) ts))) fam)
+        (is (= (count (set (map :id ts))) (count ts)) (str fam " ids are unique"))))))
 
 (deftest t3-answers-are-machine-checked
   (doseq [{:keys [subject]} u/subjects
           t (filter #(= "T3" (:family %)) (u/tasks subject))]
-    (let [{:keys [entailed? consistent?]} (h/rl-entailed? (u/gold subject) (h/parse-term (get-in t [:input :query])))]
+    (let [{:keys [entailed? consistent?]} (h/rl-entailed? (items/task-base (u/gold subject) t)
+                                                          (h/parse-term (get-in t [:input :query])))
+          dl-only? (str/starts-with? (get-in t [:expected :reasoner]) "hermit")]
       (is consistent? (:id t))
-      (is (= (get-in t [:expected :entailed]) entailed?) (:id t)))))
+      ;; RL is sound: a DL-only item is one RL misses (entailed under OWL 2 DL, not derived by RL)
+      (if dl-only?
+        (is (and (true? (get-in t [:expected :entailed])) (false? entailed?)) (:id t))
+        (is (= (get-in t [:expected :entailed]) entailed?) (:id t))))))
 
 (deftest t4-inputs-violate-and-reference-repairs-conform
   (doseq [{:keys [subject]} u/subjects
@@ -49,7 +55,7 @@
     (let [g (u/gold subject)
           before (h/shacl-validate g (r/parse-nquads (get-in t [:input :data-nquads])))
           after (h/shacl-validate g (r/parse-nquads (repaired-nquads t)))
-          {:keys [remove add]} (reference-repairs (:id t))]
+          {:keys [remove add]} (repair-of t)]
       (is (false? (:conforms before)) (:id t))
       (is (= (count (get-in t [:expected :violations])) (count (:results before))) (:id t))
       (is (true? (:conforms after)) (pr-str (:id t) (:results after)))
@@ -64,7 +70,7 @@
         answer (case (:family task)
                  "T1" (write (model/make (:iri gold) (map h/parse-term (get-in task [:expected :axioms])) []) opts)
                  "T2" (let [rm (set (map (comp sf/print-term h/parse-term) (get-in task [:expected :remove])))
-                            base (model/normalize gold)]
+                            base (model/normalize (items/task-base gold task))]
                         (write (model/make (:iri base)
                                            (concat (remove #(contains? rm (sf/print-term %)) (:axioms base))
                                                    (map h/parse-term (get-in task [:expected :add])))
@@ -78,10 +84,24 @@
        :tokens-in 100 :tokens-out 50
        :model {:id "oracle" :version "test" :provider "bench"}})))
 
+(defn- oracle-plan
+  "Which (item, condition) pairs the oracle drives. Phase 1 conditions: every
+  item of a base subject, and the first item of each family for a masked
+  variant (a renaming, checked item by item in `masked-variants`). Phase 2
+  formats: the hand-written Phase 0 items only (MITHRIL-2897), since the
+  Phase 1 items state out-of-scope reasons for the Phase 1 conditions only."
+  [{:keys [subject variant_of]}]
+  (let [ts (u/tasks subject)]
+    (concat (for [t (if variant_of (map first (vals (group-by :family ts))) ts)
+                  cid formats/phase-1-ids]
+              [t cid])
+            (for [t ts :when (and (not variant_of) (not (:origin t)))
+                  cid formats/phase-2-ids]
+              [t cid]))))
+
 (deftest oracle-end-to-end
-  (doseq [{:keys [subject opts]} u/subjects
-          t (u/tasks subject)
-          cid formats/all-ids]
+  (doseq [{:keys [subject opts] :as s} u/subjects
+          [t cid] (oracle-plan s)]
     (let [g (u/gold subject)
           records (h/run {:task t :condition-id cid :gold g :grammar "(grammar summary)" :opts opts
                           :model-fn (oracle t cid g opts false) :temperature 0 :loop? false :run-id "test"})
@@ -92,7 +112,7 @@
         (is (true? (:out-of-scope rec)) (str (:id t) " " cid))))))
 
 (deftest loop-feeds-back-checker-output
-  (let [{:keys [subject opts]} (first u/subjects)
+  (let [{:keys [subject opts]} (u/subject "pizza-slice")
         g (u/gold subject)]
     (doseq [cid formats/all-ids
             t (filter #(#{"pizza-slice/T1/001" "pizza-slice/T4/002"} (:id %)) (u/tasks subject))
@@ -105,7 +125,7 @@
         (is (true? (get-in (last records) [:scores :correct])) (str (:id t) " " cid))))))
 
 (deftest prompts-and-records
-  (let [{:keys [subject opts]} (first u/subjects)
+  (let [{:keys [subject opts]} (u/subject "pizza-slice")
         g (u/gold subject)
         t (first (filter #(= "T2" (:family %)) (u/tasks subject)))
         p1 (h/render-prompt t "turtle" g "G" opts)
@@ -135,3 +155,64 @@
            (h/classify-errors {:missing-axioms ["(DataPropertyAssertion (DataProperty (iri \"https://ex.org/p\")) (NamedIndividual (iri \"https://ex.org/i\")) (lit \"1\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"
                                                 "(Declaration (Class (iri \"https://ex.org/A\")))"]
                                :extra-axioms ["(DataPropertyAssertion (DataProperty (iri \"https://ex.org/p\")) (NamedIndividual (iri \"https://ex.org/i\")) (lit \"1\" (iri \"http://www.w3.org/2001/XMLSchema#string\")))"]})))))
+
+(deftest t3-dl-cross-check-is-current
+  (testing "gold/hermit-t3.json covers every T3 item with the current input (tools/hermit/run.sh)"
+    (let [hermit (get (js->clj (js/JSON.parse (u/slurp* "gold/hermit-t3.json"))) "results")]
+      (doseq [{:keys [subject variant_of]} u/subjects
+              :when (not variant_of)
+              t (filter #(= "T3" (:family %)) (u/tasks subject))
+              :let [r (get hermit (:id t))]]
+        (is (some? r) (:id t))
+        (is (= (:digest (items/hermit-input (u/gold subject) t)) (get r "input_digest")) (str (:id t) " stale"))
+        (is (true? (get r "consistent")) (:id t))
+        (is (= (get-in t [:expected :entailed]) (get r "entailed")) (str (:id t) " gold differs from HermiT"))))))
+
+(defn- local-names
+  "Local names of the IRIs in namespace `ns` that occur in `text`."
+  [ns text]
+  (let [i (atom 0) out (atom #{})]
+    (loop []
+      (when-let [j (str/index-of text ns @i)]
+        (let [m (re-find #"^[A-Za-z_][\w-]*" (subs text (+ j (count ns))))]
+          (when m (swap! out conj m))
+          (reset! i (+ j (count ns)))
+          (recur))))
+    @out))
+
+(deftest masked-variants
+  (let [by-name (into {} (map (juxt :subject identity)) u/subjects)]
+    (testing "each public subject has an IRI-masked and an IRI+label-masked variant"
+      (doseq [{:keys [subject kind variant_of]} u/subjects
+              :when (and (= "public" kind) (not variant_of))]
+        (is (= #{"iri-masked" "iri-label-masked"}
+               (set (keep #(when (= subject (:variant_of %)) (:masking %)) u/subjects)))
+            subject)))
+    (doseq [{:keys [subject variant_of masking]} u/subjects
+            :when variant_of]
+      (let [orig (into {} (map (juxt :id identity)) (u/tasks variant_of))
+            vs (u/tasks subject)
+            ns (val (first (:prefixes (by-name variant_of))))
+            names (local-names ns (str (u/slurp* (str "gold/" variant_of "/model.edn"))
+                                       (u/slurp* (str "gold/" variant_of "/tasks.json"))))
+            ;; what a prompt can show: the model and each item's instruction, input and expected terms
+            ;; the model's axioms and residual quads, not its file header (comments, :subject, :source)
+            model-text (pr-str ((juxt :axioms :residual) (u/gold subject)))
+            all (str model-text (str/join "\n" (map #(str (:instruction %) (pr-str (:input %)) (pr-str (:expected %))) vs)))
+            ;; the IRI-only variant keeps label values on purpose: drop literals before looking
+            text (if (= masking "iri-label-masked") all (str/replace all #"\\?\"[^\"\\]*\\?\"" ""))]
+        (testing (str subject ": same items, same answers")
+          (is (= (count orig) (count vs)) subject)
+          (doseq [v vs :let [o (orig (:variant_of v))]]
+            (is (some? o) (:id v))
+            (is (= (:family o) (:family v)) (:id v))
+            (is (= (set (keys (:out_of_scope o))) (set (keys (:out_of_scope v)))) (:id v))
+            (case (:family v)
+              "T3" (is (= (get-in o [:expected :entailed]) (get-in v [:expected :entailed])) (:id v))
+              "T4" (is (= (get-in o [:expected :min-changes]) (get-in v [:expected :min-changes])) (:id v))
+              ("T1" "T2") (is (= (map #(count (get-in o [:expected %])) [:axioms :add :remove])
+                                 (map #(count (get-in v [:expected %])) [:axioms :add :remove]))
+                              (:id v)))))
+        (testing (str subject ": no original local name survives (labels aside in the IRI-only variant)")
+          (doseq [n names]
+            (is (not (re-find (re-pattern (str "(?i)(?<![\\w])" n "(?![\\w])")) text)) (str subject " leaks " n))))))))

@@ -1,0 +1,663 @@
+{
+  "subject": "owl-primer-family-iri-masked",
+  "schema": "../../schemas/task.schema.json",
+  "tasks": [
+    {
+      "id": "owl-primer-family-iri-masked/T1/001",
+      "family": "T1",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the class x:E017. Declare the class x:E020. Declare the class x:E010. Every x:E020 is a x:E017. Every x:E010 is a x:E017. The classes x:E010 and x:E020 are pairwise disjoint.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E017\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E020\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E010\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E020\")) (Class (iri \"http://example.org/opaque#E017\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E010\")) (Class (iri \"http://example.org/opaque#E017\")))",
+          "(DisjointClasses (Class (iri \"http://example.org/opaque#E010\")) (Class (iri \"http://example.org/opaque#E020\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T1/001"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T1/002",
+      "family": "T1",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the object property x:E023. Declare the object property x:E027. Declare the object property x:E024. x:E027 and x:E023 are inverse properties. x:E024 is a subproperty of x:E027. x:E024 is functional.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E023\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E027\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E024\")))",
+          "(InverseObjectProperties (ObjectProperty (iri \"http://example.org/opaque#E027\")) (ObjectProperty (iri \"http://example.org/opaque#E023\")))",
+          "(SubObjectPropertyOf (ObjectProperty (iri \"http://example.org/opaque#E024\")) (ObjectProperty (iri \"http://example.org/opaque#E027\")))",
+          "(FunctionalObjectProperty (ObjectProperty (iri \"http://example.org/opaque#E024\")))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: FunctionalObjectProperty."
+      },
+      "variant_of": "owl-primer-family/T1/002"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T1/003",
+      "family": "T1",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the class x:E016. Declare the class x:E017. Declare the object property x:E023. x:E016 is equivalent to something with at least one x:E023 value that is x:E017.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E016\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E017\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E023\")))",
+          "(EquivalentClasses (Class (iri \"http://example.org/opaque#E016\")) (ObjectSomeValuesFrom (ObjectProperty (iri \"http://example.org/opaque#E023\")) (Class (iri \"http://example.org/opaque#E017\"))))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: SubClassOf."
+      },
+      "variant_of": "owl-primer-family/T1/003"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T1/004",
+      "family": "T1",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the class x:E013. Declare the class x:E020. Declare the class x:E016. x:E013 is equivalent to something that is x:E020 and x:E016.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E013\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E020\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E016\")))",
+          "(EquivalentClasses (Class (iri \"http://example.org/opaque#E013\")) (ObjectIntersectionOf (Class (iri \"http://example.org/opaque#E020\")) (Class (iri \"http://example.org/opaque#E016\"))))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T1/004"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T1/005",
+      "family": "T1",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the object property x:E027. Declare the object property x:E022. x:E027 is a subproperty of x:E022. x:E022 is transitive.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E027\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E022\")))",
+          "(SubObjectPropertyOf (ObjectProperty (iri \"http://example.org/opaque#E027\")) (ObjectProperty (iri \"http://example.org/opaque#E022\")))",
+          "(TransitiveObjectProperty (ObjectProperty (iri \"http://example.org/opaque#E022\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T1/005"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T1/006",
+      "family": "T1",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the object property x:E027. Declare the object property x:E025. Following x:E027 and then x:E027 implies x:E025.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E027\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E025\")))",
+          "(SubObjectPropertyOf (ObjectPropertyChain (ObjectProperty (iri \"http://example.org/opaque#E027\")) (ObjectProperty (iri \"http://example.org/opaque#E027\"))) (ObjectProperty (iri \"http://example.org/opaque#E025\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T1/006"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T1/007",
+      "family": "T1",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the class x:E002. Declare the class x:E017. Declare the class x:E016. x:E002 is equivalent to something that is x:E017 and something that is not x:E016.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E002\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E017\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E016\")))",
+          "(EquivalentClasses (Class (iri \"http://example.org/opaque#E002\")) (ObjectIntersectionOf (Class (iri \"http://example.org/opaque#E017\")) (ObjectComplementOf (Class (iri \"http://example.org/opaque#E016\")))))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: SubClassOf."
+      },
+      "variant_of": "owl-primer-family/T1/007"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T1/008",
+      "family": "T1",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the individual x:E009. Declare the individual x:E011. Declare the class x:E003. Declare the object property x:E029. Declare the data property x:E021. x:E009 is a x:E003. x:E009 has x:E029 value x:E011. x:E009 has x:E021 value \"51\"^^xsd:integer.",
+      "expected": {
+        "axioms": [
+          "(Declaration (NamedIndividual (iri \"http://example.org/opaque#E009\")))",
+          "(Declaration (NamedIndividual (iri \"http://example.org/opaque#E011\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E003\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E029\")))",
+          "(Declaration (DataProperty (iri \"http://example.org/opaque#E021\")))",
+          "(ClassAssertion (Class (iri \"http://example.org/opaque#E003\")) (NamedIndividual (iri \"http://example.org/opaque#E009\")))",
+          "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.org/opaque#E029\")) (NamedIndividual (iri \"http://example.org/opaque#E009\")) (NamedIndividual (iri \"http://example.org/opaque#E011\")))",
+          "(DataPropertyAssertion (DataProperty (iri \"http://example.org/opaque#E021\")) (NamedIndividual (iri \"http://example.org/opaque#E009\")) (lit \"51\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T1/008"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T2/001",
+      "family": "T2",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the class x:E005. Add the axiom: Every x:E005 is something that is x:E020 and x:E016.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E005\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E005\")) (ObjectIntersectionOf (Class (iri \"http://example.org/opaque#E020\")) (Class (iri \"http://example.org/opaque#E016\"))))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T2/001"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T2/002",
+      "family": "T2",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Remove the axiom: x:E024 is functional.",
+      "expected": {
+        "remove": [
+          "(FunctionalObjectProperty (ObjectProperty (iri \"http://example.org/opaque#E024\")))"
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: FunctionalObjectProperty."
+      },
+      "variant_of": "owl-primer-family/T2/002"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T2/003",
+      "family": "T2",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Remove the axiom: The range of x:E029 is x:E020. Add the axiom: The range of x:E029 is x:E017.",
+      "expected": {
+        "remove": [
+          "(ObjectPropertyRange (ObjectProperty (iri \"http://example.org/opaque#E029\")) (Class (iri \"http://example.org/opaque#E020\")))"
+        ],
+        "add": [
+          "(ObjectPropertyRange (ObjectProperty (iri \"http://example.org/opaque#E029\")) (Class (iri \"http://example.org/opaque#E017\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T2/003"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T2/004",
+      "family": "T2",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the object property x:E026. Add the axiom: x:E026 and x:E029 are inverse properties.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E026\")))",
+          "(InverseObjectProperties (ObjectProperty (iri \"http://example.org/opaque#E026\")) (ObjectProperty (iri \"http://example.org/opaque#E029\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T2/004"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T2/005",
+      "family": "T2",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Remove the axiom: x:E001 and x:E009 are different individuals.",
+      "expected": {
+        "remove": [
+          "(DifferentIndividuals (NamedIndividual (iri \"http://example.org/opaque#E001\")) (NamedIndividual (iri \"http://example.org/opaque#E009\")))"
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: DifferentIndividuals."
+      },
+      "variant_of": "owl-primer-family/T2/005"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T2/006",
+      "family": "T2",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Add the axiom: x:E019 is a x:E020.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(ClassAssertion (Class (iri \"http://example.org/opaque#E020\")) (NamedIndividual (iri \"http://example.org/opaque#E019\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T2/006"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T2/007",
+      "family": "T2",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Remove the axiom: x:E009 has x:E021 value \"51\"^^xsd:integer. Add the axiom: x:E009 has x:E021 value \"52\"^^xsd:integer.",
+      "expected": {
+        "remove": [
+          "(DataPropertyAssertion (DataProperty (iri \"http://example.org/opaque#E021\")) (NamedIndividual (iri \"http://example.org/opaque#E009\")) (lit \"51\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"
+        ],
+        "add": [
+          "(DataPropertyAssertion (DataProperty (iri \"http://example.org/opaque#E021\")) (NamedIndividual (iri \"http://example.org/opaque#E009\")) (lit \"52\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T2/007"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T3/001",
+      "family": "T3",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Does the ontology entail the following axiom? x:E012 has x:E025 value x:E011.",
+      "input": {
+        "query": "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.org/opaque#E025\")) (NamedIndividual (iri \"http://example.org/opaque#E012\")) (NamedIndividual (iri \"http://example.org/opaque#E011\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T3/001"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T3/002",
+      "family": "T3",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Does the ontology entail the following axiom? x:E011 is a x:E013.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.org/opaque#E013\")) (NamedIndividual (iri \"http://example.org/opaque#E011\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T3/002"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T3/003",
+      "family": "T3",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Does the ontology entail the following axiom? x:E011 has x:E028 value x:E009.",
+      "input": {
+        "query": "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.org/opaque#E028\")) (NamedIndividual (iri \"http://example.org/opaque#E011\")) (NamedIndividual (iri \"http://example.org/opaque#E009\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T3/003"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T3/004",
+      "family": "T3",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Does the ontology entail the following axiom? x:E009 has x:E022 value x:E008.",
+      "input": {
+        "query": "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.org/opaque#E022\")) (NamedIndividual (iri \"http://example.org/opaque#E009\")) (NamedIndividual (iri \"http://example.org/opaque#E008\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T3/004"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T3/005",
+      "family": "T3",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Does the ontology entail the following axiom? x:E007 is a x:E016.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.org/opaque#E016\")) (NamedIndividual (iri \"http://example.org/opaque#E007\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T3/005"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T3/006",
+      "family": "T3",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Does the ontology entail the following axiom? x:E007 is a x:E002.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.org/opaque#E002\")) (NamedIndividual (iri \"http://example.org/opaque#E007\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "hermit (OWL 2 DL); owl2-rl disagrees (RL is incomplete here)"
+      },
+      "out_of_scope": {
+        "datalog": "The answer depends on axioms outside the DLP fragment."
+      },
+      "variant_of": "owl-primer-family/T3/006"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T3/007",
+      "family": "T3",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. The ontology below includes these assertions: x:E019 is a x:E017. Does the ontology entail the following axiom? x:E011 is a x:E013.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.org/opaque#E013\")) (NamedIndividual (iri \"http://example.org/opaque#E011\")))",
+        "assertions": [
+          "(ClassAssertion (Class (iri \"http://example.org/opaque#E017\")) (NamedIndividual (iri \"http://example.org/opaque#E019\")))"
+        ]
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {},
+      "variant_of": "owl-primer-family/T3/007"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T4/001",
+      "family": "T4",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The intended value is 40.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#a1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E017> .\n<https://example.org/bench/data#a1> <http://example.org/opaque#E021> \"forty\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:DatatypeConstraintComponent on x:E021"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#a1> <http://example.org/opaque#E021> \"forty\" ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#a1> <http://example.org/opaque#E021> \"40\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "owl-primer-family/T4/001"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T4/002",
+      "family": "T4",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep the value 30.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#a2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E017> .\n<https://example.org/bench/data#a2> <http://example.org/opaque#E021> \"30\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#a2> <http://example.org/opaque#E021> \"31\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MaxCountConstraintComponent on x:E021"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#a2> <http://example.org/opaque#E021> \"31\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "owl-primer-family/T4/002"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T4/003",
+      "family": "T4",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use d:f2 in place of d:f1.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#a3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E017> .\n<https://example.org/bench/data#a3> <http://example.org/opaque#E024> <https://example.org/bench/data#f1> .\n<https://example.org/bench/data#f1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E020> .\n<https://example.org/bench/data#f2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E010> .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:ClassConstraintComponent on x:E024"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#a3> <http://example.org/opaque#E024> <https://example.org/bench/data#f1> ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#a3> <http://example.org/opaque#E024> <https://example.org/bench/data#f2> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "owl-primer-family/T4/003"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T4/004",
+      "family": "T4",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep every existing triple.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#a4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E017> .\n<https://example.org/bench/data#a4> <http://example.org/opaque#E024> <https://example.org/bench/data#f3> .\n<https://example.org/bench/data#f3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E017> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:ClassConstraintComponent on x:E024"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#f3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E010> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "owl-primer-family/T4/004"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T4/005",
+      "family": "T4",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use the existing node d:c1.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#m1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E013> .\n<https://example.org/bench/data#c1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E017> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MinCountConstraintComponent on x:E023"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#m1> <http://example.org/opaque#E023> <https://example.org/bench/data#c1> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "owl-primer-family/T4/005"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T4/006",
+      "family": "T4",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#m2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E013> .\n<https://example.org/bench/data#m2> <http://example.org/opaque#E023> <https://example.org/bench/data#c2> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:ClassConstraintComponent on x:E023"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#c2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E017> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "owl-primer-family/T4/006"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T4/007",
+      "family": "T4",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep d:f4.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#a5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E017> .\n<https://example.org/bench/data#a5> <http://example.org/opaque#E024> <https://example.org/bench/data#f4> .\n<https://example.org/bench/data#a5> <http://example.org/opaque#E024> <https://example.org/bench/data#f5> .\n<https://example.org/bench/data#f4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E010> .\n<https://example.org/bench/data#f5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E010> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MaxCountConstraintComponent on x:E024"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#a5> <http://example.org/opaque#E024> <https://example.org/bench/data#f5> ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "owl-primer-family/T4/007"
+    },
+    {
+      "id": "owl-primer-family-iri-masked/T4/008",
+      "family": "T4",
+      "subject": "owl-primer-family-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The intended value is 50.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#m3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E013> .\n<https://example.org/bench/data#m3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E017> .\n<https://example.org/bench/data#m3> <http://example.org/opaque#E023> <https://example.org/bench/data#c3> .\n<https://example.org/bench/data#c3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E010> .\n<https://example.org/bench/data#m3> <http://example.org/opaque#E021> \"50\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:DatatypeConstraintComponent on x:E021"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#m3> <http://example.org/opaque#E021> \"50\" ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#m3> <http://example.org/opaque#E021> \"50\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "owl-primer-family/T4/008"
+    }
+  ]
+}

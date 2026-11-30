@@ -1,0 +1,60 @@
+;; Item specs for internal subject "state-graph-v1" (MITHRIL-2910); see gold/twin-v1/items.edn.
+{:T1
+ [{:axioms ["(Declaration (Class sg:StateNode))" "(Declaration (Class sg:MapNode))" "(Declaration (Class sg:RootState))"
+            "(SubClassOf (Class sg:MapNode) (Class sg:StateNode))" "(SubClassOf (Class sg:RootState) (Class sg:MapNode))"]}
+  {:axioms ["(Declaration (Class sg:ListNode))" "(Declaration (Class sg:SetNode))"
+            "(SubClassOf (Class sg:ListNode) (Class sg:StateNode))" "(SubClassOf (Class sg:SetNode) (Class sg:StateNode))"
+            "(DisjointClasses (Class sg:ListNode) (Class sg:SetNode))"]}
+  {:axioms ["(Declaration (ObjectProperty sg:entry))"
+            "(ObjectPropertyDomain (ObjectProperty sg:entry) (Class sg:MapNode))"
+            "(ObjectPropertyRange (ObjectProperty sg:entry) (Class sg:MapEntry))"]}
+  {:axioms ["(Declaration (ObjectProperty sg:key))" "(Declaration (ObjectProperty sg:value))"
+            "(ObjectPropertyDomain (ObjectProperty sg:key) (Class sg:MapEntry))"
+            "(ObjectPropertyRange (ObjectProperty sg:key) (Class sg:StateNode))"
+            "(FunctionalObjectProperty (ObjectProperty sg:key))"
+            "(ObjectPropertyRange (ObjectProperty sg:value) (Class sg:StateNode))"]}
+  {:axioms ["(Declaration (DataProperty sg:index))"
+            "(DataPropertyRange (DataProperty sg:index) (Datatype xsd:integer))"
+            "(FunctionalDataProperty (DataProperty sg:index))"]}
+  {:axioms ["(Declaration (Class sg:ScalarNode))"
+            "(SubClassOf (Class sg:StringNode) (Class sg:ScalarNode))"
+            "(SubClassOf (Class sg:IntegerNode) (Class sg:ScalarNode))"
+            "(SubClassOf (Class sg:BooleanNode) (Class sg:ScalarNode))"
+            "(DisjointClasses (Class sg:StringNode) (Class sg:IntegerNode) (Class sg:BooleanNode))"]}]
+
+ :T2
+ [{:add ["(Declaration (Class sg:ScalarNode))" "(SubClassOf (Class sg:ScalarNode) (Class sg:StateNode))"]}
+  {:remove ["(SubClassOf (Class sg:RootState) (Class sg:MapNode))"]
+   :add ["(SubClassOf (Class sg:RootState) (Class sg:StateNode))"]}
+  {:add ["(DisjointClasses (Class sg:MapNode) (Class sg:ListNode))"]}
+  {:remove ["(Declaration (Class sg:NullNode))" "(SubClassOf (Class sg:NullNode) (Class sg:StateNode))"]}
+  {:add ["(Declaration (ObjectProperty sg:item))"
+         "(ObjectPropertyRange (ObjectProperty sg:item) (Class sg:ListItem))"]}
+  {:add ["(EquivalentClasses (Class sg:ListItem) (Class sg:MapEntry))"]}]
+
+ :T3
+ [{:query "(SubClassOf (Class sg:RootState) (Class sg:StateNode))"}
+  {:query "(SubClassOf (Class sg:MapNode) (Class sg:RootState))"}
+  {:query "(ClassAssertion (Class sg:StateNode) (NamedIndividual d:root))"
+   :assertions ["(ClassAssertion (Class sg:RootState) (NamedIndividual d:root))"]}
+  {:query "(ClassAssertion (Class sg:ListNode) (NamedIndividual d:n1))"
+   :assertions ["(ClassAssertion (Class sg:SetNode) (NamedIndividual d:n1))"]}
+  {:query "(SubClassOf (Class sg:MapEntry) (Class sg:StateNode))"}
+  {:query "(ClassAssertion (Class sg:MapNode) (NamedIndividual d:n2))"
+   :assertions ["(ClassAssertion (Class sg:StateNode) (NamedIndividual d:n2))"]}]
+
+ :T4
+ [{:data ["d:e1 rdf:type sg:MapEntry ." "d:e1 sg:index \"0\"^^xsd:integer ." "d:e1 sg:key d:k1 ." "d:e1 sg:value d:v1 ."
+          "d:k1 rdf:type sg:KeywordNode ." "d:k1 sg:text \"name\" ." "d:v1 rdf:type sg:StringNode ."]
+   :add ["d:v1 sg:text \"Ada\" ."]
+   :nl "Repair the data so that it conforms to the shapes. Use \"Ada\" for any text you must add."}
+  {:data ["d:i1 rdf:type sg:ListItem ." "d:i1 sg:index \"0\"^^xsd:integer ." "d:i1 sg:index \"1\"^^xsd:integer ."
+          "d:i1 sg:value d:v2 ." "d:v2 rdf:type sg:BooleanNode ." "d:v2 sg:boolean \"true\"^^xsd:boolean ."]
+   :remove ["d:i1 sg:index \"1\"^^xsd:integer ."]
+   :nl "Repair the data so that it conforms to the shapes. The item's index is 0."}
+  {:data ["d:v3 rdf:type sg:IntegerNode ." "d:v3 sg:integer \"42\" ."]
+   :remove ["d:v3 sg:integer \"42\" ."] :add ["d:v3 sg:integer \"42\"^^xsd:integer ."]}
+  {:data ["d:e2 rdf:type sg:MapEntry ." "d:e2 sg:index \"0\"^^xsd:integer ." "d:e2 sg:key d:k2 ." "d:e2 sg:value \"x\" ."
+          "d:k2 rdf:type sg:KeywordNode ." "d:k2 sg:text \"id\" ."]
+   :remove ["d:e2 sg:value \"x\" ."] :add ["d:e2 sg:value d:k2 ."]
+   :nl "Repair the data so that it conforms to the shapes, changing only the map entry d:e2."}]}

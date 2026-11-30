@@ -1,0 +1,24 @@
+;; Item specs for internal subject "jev-decision-v2" (MITHRIL-2910); see gold/twin-v1/items.edn.
+{:T2
+ [{:add ["(Declaration (Class mith:JevRun))" "(Declaration (ObjectProperty mith:decidedIn))"
+         "(ObjectPropertyDomain (ObjectProperty mith:decidedIn) (Class mith:JevDecision))"
+         "(ObjectPropertyRange (ObjectProperty mith:decidedIn) (Class mith:JevRun))"]}
+  {:remove ["(SubClassOf (Class mith:JevDecision) (Class mith:SemanticDecision))"]
+   :add ["(EquivalentClasses (Class mith:JevDecision) (Class mith:SemanticDecision))"]}]
+
+ :T3
+ [{:query "(ClassAssertion (Class mith:SemanticDecision) (NamedIndividual d:j1))"
+   :assertions ["(ClassAssertion (Class mith:JevDecision) (NamedIndividual d:j1))"]}]
+
+ :T4
+ [{:data ["d:j1 rdf:type mith:JevDecision ." "d:j1 mith:step \"2\"^^xsd:integer ." "d:j1 mith:confidence \"80\"^^xsd:integer ." "d:j1 mith:stateDigest \"stateDigest-1\" ." "d:j1 mith:decisionStateDigest \"decisionStateDigest-1\" ." "d:j1 mith:domainGraphDigest \"domainGraphDigest-1\" ." "d:j1 mith:domainOntologyDigest \"domainOntologyDigest-1\" ." "d:j1 mith:modelResultDigest \"modelResultDigest-1\" ." "d:j1 mith:selectedAction \"selectedAction-1\" ." "d:j1 mith:effectId \"effectId-1\" ." "d:j1 mith:requestId \"requestId-1\" ." "d:j1 mith:modelId \"modelId-1\" ."]
+   :add ["d:j1 mith:runId \"run-7\" ."]
+   :nl "Repair the data so that it conforms to the shapes. Use \"run-7\" for any run id you must add."}
+  {:data ["d:j2 rdf:type mith:JevDecision ." "d:j2 mith:runId \"runId-1\" ." "d:j2 mith:step \"2\"^^xsd:integer ." "d:j2 mith:confidence \"80\"^^xsd:integer ." "d:j2 mith:stateDigest \"stateDigest-1\" ." "d:j2 mith:decisionStateDigest \"decisionStateDigest-1\" ." "d:j2 mith:domainGraphDigest \"domainGraphDigest-1\" ." "d:j2 mith:domainOntologyDigest \"domainOntologyDigest-1\" ." "d:j2 mith:modelResultDigest \"modelResultDigest-1\" ." "d:j2 mith:selectedAction \"selectedAction-1\" ." "d:j2 mith:effectId \"effectId-1\" ." "d:j2 mith:requestId \"requestId-1\" ." "d:j2 mith:modelId \"modelId-1\" ." "d:j2 mith:confidence \"95\"^^xsd:integer ."]
+   :remove ["d:j2 mith:confidence \"95\"^^xsd:integer ."]
+   :nl "Repair the data so that it conforms to the shapes. The confidence is 80."}
+  {:data ["d:j3 rdf:type mith:JevDecision ." "d:j3 mith:runId \"runId-1\" ." "d:j3 mith:step \"2\"^^xsd:integer ." "d:j3 mith:confidence \"80\" ." "d:j3 mith:stateDigest \"stateDigest-1\" ." "d:j3 mith:decisionStateDigest \"decisionStateDigest-1\" ." "d:j3 mith:domainGraphDigest \"domainGraphDigest-1\" ." "d:j3 mith:domainOntologyDigest \"domainOntologyDigest-1\" ." "d:j3 mith:modelResultDigest \"modelResultDigest-1\" ." "d:j3 mith:selectedAction \"selectedAction-1\" ." "d:j3 mith:effectId \"effectId-1\" ." "d:j3 mith:requestId \"requestId-1\" ." "d:j3 mith:modelId \"modelId-1\" ."]
+   :remove ["d:j3 mith:confidence \"80\" ."] :add ["d:j3 mith:confidence \"80\"^^xsd:integer ."]}
+  {:data ["d:j4 rdf:type mith:JevDecision ." "d:j4 mith:runId \"runId-1\" ." "d:j4 mith:step \"2\"^^xsd:integer ." "d:j4 mith:confidence \"80\"^^xsd:integer ." "d:j4 mith:stateDigest \"stateDigest-1\" ." "d:j4 mith:decisionStateDigest \"decisionStateDigest-1\" ." "d:j4 mith:domainGraphDigest \"domainGraphDigest-1\" ." "d:j4 mith:domainOntologyDigest \"domainOntologyDigest-1\" ." "d:j4 mith:modelResultDigest \"modelResultDigest-1\" ." "d:j4 mith:selectedAction \"selectedAction-1\" ." "d:j4 mith:requestId \"requestId-1\" ."]
+   :add ["d:j4 mith:modelId \"model-1\" ." "d:j4 mith:effectId \"effect-1\" ."]
+   :nl "Repair the data so that it conforms to the shapes. Use \"model-1\" for a missing model id and \"effect-1\" for a missing effect id."}]}

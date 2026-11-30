@@ -1,0 +1,278 @@
+(ns ofb.items
+  "Phase 1 item generation (MITHRIL-2910): turns the hand-written item specs in
+  gold/<subject>/items.edn into task maps (schemas/task.schema.json).
+
+  A spec names IRIs with the subject's prefixes (`pizza:Food`, `xsd:integer`,
+  `d:p1` for bench data nodes); `expand` turns them into canonical terms or
+  N-Quads. The instruction text is rendered mechanically from the canonical
+  axioms (`nl-axiom`), so every item words the same construct the same way
+  and names every IRI it needs (README H4). Generated values:
+
+  - T1/T2: the canonical axioms of the spec.
+  - T3: `entailed` from the OWL 2 RL engine (oak.semantic, as
+    `ofb.harness/rl-entailed?`), overridden by the DL reasoner record
+    gold/hermit-t3.json where the two disagree (README, Phase 1 gold).
+  - T4: `violations` from the SHACL report and `min-changes` = the size of
+    the spec's reference repair, which must make the data conform.
+  - `out_of_scope`: computed from the converters' `:scope` (Datalog's DLP
+    fragment, OWL Functional and Datalog have no SHACL)."
+  (:require [clojure.string :as str]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]
+            [ofb.model :as model]
+            [ofb.formats :as formats]
+            [ofb.datalog :as dl]
+            [ofb.ofn :as ofn]
+            [rdf-canon.core :as rdf-canon]))
+
+(def standard-prefixes
+  {"xsd" "http://www.w3.org/2001/XMLSchema#"
+   "rdf" "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   "rdfs" "http://www.w3.org/2000/01/rdf-schema#"
+   "owl" "http://www.w3.org/2002/07/owl#"
+   "sh" "http://www.w3.org/ns/shacl#"
+   "d" "https://example.org/bench/data#"})
+
+(defn- prefix-re [prefixes]
+  (re-pattern (str "(?<![\\w\"/#<])(" (str/join "|" (sort-by (comp - count) (keys prefixes)))
+                   "):([A-Za-z_][\\w-]*)")))
+
+(defn expand
+  "Replace `p:local` names (outside string literals) by full IRIs: `(iri \"…\")`
+  in :term mode, `<…>` in :nquads mode."
+  [text prefixes mode]
+  (let [ps (merge standard-prefixes prefixes)
+        re (prefix-re ps)
+        ;; split on string literals so prefixed-looking text inside "…" is kept
+        parts (str/split text #"\"(?:[^\"\\\\]|\\\\.)*\"" -1)
+        strings (re-seq #"\"(?:[^\"\\\\]|\\\\.)*\"" text)
+        f (fn [s] (str/replace s re (fn [[_ p l]]
+                                      (let [iri (str (get ps p) l)]
+                                        (if (= mode :nquads) (str "<" iri ">") (str "(iri \"" iri "\")"))))))]
+    (apply str (interleave (map f parts) (concat strings (repeat ""))))))
+
+(defn term [text prefixes]
+  (let [ts (sf/read-terms (expand text prefixes :term))]
+    (when-not (= 1 (count ts)) (sf/refuse! :ofb.items/invalid-term "Expected one term" {:text text}))
+    (owl/canonical-expr (first ts))))
+
+(defn nquads [lines prefixes]
+  (apply str (map #(str (expand (str/trim %) prefixes :nquads) "\n") lines)))
+
+;; ── mechanical natural language ──────────────────────────────────────────────
+
+(defn compact [iri prefixes]
+  (or (some (fn [[p ns]] (when (and (str/starts-with? iri ns)
+                                    (re-matches #"[A-Za-z_][\w-]*" (subs iri (count ns))))
+                           (str p ":" (subs iri (count ns)))))
+            (sort-by (comp - count val) (merge standard-prefixes prefixes)))
+      (str "<" iri ">")))
+
+(defn- lit-nl [t prefixes]
+  (let [[_ lex tag] t]
+    (if (= 'lang (sf/head tag))
+      (str "\"" lex "\"@" (second tag))
+      (str "\"" lex "\"^^" (compact (sf/iri-value tag) prefixes)))))
+
+(defn- ent [t ps] (compact (owl/entity-iri t) ps))
+
+(defn- join-and [xs]
+  (case (count xs)
+    1 (first xs)
+    2 (str (first xs) " and " (second xs))
+    (str (str/join ", " (butlast xs)) " and " (last xs))))
+
+(defn- join-or [xs]
+  (if (= 2 (count xs)) (str "either " (first xs) " or " (second xs))
+      (str "one of " (str/join ", " (butlast xs)) " or " (last xs))))
+
+(defn cx
+  "A class expression as a noun phrase."
+  [t ps]
+  (let [h (sf/head t) a (vec (rest t))]
+    (case h
+      Class (ent t ps)
+      ObjectIntersectionOf (str "something that is " (join-and (map #(cx % ps) a)))
+      ObjectUnionOf (str "something that is " (join-or (map #(cx % ps) a)))
+      ObjectComplementOf (str "something that is not " (cx (a 0) ps))
+      ObjectOneOf (str "exactly one of the individuals " (join-and (map #(ent % ps) a)))
+      ObjectSomeValuesFrom (str "something with at least one " (ent (a 0) ps) " value that is " (cx (a 1) ps))
+      ObjectAllValuesFrom (str "something whose every " (ent (a 0) ps) " value is " (cx (a 1) ps))
+      ObjectHasValue (str "something whose " (ent (a 0) ps) " value is " (ent (a 1) ps))
+      (ObjectMinCardinality ObjectMaxCardinality ObjectExactCardinality)
+      (str "something with " ({'ObjectMinCardinality "at least" 'ObjectMaxCardinality "at most"
+                               'ObjectExactCardinality "exactly"} h)
+           " " (a 0) " " (ent (a 1) ps) " values"
+           (when (> (count a) 2) (str " that are " (cx (a 2) ps))))
+      (sf/refuse! :ofb.items/no-nl (str "No wording for " h) {:term (sf/print-term t)}))))
+
+(defn- pred
+  "A class expression after \"is\": `a X` for a named class."
+  [t ps]
+  (if (= 'Class (sf/head t)) (str "a " (ent t ps)) (cx t ps)))
+
+(defn- pe [t ps]
+  (case (sf/head t)
+    ObjectInverseOf (str "the inverse of " (ent (second t) ps))
+    (ent t ps)))
+
+(def entity-noun {'Class "class" 'ObjectProperty "object property" 'DataProperty "data property"
+                  'AnnotationProperty "annotation property" 'NamedIndividual "individual" 'Datatype "datatype"})
+
+(defn nl-axiom
+  "One canonical axiom as one English sentence."
+  [t ps]
+  (let [h (sf/head t) a (vec (rest t))]
+    (case h
+      Declaration (str "Declare the " (entity-noun (sf/head (a 0))) " " (ent (a 0) ps) ".")
+      SubClassOf (let [[x y] a]
+                   (if (= 'Class (sf/head x))
+                     (str "Every " (ent x ps) " is " (pred y ps) ".")
+                     (str "Everything that is " (cx x ps) " is " (pred y ps) ".")))
+      EquivalentClasses (str (cx (a 0) ps) " is equivalent to " (cx (a 1) ps) ".")
+      DisjointClasses (str "The classes " (join-and (map #(cx % ps) a)) " are pairwise disjoint.")
+      SubObjectPropertyOf (if (= 'ObjectPropertyChain (sf/head (a 0)))
+                            (str "Following " (str/join " and then " (map #(pe % ps) (rest (a 0))))
+                                 " implies " (pe (a 1) ps) ".")
+                            (str (pe (a 0) ps) " is a subproperty of " (pe (a 1) ps) "."))
+      SubDataPropertyOf (str (ent (a 0) ps) " is a subproperty of " (ent (a 1) ps) ".")
+      EquivalentObjectProperties (str (pe (a 0) ps) " and " (pe (a 1) ps) " are equivalent properties.")
+      InverseObjectProperties (str (pe (a 0) ps) " and " (pe (a 1) ps) " are inverse properties.")
+      ObjectPropertyDomain (str "The domain of " (pe (a 0) ps) " is " (cx (a 1) ps) ".")
+      ObjectPropertyRange (str "The range of " (pe (a 0) ps) " is " (cx (a 1) ps) ".")
+      DataPropertyDomain (str "The domain of " (ent (a 0) ps) " is " (cx (a 1) ps) ".")
+      DataPropertyRange (str "The range of " (ent (a 0) ps) " is the datatype " (ent (a 1) ps) ".")
+      (FunctionalObjectProperty FunctionalDataProperty) (str (pe (a 0) ps) " is functional.")
+      InverseFunctionalObjectProperty (str (pe (a 0) ps) " is inverse functional.")
+      TransitiveObjectProperty (str (pe (a 0) ps) " is transitive.")
+      SymmetricObjectProperty (str (pe (a 0) ps) " is symmetric.")
+      AsymmetricObjectProperty (str (pe (a 0) ps) " is asymmetric.")
+      ReflexiveObjectProperty (str (pe (a 0) ps) " is reflexive.")
+      IrreflexiveObjectProperty (str (pe (a 0) ps) " is irreflexive.")
+      ClassAssertion (str (ent (a 1) ps) " is " (pred (a 0) ps) ".")
+      ObjectPropertyAssertion (str (ent (a 1) ps) " has " (pe (a 0) ps) " value " (ent (a 2) ps) ".")
+      DataPropertyAssertion (str (ent (a 1) ps) " has " (ent (a 0) ps) " value " (lit-nl (a 2) ps) ".")
+      AnnotationAssertion (str (compact (sf/iri-value (a 1)) ps) " has the annotation " (ent (a 0) ps)
+                               " " (lit-nl (a 2) ps) ".")
+      SameIndividual (str (join-and (map #(ent % ps) a)) " are the same individual.")
+      DifferentIndividuals (str (join-and (map #(ent % ps) a)) " are different individuals.")
+      (sf/refuse! :ofb.items/no-nl (str "No wording for " h) {:term (sf/print-term t)}))))
+
+(defn namespace-line
+  "\"Use these IRIs: …\" for the prefixes the text uses."
+  [text prefixes]
+  (let [used (filter (fn [[p _]] (re-find (re-pattern (str "(?<![\\w])" p ":")) text)) (sort prefixes))]
+    (when (seq used)
+      (str "Use these IRIs: "
+           (str/join "; " (map (fn [[p ns]] (str "prefix " p ": is " ns)) used))
+           "."))))
+
+(defn- with-namespaces [text prefixes]
+  (str/join " " (remove nil? [(namespace-line text prefixes) text])))
+
+;; ── scope ────────────────────────────────────────────────────────────────────
+
+(defn- datalog-out [axioms]
+  (let [{:keys [out]} (dl/scope (mapcat dl/dlp-normalize axioms))]
+    (seq out)))
+
+(defn- mv1-out [axioms]
+  (seq (filter #(= 'ReflexiveObjectProperty (sf/head %)) axioms)))
+
+(def t4-out
+  "Conditions whose conditions/<id>.json marks T4 out of scope (no SHACL)."
+  {"owl-functional" "SHACL shapes graphs are not expressible in OWL Functional-Style."
+   "datalog" "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+   "manchester" "SHACL shapes graphs are not expressible in Manchester Syntax."
+   "obo" "SHACL shapes graphs are not expressible in the OBO 1.4 subset."
+   "linkml" "SHACL shapes graphs are not expressible in the LinkML schema subset."})
+
+(defn axioms-out-of-scope
+  "condition id → reason, for T1 / T2 axioms a condition cannot express."
+  [axioms]
+  (cond-> {}
+    (datalog-out axioms)
+    (assoc "datalog" (str "Outside the one-clause DLP fragment: "
+                          (str/join ", " (distinct (map (comp str sf/head) (datalog-out axioms)))) "."))
+    (mv1-out axioms) (assoc "m-v1" "ReflexiveObjectProperty has no M-v1 form.")))
+
+;; ── generation ───────────────────────────────────────────────────────────────
+
+(defn task-base
+  "The ontology a T2/T3 item is posed over: the subject's gold plus the
+  item's `input.assertions` (canonical axiom strings)."
+  [gold task]
+  (if-let [extra (seq (get-in task [:input :assertions]))]
+    (model/make (:iri gold) (concat (:axioms gold) (map #(first (sf/read-terms %)) extra)) (:residual gold))
+    gold))
+
+(defn- id-of [subject fam n] (str subject "/" fam "/" (.padStart (str n) 3 "0")))
+
+(defn build-item
+  "One spec → task map (without T3/T4 gold, which `finish` adds)."
+  [subject prefixes fam n spec]
+  (let [p (fn [s] (sf/print-term (term s prefixes)))
+        base {:id (id-of subject fam n) :family fam :subject subject :size "small"}]
+    (case fam
+      "T1" (let [axs (map #(term % prefixes) (:axioms spec))]
+             (assoc base
+                    :instruction (with-namespaces (or (:nl spec) (str/join " " (map #(nl-axiom % prefixes) axs))) prefixes)
+                    :expected {:axioms (mapv sf/print-term axs)}
+                    :out_of_scope (axioms-out-of-scope axs)))
+      "T2" (let [add (map #(term % prefixes) (:add spec))
+                 rm (map #(term % prefixes) (:remove spec))
+                 text (or (:nl spec)
+                          (str/join " " (concat (map #(if (= 'Declaration (sf/head %))
+                                                        (str "Remove the declaration of the " (entity-noun (sf/head (second %))) " "
+                                                             (ent (second %) prefixes) ".")
+                                                        (str "Remove the axiom: " (nl-axiom % prefixes))) rm)
+                                                (map #(if (= 'Declaration (sf/head %))
+                                                        (nl-axiom % prefixes)
+                                                        (str "Add the axiom: " (nl-axiom % prefixes))) add))))]
+             (assoc base
+                    :instruction (with-namespaces text prefixes)
+                    :expected {:remove (mapv sf/print-term rm) :add (mapv sf/print-term add)}
+                    :out_of_scope (axioms-out-of-scope (concat add rm))))
+      "T3" (let [q (term (:query spec) prefixes)
+                 extra (mapv p (:assertions spec))
+                 extra-text (when (seq extra)
+                              (str "The ontology below includes these assertions: "
+                                   (str/join " " (map #(nl-axiom (first (sf/read-terms %)) prefixes) extra)) " "))]
+             (assoc base
+                    :instruction (with-namespaces (str extra-text "Does the ontology entail the following axiom? "
+                                                       (nl-axiom q prefixes)) prefixes)
+                    :input (cond-> {:query (sf/print-term q)} (seq extra) (assoc :assertions extra))
+                    :expected {}
+                    :out_of_scope {}))
+      "T4" (assoc base
+                  :instruction (or (:nl spec) "Repair the data so that it conforms to the shapes.")
+                  :input {:data-nquads (nquads (:data spec) prefixes)}
+                  :reference-repair {:remove (mapv #(str/trim (expand % prefixes :nquads)) (:remove spec))
+                                     :add (mapv #(str/trim (expand % prefixes :nquads)) (:add spec))}
+                  :expected {}
+                  :out_of_scope t4-out))))
+
+(defn apply-repair
+  "N-Quads text with a reference repair applied."
+  [nq {:keys [remove add]}]
+  (let [lines (str/split-lines nq)]
+    (str (str/join "\n" (concat (clojure.core/remove (set remove) lines) add)) "\n")))
+
+(defn violation-label [{:keys [source-constraint-component result-path]} prefixes]
+  (str (compact (str source-constraint-component) prefixes) " on "
+       (compact (str result-path) prefixes)))
+
+(defn hermit-input
+  "The DL cross-check input of a T3 item: its ontology (the subject gold plus
+  `input.assertions`, ontology part only) and its query, both as OWL
+  Functional-Style text from ofb.ofn, and a digest of the pair. The digest
+  lets the test suite detect a stale gold/hermit-t3.json without a JVM."
+  [gold task]
+  (let [base (model/normalize (task-base gold task))
+        q (first (sf/read-terms (get-in task [:input :query])))
+        onto (ofn/write {:iri (:iri base) :axioms (:axioms base)} {})
+        query (ofn/write {:iri (str (:iri base) "/query") :axioms [q]} {})]
+    {:ofn onto :query query
+     :digest (str "sha256:" (rdf-canon/sha256-hex (str onto "\n--\n" query)))}))
+

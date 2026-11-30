@@ -1,0 +1,46 @@
+(ns hermit-cases
+  "Bridge between the T3 items and tools/hermit/HermitCheck.java (MITHRIL-2910).
+    export <dir>          write <id>.ofn / <id>.query.ofn for every T3 item
+    import <dir> <tsv>    turn HermitCheck's TSV into gold/hermit-t3.json
+  tools/hermit/run.sh runs export → HermiT → import; then rerun
+  tools/gen_tasks.cljk so the T3 gold takes the DL answers."
+  (:require ["fs" :as fs]
+            [clojure.string :as str]
+            [cljs.reader :as edn]
+            [ofb.model :as model]
+            [ofb.items :as items]))
+
+(def root "research/ontology-format-bench/")
+(defn slurp* [p] (str (fs/readFileSync (str root p))))
+
+(def subjects (remove #(get % "variant_of") (get (js->clj (js/JSON.parse (slurp* "gold/subjects.json"))) "subjects")))
+
+(defn t3-items []
+  (for [{:strs [subject]} subjects
+        :let [gold (model/from-gold (edn/read-string (slurp* (str "gold/" subject "/model.edn"))))]
+        t (:tasks (js->clj (js/JSON.parse (slurp* (str "gold/" subject "/tasks.json"))) :keywordize-keys true))
+        :when (= "T3" (:family t))]
+    [t gold]))
+
+(defn file-id [id] (str/replace id "/" "__"))
+
+(let [[mode dir tsv] (drop 1 (drop-while #(not (str/ends-with? % "hermit_cases.cljk")) js/process.argv))]
+  (case mode
+    "export" (do (fs/mkdirSync dir #js {:recursive true})
+                 (doseq [[t gold] (t3-items)
+                         :let [{:keys [ofn query]} (items/hermit-input gold t)]]
+                   (fs/writeFileSync (str dir "/" (file-id (:id t)) ".ofn") ofn)
+                   (fs/writeFileSync (str dir "/" (file-id (:id t)) ".query.ofn") query))
+                 (println "exported" (count (t3-items)) "T3 cases to" dir))
+    "import" (let [rows (into {} (for [l (str/split-lines (str (fs/readFileSync tsv))) :when (seq l)
+                                       :let [[fid c e] (str/split l #"\t")]]
+                                   [(str/replace fid "__" "/") {"consistent" (= c "true") "entailed" (= e "true")}]))
+                   results (into (sorted-map)
+                                 (for [[t gold] (t3-items)
+                                       :let [r (or (get rows (:id t)) (throw (ex-info (str "no HermiT result for " (:id t)) {})))]]
+                                   [(:id t) (assoc r "input_digest" (:digest (items/hermit-input gold t)))]))]
+               (fs/writeFileSync (str root "gold/hermit-t3.json")
+                                 (str (js/JSON.stringify (clj->js {"reasoner" "HermiT 1.4.5.519 (OWL API 5), OWL 2 Direct Semantics"
+                                                                   "tool" "tools/hermit/run.sh"
+                                                                   "results" results}) nil 2) "\n"))
+               (println "wrote gold/hermit-t3.json," (count results) "items"))))

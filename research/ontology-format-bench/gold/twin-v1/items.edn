@@ -1,0 +1,68 @@
+;; Item specs for internal subject "twin-v1" (MITHRIL-2910). tools/gen_tasks.cljk
+;; turns them into tasks.json. Names use the subject prefixes (gold/subjects.json)
+;; plus xsd: rdf: rdfs: owl: sh: and d: (bench data nodes, https://example.org/bench/data#).
+{:T1
+ [{:axioms ["(Declaration (Class tw:Device))" "(Declaration (Class tw:Entity))"
+            "(SubClassOf (Class tw:Device) (Class tw:Entity))"]}
+  {:axioms ["(Declaration (ObjectProperty tw:software))" "(Declaration (Class tw:Software))"
+            "(ObjectPropertyDomain (ObjectProperty tw:software) (Class tw:Device))"
+            "(ObjectPropertyRange (ObjectProperty tw:software) (Class tw:Software))"]}
+  {:axioms ["(Declaration (ObjectProperty tw:logs))" "(Declaration (Class tw:DeviceLogs))"
+            "(ObjectPropertyDomain (ObjectProperty tw:logs) (Class tw:Device))"
+            "(ObjectPropertyRange (ObjectProperty tw:logs) (Class tw:DeviceLogs))"]}
+  {:axioms ["(Declaration (ObjectProperty tw:users))" "(Declaration (Class tw:DeviceUser))"
+            "(ObjectPropertyDomain (ObjectProperty tw:users) (Class tw:Device))"
+            "(ObjectPropertyRange (ObjectProperty tw:users) (Class tw:DeviceUser))"]}
+  {:axioms ["(Declaration (ObjectProperty tw:events))" "(Declaration (Class tw:LogEvent))"
+            "(ObjectPropertyDomain (ObjectProperty tw:events) (Class tw:DeviceLogs))"
+            "(ObjectPropertyRange (ObjectProperty tw:events) (Class tw:LogEvent))"]}
+  {:axioms ["(Declaration (Class tw:Laptop))" "(Declaration (Class tw:Phone))"
+            "(SubClassOf (Class tw:Laptop) (Class tw:Device))" "(SubClassOf (Class tw:Phone) (Class tw:Device))"
+            "(DisjointClasses (Class tw:Laptop) (Class tw:Phone))"]}
+  {:axioms ["(Declaration (DataProperty tw:retentionDays))"
+            "(DataPropertyDomain (DataProperty tw:retentionDays) (Class tw:DeviceLogs))"
+            "(DataPropertyRange (DataProperty tw:retentionDays) (Datatype xsd:integer))"
+            "(FunctionalDataProperty (DataProperty tw:retentionDays))"]}]
+
+ :T2
+ [{:add ["(Declaration (Class tw:Laptop))" "(SubClassOf (Class tw:Laptop) (Class tw:Device))"]}
+  {:remove ["(ObjectPropertyRange (ObjectProperty tw:software) (Class tw:Software))"]
+   :add ["(ObjectPropertyRange (ObjectProperty tw:software) (Class tw:Entity))"]}
+  {:add ["(ObjectPropertyRange (ObjectProperty tw:events) (Class tw:LogEvent))"]}
+  {:remove ["(SubClassOf (Class tw:Device) (Class tw:Entity))"]}
+  {:add ["(DisjointClasses (Class tw:Software) (Class tw:Device))"]}
+  {:add ["(Declaration (ObjectProperty tw:primaryUser))"
+         "(SubObjectPropertyOf (ObjectProperty tw:primaryUser) (ObjectProperty tw:users))"
+         "(FunctionalObjectProperty (ObjectProperty tw:primaryUser))"]}]
+
+ :T3
+ [{:query "(ClassAssertion (Class tw:Entity) (NamedIndividual d:dev1))"
+   :assertions ["(ClassAssertion (Class tw:Device) (NamedIndividual d:dev1))"]}
+  {:query "(ClassAssertion (Class tw:Device) (NamedIndividual d:dev1))"
+   :assertions ["(ObjectPropertyAssertion (ObjectProperty tw:software) (NamedIndividual d:dev1) (NamedIndividual d:sw1))"]}
+  {:query "(ClassAssertion (Class tw:Software) (NamedIndividual d:sw1))"
+   :assertions ["(ObjectPropertyAssertion (ObjectProperty tw:software) (NamedIndividual d:dev1) (NamedIndividual d:sw1))"]}
+  {:query "(ClassAssertion (Class tw:Entity) (NamedIndividual d:log1))"
+   :assertions ["(ObjectPropertyAssertion (ObjectProperty tw:logs) (NamedIndividual d:dev1) (NamedIndividual d:log1))"]}
+  {:query "(ClassAssertion (Class tw:Entity) (NamedIndividual d:dev1))"
+   :assertions ["(ObjectPropertyAssertion (ObjectProperty tw:users) (NamedIndividual d:dev1) (NamedIndividual d:u1))"]}
+  {:query "(ClassAssertion (Class tw:DeviceLogs) (NamedIndividual d:ev1))"
+   :assertions ["(ObjectPropertyAssertion (ObjectProperty tw:events) (NamedIndividual d:log1) (NamedIndividual d:ev1))"]}]
+
+ :T4
+ [{:data ["d:sw1 rdf:type tw:Software ." "d:sw1 tw:version \"2.1\" ."]
+   :add ["d:sw1 tw:name \"editor\" ."]
+   :nl "Repair the data so that it conforms to the shapes. Use \"editor\" for any name you must add."}
+  {:data ["d:sw1 rdf:type tw:Software ." "d:sw1 tw:name \"editor\" ." "d:sw1 tw:name \"text editor\" ."]
+   :remove ["d:sw1 tw:name \"text editor\" ."]}
+  {:data ["d:sw1 rdf:type tw:Software ." "d:sw1 tw:name \"editor\" ." "d:sw1 tw:sanctioned \"yes\" ."]
+   :remove ["d:sw1 tw:sanctioned \"yes\" ."] :add ["d:sw1 tw:sanctioned \"true\"^^xsd:boolean ."]
+   :nl "Repair the data so that it conforms to the shapes. Keep the information that the software is sanctioned."}
+  {:data ["d:log1 rdf:type tw:DeviceLogs ." "d:log1 tw:forwardTo \"siem\" ." "d:log1 tw:retentionDays \"30\" ."]
+   :remove ["d:log1 tw:retentionDays \"30\" ."] :add ["d:log1 tw:retentionDays \"30\"^^xsd:integer ."]
+   :nl "Repair the data so that it conforms to the shapes. Keep the retention of 30 days."}
+  {:data ["d:u1 rdf:type tw:DeviceUser ." "d:u1 tw:person \"P-1\" ."]
+   :add ["d:u1 tw:relation \"owner\" ."]
+   :nl "Repair the data so that it conforms to the shapes. Use \"owner\" for any relation you must add."}
+  {:data ["d:doc1 rdf:type tw:TwinDocument ." "d:doc1 tw:title \"Demo twin\" ." "d:doc1 tw:datasetKind \"demo\" ."]
+   :remove ["d:doc1 tw:datasetKind \"demo\" ."] :add ["d:doc1 tw:datasetKind \"synthetic-demo\" ."]}]}

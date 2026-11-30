@@ -1,0 +1,637 @@
+{
+  "subject": "pizza-slice-iri-masked",
+  "schema": "../../schemas/task.schema.json",
+  "tasks": [
+    {
+      "id": "pizza-slice-iri-masked/T1/001",
+      "family": "T1",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "instruction": "Use these IRIs: the namespace is http://example.org/opaque# (prefix x:). Declare the classes x:E018 and x:E008. Every E008 is a E018, and every E018 is a E017 (x:E017).",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E018\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E008\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E008\")) (Class (iri \"http://example.org/opaque#E018\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E018\")) (Class (iri \"http://example.org/opaque#E017\")))"
+        ]
+      },
+      "out_of_scope": {
+        "linkml": "The requirement is a class restriction (some / only), which the LinkML subset does not map (slot_usage is not mapped)."
+      },
+      "variant_of": "pizza-slice/T1/001"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T1/002",
+      "family": "T1",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "instruction": "Use these IRIs: the namespace is http://example.org/opaque# (prefix x:). Declare the class x:E001. An E001 is a x:E013, and every E001 has at least one x:E030 value that is a x:E007.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E001\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E001\")) (Class (iri \"http://example.org/opaque#E013\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E001\")) (ObjectSomeValuesFrom (ObjectProperty (iri \"http://example.org/opaque#E030\")) (Class (iri \"http://example.org/opaque#E007\"))))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "An existential on the right-hand side has no Horn reading (DLP).",
+        "linkml": "The requirements are class restrictions (some), which the LinkML subset does not map."
+      },
+      "variant_of": "pizza-slice/T1/002"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T1/003",
+      "family": "T1",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the class x:E012. Declare the class x:E021. Every x:E012 is a x:E021. Every x:E021 is a x:E017. The classes x:E010 and x:E021 are pairwise disjoint.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E012\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E021\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E012\")) (Class (iri \"http://example.org/opaque#E021\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E021\")) (Class (iri \"http://example.org/opaque#E017\")))",
+          "(DisjointClasses (Class (iri \"http://example.org/opaque#E010\")) (Class (iri \"http://example.org/opaque#E021\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T1/003"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T1/004",
+      "family": "T1",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the object property x:E027. Declare the object property x:E031. x:E027 and x:E031 are inverse properties. x:E027 is functional. The range of x:E027 is x:E015.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E027\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E031\")))",
+          "(InverseObjectProperties (ObjectProperty (iri \"http://example.org/opaque#E027\")) (ObjectProperty (iri \"http://example.org/opaque#E031\")))",
+          "(FunctionalObjectProperty (ObjectProperty (iri \"http://example.org/opaque#E027\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"http://example.org/opaque#E027\")) (Class (iri \"http://example.org/opaque#E015\")))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: FunctionalObjectProperty."
+      },
+      "variant_of": "pizza-slice/T1/004"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T1/005",
+      "family": "T1",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the class x:E003. x:E003 is equivalent to something that is x:E014 and something with at least one x:E030 value that is x:E002.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E003\")))",
+          "(EquivalentClasses (Class (iri \"http://example.org/opaque#E003\")) (ObjectIntersectionOf (Class (iri \"http://example.org/opaque#E014\")) (ObjectSomeValuesFrom (ObjectProperty (iri \"http://example.org/opaque#E030\")) (Class (iri \"http://example.org/opaque#E002\")))))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: SubClassOf."
+      },
+      "variant_of": "pizza-slice/T1/005"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T1/006",
+      "family": "T1",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the class x:E006. Every x:E006 is a x:E013. Every x:E006 is something whose every x:E030 value is x:E002.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E006\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E006\")) (Class (iri \"http://example.org/opaque#E013\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E006\")) (ObjectAllValuesFrom (ObjectProperty (iri \"http://example.org/opaque#E030\")) (Class (iri \"http://example.org/opaque#E002\"))))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T1/006"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T1/007",
+      "family": "T1",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the individual x:E026. Declare the individual x:E023. Declare the class x:E009. Declare the object property x:E027. Declare the data property x:E028. x:E026 is a x:E009. x:E026 has x:E027 value x:E023. x:E026 has x:E028 value \"310\"^^xsd:integer.",
+      "expected": {
+        "axioms": [
+          "(Declaration (NamedIndividual (iri \"http://example.org/opaque#E026\")))",
+          "(Declaration (NamedIndividual (iri \"http://example.org/opaque#E023\")))",
+          "(Declaration (Class (iri \"http://example.org/opaque#E009\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.org/opaque#E027\")))",
+          "(Declaration (DataProperty (iri \"http://example.org/opaque#E028\")))",
+          "(ClassAssertion (Class (iri \"http://example.org/opaque#E009\")) (NamedIndividual (iri \"http://example.org/opaque#E026\")))",
+          "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.org/opaque#E027\")) (NamedIndividual (iri \"http://example.org/opaque#E026\")) (NamedIndividual (iri \"http://example.org/opaque#E023\")))",
+          "(DataPropertyAssertion (DataProperty (iri \"http://example.org/opaque#E028\")) (NamedIndividual (iri \"http://example.org/opaque#E026\")) (lit \"310\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T1/007"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T2/001",
+      "family": "T2",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "instruction": "Change the range of x:E030 from x:E017 to x:E005.",
+      "expected": {
+        "remove": [
+          "(ObjectPropertyRange (ObjectProperty (iri \"http://example.org/opaque#E030\")) (Class (iri \"http://example.org/opaque#E017\")))"
+        ],
+        "add": [
+          "(ObjectPropertyRange (ObjectProperty (iri \"http://example.org/opaque#E030\")) (Class (iri \"http://example.org/opaque#E005\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T2/001"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T2/002",
+      "family": "T2",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "instruction": "State that x:E015 and x:E017 are disjoint classes.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(DisjointClasses (Class (iri \"http://example.org/opaque#E015\")) (Class (iri \"http://example.org/opaque#E017\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T2/002"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T2/003",
+      "family": "T2",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Declare the class x:E012. Add the axiom: Every x:E012 is a x:E017.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (Class (iri \"http://example.org/opaque#E012\")))",
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E012\")) (Class (iri \"http://example.org/opaque#E017\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T2/003"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T2/004",
+      "family": "T2",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Remove the axiom: Every x:E007 is a x:E010. Add the axiom: Every x:E007 is a x:E017.",
+      "expected": {
+        "remove": [
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E007\")) (Class (iri \"http://example.org/opaque#E010\")))"
+        ],
+        "add": [
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E007\")) (Class (iri \"http://example.org/opaque#E017\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T2/004"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T2/005",
+      "family": "T2",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Remove the axiom: x:E029 is transitive.",
+      "expected": {
+        "remove": [
+          "(TransitiveObjectProperty (ObjectProperty (iri \"http://example.org/opaque#E029\")))"
+        ],
+        "add": []
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T2/005"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T2/006",
+      "family": "T2",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Add the axiom: The domain of x:E027 is x:E014.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(ObjectPropertyDomain (ObjectProperty (iri \"http://example.org/opaque#E027\")) (Class (iri \"http://example.org/opaque#E014\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T2/006"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T2/007",
+      "family": "T2",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Remove the axiom: Every x:E009 is something with at least 2 x:E030 values. Add the axiom: Every x:E009 is something with at least 3 x:E030 values.",
+      "expected": {
+        "remove": [
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E009\")) (ObjectMinCardinality 2 (ObjectProperty (iri \"http://example.org/opaque#E030\"))))"
+        ],
+        "add": [
+          "(SubClassOf (Class (iri \"http://example.org/opaque#E009\")) (ObjectMinCardinality 3 (ObjectProperty (iri \"http://example.org/opaque#E030\"))))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: SubClassOf."
+      },
+      "variant_of": "pizza-slice/T2/007"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T2/008",
+      "family": "T2",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Add the axiom: x:E015 has the annotation rdfs:label \"Pizza base\"@en.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(AnnotationAssertion (AnnotationProperty (iri \"http://www.w3.org/2000/01/rdf-schema#label\")) (iri \"http://example.org/opaque#E015\") (lit \"Pizza base\" (lang \"en\")))"
+        ]
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T2/008"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T3/001",
+      "family": "T3",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "instruction": "Is x:E024 a x:E014?",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.org/opaque#E014\")) (NamedIndividual (iri \"http://example.org/opaque#E024\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {
+        "linkml": "The query is about an individual; a LinkML schema has no instances."
+      },
+      "variant_of": "pizza-slice/T3/001"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T3/002",
+      "family": "T3",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "instruction": "Is x:E025 a x:E005?",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.org/opaque#E005\")) (NamedIndividual (iri \"http://example.org/opaque#E025\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {
+        "linkml": "The query is about an individual; a LinkML schema has no instances."
+      },
+      "variant_of": "pizza-slice/T3/002"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T3/003",
+      "family": "T3",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "instruction": "Does x:E024 have x:E025 as x:E029 value?",
+      "input": {
+        "query": "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.org/opaque#E029\")) (NamedIndividual (iri \"http://example.org/opaque#E024\")) (NamedIndividual (iri \"http://example.org/opaque#E025\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {
+        "linkml": "The query is about an individual; a LinkML schema has no instances."
+      },
+      "variant_of": "pizza-slice/T3/003"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T3/004",
+      "family": "T3",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "instruction": "Is x:E025 a x:E010?",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.org/opaque#E010\")) (NamedIndividual (iri \"http://example.org/opaque#E025\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T3/004"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T3/005",
+      "family": "T3",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Does the ontology entail the following axiom? x:E024 is a x:E022.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.org/opaque#E022\")) (NamedIndividual (iri \"http://example.org/opaque#E024\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "hermit (OWL 2 DL); owl2-rl disagrees (RL is incomplete here)"
+      },
+      "out_of_scope": {
+        "datalog": "The answer depends on axioms outside the DLP fragment."
+      },
+      "variant_of": "pizza-slice/T3/005"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T3/006",
+      "family": "T3",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Does the ontology entail the following axiom? Every x:E011 is a x:E005.",
+      "input": {
+        "query": "(SubClassOf (Class (iri \"http://example.org/opaque#E011\")) (Class (iri \"http://example.org/opaque#E005\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T3/006"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T3/007",
+      "family": "T3",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Does the ontology entail the following axiom? x:E025 has x:E032 value x:E024.",
+      "input": {
+        "query": "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.org/opaque#E032\")) (NamedIndividual (iri \"http://example.org/opaque#E025\")) (NamedIndividual (iri \"http://example.org/opaque#E024\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T3/007"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T3/008",
+      "family": "T3",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix x: is http://example.org/opaque#. Does the ontology entail the following axiom? x:E025 is a x:E007.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.org/opaque#E007\")) (NamedIndividual (iri \"http://example.org/opaque#E025\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {},
+      "variant_of": "pizza-slice/T3/008"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T4/001",
+      "family": "T4",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "instruction": "Repair the data so that it conforms to the shapes.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E014> .\n<https://example.org/bench/data#p1> <http://example.org/opaque#E027> <https://example.org/bench/data#b1> .\n<https://example.org/bench/data#p1> <http://example.org/opaque#E027> <https://example.org/bench/data#b2> .\n<https://example.org/bench/data#b1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E019> .\n<https://example.org/bench/data#b2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E004> .\n<https://example.org/bench/data#p1> <http://example.org/opaque#E028> \"700\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MaxCountConstraintComponent on x:E027"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p1> <http://example.org/opaque#E027> <https://example.org/bench/data#b2> ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "pizza-slice/T4/001"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T4/002",
+      "family": "T4",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "instruction": "Repair the data so that it conforms to the shapes.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E014> .\n<https://example.org/bench/data#p2> <http://example.org/opaque#E028> \"263\"^^<http://www.w3.org/2001/XMLSchema#string> .\n<https://example.org/bench/data#b3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E004> .\n"
+      },
+      "expected": {
+        "min-changes": 3,
+        "violations": [
+          "sh:MinCountConstraintComponent on x:E027",
+          "sh:DatatypeConstraintComponent on x:E028"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p2> <http://example.org/opaque#E028> \"263\"^^<http://www.w3.org/2001/XMLSchema#string> ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#p2> <http://example.org/opaque#E028> \"263\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+          "<https://example.org/bench/data#p2> <http://example.org/opaque#E027> <https://example.org/bench/data#b3> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "pizza-slice/T4/002"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T4/003",
+      "family": "T4",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use the existing node d:b4.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E014> .\n<https://example.org/bench/data#p3> <http://example.org/opaque#E028> \"400\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#b4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E004> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MinCountConstraintComponent on x:E027"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#p3> <http://example.org/opaque#E027> <https://example.org/bench/data#b4> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "pizza-slice/T4/003"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T4/004",
+      "family": "T4",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use d:b5 in place of d:t1.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E014> .\n<https://example.org/bench/data#p4> <http://example.org/opaque#E027> <https://example.org/bench/data#t1> .\n<https://example.org/bench/data#t1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E020> .\n<https://example.org/bench/data#b5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E019> .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:ClassConstraintComponent on x:E027"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p4> <http://example.org/opaque#E027> <https://example.org/bench/data#t1> ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#p4> <http://example.org/opaque#E027> <https://example.org/bench/data#b5> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "pizza-slice/T4/004"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T4/005",
+      "family": "T4",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep the value 500.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E014> .\n<https://example.org/bench/data#p5> <http://example.org/opaque#E027> <https://example.org/bench/data#b6> .\n<https://example.org/bench/data#b6> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E019> .\n<https://example.org/bench/data#p5> <http://example.org/opaque#E028> \"500\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#p5> <http://example.org/opaque#E028> \"520\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MaxCountConstraintComponent on x:E028"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p5> <http://example.org/opaque#E028> \"520\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "pizza-slice/T4/005"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T4/006",
+      "family": "T4",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep every existing triple.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p6> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E014> .\n<https://example.org/bench/data#p6> <http://example.org/opaque#E027> <https://example.org/bench/data#b7> .\n<https://example.org/bench/data#b7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E005> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:ClassConstraintComponent on x:E027"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#b7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E004> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "pizza-slice/T4/006"
+    },
+    {
+      "id": "pizza-slice-iri-masked/T4/007",
+      "family": "T4",
+      "subject": "pizza-slice-iri-masked",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The value \"high\" is wrong and no correct value is known.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E014> .\n<https://example.org/bench/data#p7> <http://example.org/opaque#E027> <https://example.org/bench/data#b8> .\n<https://example.org/bench/data#b8> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/opaque#E004> .\n<https://example.org/bench/data#p7> <http://example.org/opaque#E028> \"high\" .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:DatatypeConstraintComponent on x:E028"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p7> <http://example.org/opaque#E028> \"high\" ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      },
+      "variant_of": "pizza-slice/T4/007"
+    }
+  ]
+}

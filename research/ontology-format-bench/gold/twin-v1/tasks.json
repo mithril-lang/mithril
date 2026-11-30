@@ -1,0 +1,524 @@
+{
+  "subject": "twin-v1",
+  "schema": "../../schemas/task.schema.json",
+  "tasks": [
+    {
+      "id": "twin-v1/T1/001",
+      "family": "T1",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Declare the class tw:Device. Declare the class tw:Entity. Every tw:Device is a tw:Entity.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")))",
+          "(Declaration (Class (iri \"https://mithril.fund/lib/twin/v1#Entity\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Entity\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T1/002",
+      "family": "T1",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Declare the object property tw:software. Declare the class tw:Software. The domain of tw:software is tw:Device. The range of tw:software is tw:Software.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#software\")))",
+          "(Declaration (Class (iri \"https://mithril.fund/lib/twin/v1#Software\")))",
+          "(ObjectPropertyDomain (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#software\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#software\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Software\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T1/003",
+      "family": "T1",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Declare the object property tw:logs. Declare the class tw:DeviceLogs. The domain of tw:logs is tw:Device. The range of tw:logs is tw:DeviceLogs.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#logs\")))",
+          "(Declaration (Class (iri \"https://mithril.fund/lib/twin/v1#DeviceLogs\")))",
+          "(ObjectPropertyDomain (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#logs\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#logs\")) (Class (iri \"https://mithril.fund/lib/twin/v1#DeviceLogs\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T1/004",
+      "family": "T1",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Declare the object property tw:users. Declare the class tw:DeviceUser. The domain of tw:users is tw:Device. The range of tw:users is tw:DeviceUser.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#users\")))",
+          "(Declaration (Class (iri \"https://mithril.fund/lib/twin/v1#DeviceUser\")))",
+          "(ObjectPropertyDomain (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#users\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#users\")) (Class (iri \"https://mithril.fund/lib/twin/v1#DeviceUser\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T1/005",
+      "family": "T1",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Declare the object property tw:events. Declare the class tw:LogEvent. The domain of tw:events is tw:DeviceLogs. The range of tw:events is tw:LogEvent.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#events\")))",
+          "(Declaration (Class (iri \"https://mithril.fund/lib/twin/v1#LogEvent\")))",
+          "(ObjectPropertyDomain (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#events\")) (Class (iri \"https://mithril.fund/lib/twin/v1#DeviceLogs\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#events\")) (Class (iri \"https://mithril.fund/lib/twin/v1#LogEvent\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T1/006",
+      "family": "T1",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Declare the class tw:Laptop. Declare the class tw:Phone. Every tw:Laptop is a tw:Device. Every tw:Phone is a tw:Device. The classes tw:Phone and tw:Laptop are pairwise disjoint.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"https://mithril.fund/lib/twin/v1#Laptop\")))",
+          "(Declaration (Class (iri \"https://mithril.fund/lib/twin/v1#Phone\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/lib/twin/v1#Laptop\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/lib/twin/v1#Phone\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")))",
+          "(DisjointClasses (Class (iri \"https://mithril.fund/lib/twin/v1#Phone\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Laptop\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T1/007",
+      "family": "T1",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Declare the data property tw:retentionDays. The domain of tw:retentionDays is tw:DeviceLogs. The range of tw:retentionDays is the datatype xsd:integer. tw:retentionDays is functional.",
+      "expected": {
+        "axioms": [
+          "(Declaration (DataProperty (iri \"https://mithril.fund/lib/twin/v1#retentionDays\")))",
+          "(DataPropertyDomain (DataProperty (iri \"https://mithril.fund/lib/twin/v1#retentionDays\")) (Class (iri \"https://mithril.fund/lib/twin/v1#DeviceLogs\")))",
+          "(DataPropertyRange (DataProperty (iri \"https://mithril.fund/lib/twin/v1#retentionDays\")) (Datatype (iri \"http://www.w3.org/2001/XMLSchema#integer\")))",
+          "(FunctionalDataProperty (DataProperty (iri \"https://mithril.fund/lib/twin/v1#retentionDays\")))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: FunctionalDataProperty, DataPropertyRange."
+      }
+    },
+    {
+      "id": "twin-v1/T2/001",
+      "family": "T2",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Declare the class tw:Laptop. Add the axiom: Every tw:Laptop is a tw:Device.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (Class (iri \"https://mithril.fund/lib/twin/v1#Laptop\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/lib/twin/v1#Laptop\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T2/002",
+      "family": "T2",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Remove the axiom: The range of tw:software is tw:Software. Add the axiom: The range of tw:software is tw:Entity.",
+      "expected": {
+        "remove": [
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#software\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Software\")))"
+        ],
+        "add": [
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#software\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Entity\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T2/003",
+      "family": "T2",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Add the axiom: The range of tw:events is tw:LogEvent.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#events\")) (Class (iri \"https://mithril.fund/lib/twin/v1#LogEvent\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T2/004",
+      "family": "T2",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Remove the axiom: Every tw:Device is a tw:Entity.",
+      "expected": {
+        "remove": [
+          "(SubClassOf (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Entity\")))"
+        ],
+        "add": []
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T2/005",
+      "family": "T2",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Add the axiom: The classes tw:Device and tw:Software are pairwise disjoint.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(DisjointClasses (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")) (Class (iri \"https://mithril.fund/lib/twin/v1#Software\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T2/006",
+      "family": "T2",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. Declare the object property tw:primaryUser. Add the axiom: tw:primaryUser is a subproperty of tw:users. Add the axiom: tw:primaryUser is functional.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#primaryUser\")))",
+          "(SubObjectPropertyOf (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#primaryUser\")) (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#users\")))",
+          "(FunctionalObjectProperty (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#primaryUser\")))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: FunctionalObjectProperty."
+      }
+    },
+    {
+      "id": "twin-v1/T3/001",
+      "family": "T3",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. The ontology below includes these assertions: d:dev1 is a tw:Device. Does the ontology entail the following axiom? d:dev1 is a tw:Entity.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"https://mithril.fund/lib/twin/v1#Entity\")) (NamedIndividual (iri \"https://example.org/bench/data#dev1\")))",
+        "assertions": [
+          "(ClassAssertion (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")) (NamedIndividual (iri \"https://example.org/bench/data#dev1\")))"
+        ]
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T3/002",
+      "family": "T3",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. The ontology below includes these assertions: d:dev1 has tw:software value d:sw1. Does the ontology entail the following axiom? d:dev1 is a tw:Device.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"https://mithril.fund/lib/twin/v1#Device\")) (NamedIndividual (iri \"https://example.org/bench/data#dev1\")))",
+        "assertions": [
+          "(ObjectPropertyAssertion (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#software\")) (NamedIndividual (iri \"https://example.org/bench/data#dev1\")) (NamedIndividual (iri \"https://example.org/bench/data#sw1\")))"
+        ]
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T3/003",
+      "family": "T3",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. The ontology below includes these assertions: d:dev1 has tw:software value d:sw1. Does the ontology entail the following axiom? d:sw1 is a tw:Software.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"https://mithril.fund/lib/twin/v1#Software\")) (NamedIndividual (iri \"https://example.org/bench/data#sw1\")))",
+        "assertions": [
+          "(ObjectPropertyAssertion (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#software\")) (NamedIndividual (iri \"https://example.org/bench/data#dev1\")) (NamedIndividual (iri \"https://example.org/bench/data#sw1\")))"
+        ]
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T3/004",
+      "family": "T3",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. The ontology below includes these assertions: d:dev1 has tw:logs value d:log1. Does the ontology entail the following axiom? d:log1 is a tw:Entity.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"https://mithril.fund/lib/twin/v1#Entity\")) (NamedIndividual (iri \"https://example.org/bench/data#log1\")))",
+        "assertions": [
+          "(ObjectPropertyAssertion (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#logs\")) (NamedIndividual (iri \"https://example.org/bench/data#dev1\")) (NamedIndividual (iri \"https://example.org/bench/data#log1\")))"
+        ]
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T3/005",
+      "family": "T3",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. The ontology below includes these assertions: d:dev1 has tw:users value d:u1. Does the ontology entail the following axiom? d:dev1 is a tw:Entity.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"https://mithril.fund/lib/twin/v1#Entity\")) (NamedIndividual (iri \"https://example.org/bench/data#dev1\")))",
+        "assertions": [
+          "(ObjectPropertyAssertion (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#users\")) (NamedIndividual (iri \"https://example.org/bench/data#dev1\")) (NamedIndividual (iri \"https://example.org/bench/data#u1\")))"
+        ]
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T3/006",
+      "family": "T3",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix tw: is https://mithril.fund/lib/twin/v1#. The ontology below includes these assertions: d:log1 has tw:events value d:ev1. Does the ontology entail the following axiom? d:ev1 is a tw:DeviceLogs.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"https://mithril.fund/lib/twin/v1#DeviceLogs\")) (NamedIndividual (iri \"https://example.org/bench/data#ev1\")))",
+        "assertions": [
+          "(ObjectPropertyAssertion (ObjectProperty (iri \"https://mithril.fund/lib/twin/v1#events\")) (NamedIndividual (iri \"https://example.org/bench/data#log1\")) (NamedIndividual (iri \"https://example.org/bench/data#ev1\")))"
+        ]
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "twin-v1/T4/001",
+      "family": "T4",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use \"editor\" for any name you must add.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#sw1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/lib/twin/v1#Software> .\n<https://example.org/bench/data#sw1> <https://mithril.fund/lib/twin/v1#version> \"2.1\" .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MinCountConstraintComponent on tw:name"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#sw1> <https://mithril.fund/lib/twin/v1#name> \"editor\" ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "twin-v1/T4/002",
+      "family": "T4",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#sw1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/lib/twin/v1#Software> .\n<https://example.org/bench/data#sw1> <https://mithril.fund/lib/twin/v1#name> \"editor\" .\n<https://example.org/bench/data#sw1> <https://mithril.fund/lib/twin/v1#name> \"text editor\" .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MaxCountConstraintComponent on tw:name"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#sw1> <https://mithril.fund/lib/twin/v1#name> \"text editor\" ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "twin-v1/T4/003",
+      "family": "T4",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep the information that the software is sanctioned.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#sw1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/lib/twin/v1#Software> .\n<https://example.org/bench/data#sw1> <https://mithril.fund/lib/twin/v1#name> \"editor\" .\n<https://example.org/bench/data#sw1> <https://mithril.fund/lib/twin/v1#sanctioned> \"yes\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:DatatypeConstraintComponent on tw:sanctioned"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#sw1> <https://mithril.fund/lib/twin/v1#sanctioned> \"yes\" ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#sw1> <https://mithril.fund/lib/twin/v1#sanctioned> \"true\"^^<http://www.w3.org/2001/XMLSchema#boolean> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "twin-v1/T4/004",
+      "family": "T4",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep the retention of 30 days.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#log1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/lib/twin/v1#DeviceLogs> .\n<https://example.org/bench/data#log1> <https://mithril.fund/lib/twin/v1#forwardTo> \"siem\" .\n<https://example.org/bench/data#log1> <https://mithril.fund/lib/twin/v1#retentionDays> \"30\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:DatatypeConstraintComponent on tw:retentionDays"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#log1> <https://mithril.fund/lib/twin/v1#retentionDays> \"30\" ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#log1> <https://mithril.fund/lib/twin/v1#retentionDays> \"30\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "twin-v1/T4/005",
+      "family": "T4",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use \"owner\" for any relation you must add.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#u1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/lib/twin/v1#DeviceUser> .\n<https://example.org/bench/data#u1> <https://mithril.fund/lib/twin/v1#person> \"P-1\" .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MinCountConstraintComponent on tw:relation"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#u1> <https://mithril.fund/lib/twin/v1#relation> \"owner\" ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "twin-v1/T4/006",
+      "family": "T4",
+      "subject": "twin-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#doc1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/lib/twin/v1#TwinDocument> .\n<https://example.org/bench/data#doc1> <https://mithril.fund/lib/twin/v1#title> \"Demo twin\" .\n<https://example.org/bench/data#doc1> <https://mithril.fund/lib/twin/v1#datasetKind> \"demo\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:InConstraintComponent on tw:datasetKind"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#doc1> <https://mithril.fund/lib/twin/v1#datasetKind> \"demo\" ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#doc1> <https://mithril.fund/lib/twin/v1#datasetKind> \"synthetic-demo\" ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    }
+  ]
+}

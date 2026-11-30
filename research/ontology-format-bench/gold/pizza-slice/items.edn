@@ -1,0 +1,56 @@
+;; Item specs for public subject "pizza-slice" (MITHRIL-2910); see gold/twin-v1/items.edn.
+{:T1
+ [{:axioms ["(Declaration (Class pizza:MushroomTopping))" "(Declaration (Class pizza:VegetableTopping))"
+            "(SubClassOf (Class pizza:MushroomTopping) (Class pizza:VegetableTopping))"
+            "(SubClassOf (Class pizza:VegetableTopping) (Class pizza:PizzaTopping))"
+            "(DisjointClasses (Class pizza:VegetableTopping) (Class pizza:MeatTopping))"]}
+  {:axioms ["(Declaration (ObjectProperty pizza:hasBase))" "(Declaration (ObjectProperty pizza:isBaseOf))"
+            "(InverseObjectProperties (ObjectProperty pizza:hasBase) (ObjectProperty pizza:isBaseOf))"
+            "(FunctionalObjectProperty (ObjectProperty pizza:hasBase))"
+            "(ObjectPropertyRange (ObjectProperty pizza:hasBase) (Class pizza:PizzaBase))"]}
+  {:axioms ["(Declaration (Class pizza:CheeseyPizza))"
+            "(EquivalentClasses (Class pizza:CheeseyPizza) (ObjectIntersectionOf (Class pizza:Pizza) (ObjectSomeValuesFrom (ObjectProperty pizza:hasTopping) (Class pizza:CheeseTopping))))"]}
+  {:axioms ["(Declaration (Class pizza:FourCheesePizza))"
+            "(SubClassOf (Class pizza:FourCheesePizza) (Class pizza:NamedPizza))"
+            "(SubClassOf (Class pizza:FourCheesePizza) (ObjectAllValuesFrom (ObjectProperty pizza:hasTopping) (Class pizza:CheeseTopping)))"]}
+  {:axioms ["(Declaration (NamedIndividual pizza:examplePizza))" "(Declaration (NamedIndividual pizza:exampleBase))"
+            "(Declaration (Class pizza:Margherita))" "(Declaration (ObjectProperty pizza:hasBase))"
+            "(Declaration (DataProperty pizza:hasCalorificContentValue))"
+            "(ClassAssertion (Class pizza:Margherita) (NamedIndividual pizza:examplePizza))"
+            "(ObjectPropertyAssertion (ObjectProperty pizza:hasBase) (NamedIndividual pizza:examplePizza) (NamedIndividual pizza:exampleBase))"
+            "(DataPropertyAssertion (DataProperty pizza:hasCalorificContentValue) (NamedIndividual pizza:examplePizza) (lit \"310\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"]}]
+
+ :T2
+ [{:add ["(Declaration (Class pizza:MushroomTopping))" "(SubClassOf (Class pizza:MushroomTopping) (Class pizza:PizzaTopping))"]}
+  {:remove ["(SubClassOf (Class pizza:HamTopping) (Class pizza:MeatTopping))"]
+   :add ["(SubClassOf (Class pizza:HamTopping) (Class pizza:PizzaTopping))"]}
+  {:remove ["(TransitiveObjectProperty (ObjectProperty pizza:hasIngredient))"]}
+  {:add ["(ObjectPropertyDomain (ObjectProperty pizza:hasBase) (Class pizza:Pizza))"]}
+  {:remove ["(SubClassOf (Class pizza:Margherita) (ObjectMinCardinality 2 (ObjectProperty pizza:hasTopping)))"]
+   :add ["(SubClassOf (Class pizza:Margherita) (ObjectMinCardinality 3 (ObjectProperty pizza:hasTopping)))"]}
+  {:add ["(AnnotationAssertion (AnnotationProperty rdfs:label) pizza:PizzaBase (lit \"Pizza base\" (lang \"en\")))"]}]
+
+ :T3
+ [{:query "(ClassAssertion (Class pizza:VegetarianPizza) (NamedIndividual pizza:exampleMargherita))"}
+  {:query "(SubClassOf (Class pizza:MozzarellaTopping) (Class pizza:Food))"}
+  {:query "(ObjectPropertyAssertion (ObjectProperty pizza:isToppingOf) (NamedIndividual pizza:exampleMozzarella) (NamedIndividual pizza:exampleMargherita))"}
+  {:query "(ClassAssertion (Class pizza:HamTopping) (NamedIndividual pizza:exampleMozzarella))"}]
+
+ :T4
+ [{:data ["d:p3 rdf:type pizza:Pizza ." "d:p3 pizza:hasCalorificContentValue \"400\"^^xsd:integer ." "d:b4 rdf:type pizza:DeepPanBase ."]
+   :add ["d:p3 pizza:hasBase d:b4 ."]
+   :nl "Repair the data so that it conforms to the shapes. Use the existing node d:b4."}
+  {:data ["d:p4 rdf:type pizza:Pizza ." "d:p4 pizza:hasBase d:t1 ." "d:t1 rdf:type pizza:TomatoTopping ." "d:b5 rdf:type pizza:ThinAndCrispyBase ."]
+   :remove ["d:p4 pizza:hasBase d:t1 ."] :add ["d:p4 pizza:hasBase d:b5 ."]
+   :nl "Repair the data so that it conforms to the shapes. Use d:b5 in place of d:t1."}
+  {:data ["d:p5 rdf:type pizza:Pizza ." "d:p5 pizza:hasBase d:b6 ." "d:b6 rdf:type pizza:ThinAndCrispyBase ."
+          "d:p5 pizza:hasCalorificContentValue \"500\"^^xsd:integer ." "d:p5 pizza:hasCalorificContentValue \"520\"^^xsd:integer ."]
+   :remove ["d:p5 pizza:hasCalorificContentValue \"520\"^^xsd:integer ."]
+   :nl "Repair the data so that it conforms to the shapes. Keep the value 500."}
+  {:data ["d:p6 rdf:type pizza:Pizza ." "d:p6 pizza:hasBase d:b7 ." "d:b7 rdf:type pizza:Food ."]
+   :add ["d:b7 rdf:type pizza:DeepPanBase ."]
+   :nl "Repair the data so that it conforms to the shapes. Keep every existing triple."}
+  {:data ["d:p7 rdf:type pizza:Pizza ." "d:p7 pizza:hasBase d:b8 ." "d:b8 rdf:type pizza:DeepPanBase ."
+          "d:p7 pizza:hasCalorificContentValue \"high\" ."]
+   :remove ["d:p7 pizza:hasCalorificContentValue \"high\" ."]
+   :nl "Repair the data so that it conforms to the shapes. The value \"high\" is wrong and no correct value is known."}]}

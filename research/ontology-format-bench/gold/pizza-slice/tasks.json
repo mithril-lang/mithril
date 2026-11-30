@@ -39,6 +39,98 @@
       }
     },
     {
+      "id": "pizza-slice/T1/003",
+      "family": "T1",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Declare the class pizza:MushroomTopping. Declare the class pizza:VegetableTopping. Every pizza:MushroomTopping is a pizza:VegetableTopping. Every pizza:VegetableTopping is a pizza:PizzaTopping. The classes pizza:MeatTopping and pizza:VegetableTopping are pairwise disjoint.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#MushroomTopping\")))",
+          "(Declaration (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#VegetableTopping\")))",
+          "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#MushroomTopping\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#VegetableTopping\")))",
+          "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#VegetableTopping\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaTopping\")))",
+          "(DisjointClasses (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#MeatTopping\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#VegetableTopping\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "pizza-slice/T1/004",
+      "family": "T1",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Declare the object property pizza:hasBase. Declare the object property pizza:isBaseOf. pizza:hasBase and pizza:isBaseOf are inverse properties. pizza:hasBase is functional. The range of pizza:hasBase is pizza:PizzaBase.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase\")))",
+          "(Declaration (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#isBaseOf\")))",
+          "(InverseObjectProperties (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase\")) (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#isBaseOf\")))",
+          "(FunctionalObjectProperty (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaBase\")))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: FunctionalObjectProperty."
+      }
+    },
+    {
+      "id": "pizza-slice/T1/005",
+      "family": "T1",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Declare the class pizza:CheeseyPizza. pizza:CheeseyPizza is equivalent to something that is pizza:Pizza and something with at least one pizza:hasTopping value that is pizza:CheeseTopping.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseyPizza\")))",
+          "(EquivalentClasses (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseyPizza\")) (ObjectIntersectionOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza\")) (ObjectSomeValuesFrom (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseTopping\")))))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: SubClassOf."
+      }
+    },
+    {
+      "id": "pizza-slice/T1/006",
+      "family": "T1",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Declare the class pizza:FourCheesePizza. Every pizza:FourCheesePizza is a pizza:NamedPizza. Every pizza:FourCheesePizza is something whose every pizza:hasTopping value is pizza:CheeseTopping.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#FourCheesePizza\")))",
+          "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#FourCheesePizza\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#NamedPizza\")))",
+          "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#FourCheesePizza\")) (ObjectAllValuesFrom (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseTopping\"))))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "pizza-slice/T1/007",
+      "family": "T1",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Declare the individual pizza:examplePizza. Declare the individual pizza:exampleBase. Declare the class pizza:Margherita. Declare the object property pizza:hasBase. Declare the data property pizza:hasCalorificContentValue. pizza:examplePizza is a pizza:Margherita. pizza:examplePizza has pizza:hasBase value pizza:exampleBase. pizza:examplePizza has pizza:hasCalorificContentValue value \"310\"^^xsd:integer.",
+      "expected": {
+        "axioms": [
+          "(Declaration (NamedIndividual (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#examplePizza\")))",
+          "(Declaration (NamedIndividual (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleBase\")))",
+          "(Declaration (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita\")))",
+          "(Declaration (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase\")))",
+          "(Declaration (DataProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue\")))",
+          "(ClassAssertion (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita\")) (NamedIndividual (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#examplePizza\")))",
+          "(ObjectPropertyAssertion (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase\")) (NamedIndividual (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#examplePizza\")) (NamedIndividual (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleBase\")))",
+          "(DataPropertyAssertion (DataProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue\")) (NamedIndividual (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#examplePizza\")) (lit \"310\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
       "id": "pizza-slice/T2/001",
       "family": "T2",
       "subject": "pizza-slice",
@@ -69,6 +161,103 @@
       "out_of_scope": {}
     },
     {
+      "id": "pizza-slice/T2/003",
+      "family": "T2",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Declare the class pizza:MushroomTopping. Add the axiom: Every pizza:MushroomTopping is a pizza:PizzaTopping.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#MushroomTopping\")))",
+          "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#MushroomTopping\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaTopping\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "pizza-slice/T2/004",
+      "family": "T2",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Remove the axiom: Every pizza:HamTopping is a pizza:MeatTopping. Add the axiom: Every pizza:HamTopping is a pizza:PizzaTopping.",
+      "expected": {
+        "remove": [
+          "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#HamTopping\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#MeatTopping\")))"
+        ],
+        "add": [
+          "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#HamTopping\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaTopping\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "pizza-slice/T2/005",
+      "family": "T2",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Remove the axiom: pizza:hasIngredient is transitive.",
+      "expected": {
+        "remove": [
+          "(TransitiveObjectProperty (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasIngredient\")))"
+        ],
+        "add": []
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "pizza-slice/T2/006",
+      "family": "T2",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Add the axiom: The domain of pizza:hasBase is pizza:Pizza.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(ObjectPropertyDomain (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "pizza-slice/T2/007",
+      "family": "T2",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Remove the axiom: Every pizza:Margherita is something with at least 2 pizza:hasTopping values. Add the axiom: Every pizza:Margherita is something with at least 3 pizza:hasTopping values.",
+      "expected": {
+        "remove": [
+          "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita\")) (ObjectMinCardinality 2 (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping\"))))"
+        ],
+        "add": [
+          "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#Margherita\")) (ObjectMinCardinality 3 (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#hasTopping\"))))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: SubClassOf."
+      }
+    },
+    {
+      "id": "pizza-slice/T2/008",
+      "family": "T2",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Add the axiom: pizza:PizzaBase has the annotation rdfs:label \"Pizza base\"@en.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(AnnotationAssertion (AnnotationProperty (iri \"http://www.w3.org/2000/01/rdf-schema#label\")) (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#PizzaBase\") (lit \"Pizza base\" (lang \"en\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
       "id": "pizza-slice/T3/001",
       "family": "T3",
       "subject": "pizza-slice",
@@ -79,7 +268,7 @@
       },
       "expected": {
         "entailed": true,
-        "reasoner": "owl2-rl (vendored oak.semantic)"
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
       },
       "out_of_scope": {
         "linkml": "The query is about an individual; a LinkML schema has no instances."
@@ -96,7 +285,7 @@
       },
       "expected": {
         "entailed": true,
-        "reasoner": "owl2-rl (vendored oak.semantic)"
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
       },
       "out_of_scope": {
         "linkml": "The query is about an individual; a LinkML schema has no instances."
@@ -113,7 +302,7 @@
       },
       "expected": {
         "entailed": true,
-        "reasoner": "owl2-rl (vendored oak.semantic)"
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
       },
       "out_of_scope": {
         "linkml": "The query is about an individual; a LinkML schema has no instances."
@@ -130,11 +319,75 @@
       },
       "expected": {
         "entailed": false,
-        "reasoner": "owl2-rl (vendored oak.semantic)"
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "pizza-slice/T3/005",
+      "family": "T3",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Does the ontology entail the following axiom? pizza:exampleMargherita is a pizza:VegetarianPizza.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#VegetarianPizza\")) (NamedIndividual (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMargherita\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "hermit (OWL 2 DL); owl2-rl disagrees (RL is incomplete here)"
       },
       "out_of_scope": {
-        "linkml": "The query is about an individual; a LinkML schema has no instances."
+        "datalog": "The answer depends on axioms outside the DLP fragment."
       }
+    },
+    {
+      "id": "pizza-slice/T3/006",
+      "family": "T3",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Does the ontology entail the following axiom? Every pizza:MozzarellaTopping is a pizza:Food.",
+      "input": {
+        "query": "(SubClassOf (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#MozzarellaTopping\")) (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#Food\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "pizza-slice/T3/007",
+      "family": "T3",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Does the ontology entail the following axiom? pizza:exampleMozzarella has pizza:isToppingOf value pizza:exampleMargherita.",
+      "input": {
+        "query": "(ObjectPropertyAssertion (ObjectProperty (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#isToppingOf\")) (NamedIndividual (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMozzarella\")) (NamedIndividual (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMargherita\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "pizza-slice/T3/008",
+      "family": "T3",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix pizza: is http://www.co-ode.org/ontologies/pizza/pizza.owl#. Does the ontology entail the following axiom? pizza:exampleMozzarella is a pizza:HamTopping.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#HamTopping\")) (NamedIndividual (iri \"http://www.co-ode.org/ontologies/pizza/pizza.owl#exampleMozzarella\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
     },
     {
       "id": "pizza-slice/T4/001",
@@ -150,6 +403,12 @@
         "violations": [
           "sh:MaxCountConstraintComponent on pizza:hasBase"
         ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p1> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b2> ."
+        ],
+        "add": []
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
@@ -174,6 +433,167 @@
           "sh:MinCountConstraintComponent on pizza:hasBase",
           "sh:DatatypeConstraintComponent on pizza:hasCalorificContentValue"
         ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"263\"^^<http://www.w3.org/2001/XMLSchema#string> ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"263\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+          "<https://example.org/bench/data#p2> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b3> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "pizza-slice/T4/003",
+      "family": "T4",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use the existing node d:b4.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> .\n<https://example.org/bench/data#p3> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"400\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#b4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#DeepPanBase> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MinCountConstraintComponent on pizza:hasBase"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#p3> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b4> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "pizza-slice/T4/004",
+      "family": "T4",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use d:b5 in place of d:t1.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> .\n<https://example.org/bench/data#p4> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#t1> .\n<https://example.org/bench/data#t1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#TomatoTopping> .\n<https://example.org/bench/data#b5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#ThinAndCrispyBase> .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:ClassConstraintComponent on pizza:hasBase"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p4> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#t1> ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#p4> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b5> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "pizza-slice/T4/005",
+      "family": "T4",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep the value 500.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> .\n<https://example.org/bench/data#p5> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b6> .\n<https://example.org/bench/data#b6> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#ThinAndCrispyBase> .\n<https://example.org/bench/data#p5> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"500\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#p5> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"520\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MaxCountConstraintComponent on pizza:hasCalorificContentValue"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p5> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"520\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "pizza-slice/T4/006",
+      "family": "T4",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Keep every existing triple.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p6> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> .\n<https://example.org/bench/data#p6> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b7> .\n<https://example.org/bench/data#b7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Food> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:ClassConstraintComponent on pizza:hasBase"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#b7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#DeepPanBase> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition.",
+        "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
+        "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
+        "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "pizza-slice/T4/007",
+      "family": "T4",
+      "subject": "pizza-slice",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The value \"high\" is wrong and no correct value is known.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#p7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#Pizza> .\n<https://example.org/bench/data#p7> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasBase> <https://example.org/bench/data#b8> .\n<https://example.org/bench/data#b8> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.co-ode.org/ontologies/pizza/pizza.owl#DeepPanBase> .\n<https://example.org/bench/data#p7> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"high\" .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:DatatypeConstraintComponent on pizza:hasCalorificContentValue"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#p7> <http://www.co-ode.org/ontologies/pizza/pizza.owl#hasCalorificContentValue> \"high\" ."
+        ],
+        "add": []
       },
       "out_of_scope": {
         "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
