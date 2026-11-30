@@ -1,0 +1,71 @@
+(ns ofb.jsonld
+  "JSON-LD 1.1 reader and writer. Reading uses the vendored processor
+  (`json-ld-api.core/expand` + `json-ld-api.to-rdf/to-rdf`), the same path
+  the M-v1 compiler takes, with no remote context fetching (a remote
+  `@context` is refused by the processor). The writer emits a compacted-style
+  document: an inline prefix `@context`, one node object per subject in
+  `@graph`, singly-referenced blank nodes embedded, RDF lists as `@list`."
+  (:require [json-ld-api.core :as jsonld]
+            [json-ld-api.to-rdf :as to-rdf]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]))
+
+(defn parse
+  "JSON-LD text → statements. Malformed JSON is `:ofb.jsonld/syntax`; the
+  processor's own errors are reported under `:ofb.jsonld/processing`."
+  [text]
+  (let [doc (try (js->clj (js/JSON.parse text))
+                 (catch :default e
+                   (sf/refuse! :ofb.jsonld/syntax (str "Invalid JSON: " (.-message e)))))]
+    (try
+      (r/statements (to-rdf/to-rdf (jsonld/expand doc {:contexts {}})))
+      (catch :default e
+        (if (sf/error-code e)
+          (throw e)
+          (sf/refuse! :ofb.jsonld/processing (str "JSON-LD processing error: " (ex-message e))
+                      {:cause (pr-str (ex-data e))}))))))
+
+(def builtin-prefixes {"rdf" r/rdf "rdfs" r/rdfs "xsd" r/xsd "owl" r/owl "sh" r/sh})
+
+(defn write
+  "Statements → JSON-LD text."
+  ([qs] (write qs nil))
+  ([qs {:keys [prefixes]}]
+   (let [table (merge builtin-prefixes prefixes)
+         qs (r/canonical-statements qs)
+         idx (r/by-subject qs)
+         ref-count (frequencies (map :object qs))
+         once? (fn [n] (and (r/blank? n) (= 1 (get ref-count n 0))))
+         lists (into {} (keep (fn [n] (when (once? n) (when-let [l (r/read-list idx n)] [n l])))
+                              (distinct (map :object qs))))
+         list-cells (reduce into #{} (map (comp #(set (map :subject %)) :consumed val) lists))
+         c (fn [v] (or (r/short-iri table v) v))]
+     (letfn [(id-of [t] (if (r/blank? t) (str "_:" (:value t)) (c (:value t))))
+             (value [t]
+               (cond
+                 (r/iri? t) {"@id" (c (:value t))}
+                 (r/literal? t)
+                 (let [{:keys [value datatype language]} t]
+                   (cond
+                     language {"@value" value "@language" language}
+                     (= datatype r/xsd-string) value
+                     (and (= datatype r/xsd-integer) (re-matches #"-?(0|[1-9][0-9]{0,14})" value)) (js/parseInt value 10)
+                     (and (= datatype r/xsd-boolean) (#{"true" "false"} value)) (= value "true")
+                     :else {"@value" value "@type" (c datatype)}))
+                 (contains? lists t) {"@list" (mapv value (:items (lists t)))}
+                 (once? t) (node t false)
+                 :else {"@id" (id-of t)}))
+             (node [sub with-id?]
+               (let [qs* (get idx sub)
+                     types (filter #(and (= r/rdf-type (:value (:predicate %))) (r/iri? (:object %))) qs*)
+                     others (remove (set types) qs*)]
+                 (cond-> (sorted-map)
+                   with-id? (assoc "@id" (id-of sub))
+                   (seq types) (assoc "@type" (mapv #(c (:value (:object %))) types))
+                   true (into (for [[p g] (group-by #(:value (:predicate %)) others)]
+                                [(c p) (mapv #(value (:object %)) g)])))))]
+       (let [subjects (distinct (map :subject qs))
+             top (remove #(or (once? %) (contains? list-cells %)) subjects)
+             doc {"@context" (into (sorted-map) table)
+                  "@graph" (mapv #(node % true) top)}]
+         (str (js/JSON.stringify (clj->js doc) nil 2) "\n"))))))

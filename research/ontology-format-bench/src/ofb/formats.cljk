@@ -1,0 +1,113 @@
+(ns ofb.formats
+  "The converter interface and the Phase 1 registry.
+
+  A condition's converter is a map:
+
+    {:id      \"turtle\"                 ; condition id (conditions/<id>.json)
+     :scope   (fn [model] {:model m' :out-of-scope [..]})
+              ; the part of the canonical model the format can express;
+              ; :out-of-scope lists what it cannot (reported, never scored
+              ; as wrong: plan, 対象外率)
+     :write   (fn [model opts] text)     ; canonical → format
+     :read    (fn [text opts] model)}    ; format → canonical (fail closed)
+
+  `opts` carries `:prefixes` (subject namespace table). To add a format
+  (MITHRIL-2897), implement these three functions and `register` it; the
+  round-trip suite (test/ofb/roundtrip_test.cljk) runs every registered
+  converter over every gold subject."
+  (:require [ofb.sform :as sf]
+            [ofb.owl :as owl]
+            [ofb.model :as model]
+            [ofb.mv2 :as mv2]
+            [ofb.mv1 :as mv1]
+            [ofb.turtle :as ttl]
+            [ofb.ofn :as ofn]
+            [ofb.jsonld :as jsonld]
+            [ofb.datalog :as dl]))
+
+(defn- whole [m] {:model (model/normalize m) :out-of-scope []})
+
+(defn- ontology-part [m]
+  (let [n (model/normalize m)]
+    {:model (model/ontology-only n)
+     :out-of-scope (mapv (fn [l] {:kind :residual-quad :nquad l}) (model/residual-lines n))}))
+
+(def turtle
+  {:id "turtle"
+   :scope whole
+   :write (fn [m opts] (ttl/write (model/rdf-view m) opts))
+   :read (fn [text _] (model/from-rdf (ttl/parse text)))})
+
+(def json-ld
+  {:id "jsonld"
+   :scope whole
+   :write (fn [m opts] (jsonld/write (model/rdf-view m) opts))
+   :read (fn [text _] (model/from-rdf (jsonld/parse text)))})
+
+(def owl-functional
+  {:id "owl-functional"
+   :scope ontology-part
+   :write (fn [m opts] (ofn/write (model/normalize m) opts))
+   :read (fn [text _] (let [{:keys [iri axioms]} (ofn/parse text)]
+                        (model/from-rdf (owl/->rdf {:iri iri :axioms axioms}))))})
+
+(def datalog
+  {:id "datalog"
+   :scope (fn [m]
+            (let [n (model/normalize m)
+                  {:keys [in out]} (dl/scope (:axioms n))]
+              {:model (model/make (:iri n) in [])
+               :out-of-scope (into (mapv (fn [a] {:kind :axiom :axiom (sf/print-term a)}) out)
+                                   (map (fn [l] {:kind :residual-quad :nquad l}) (model/residual-lines n)))}))
+   :write (fn [m opts] (:text (dl/write (model/normalize m) opts)))
+   :read (fn [text _] (let [{:keys [iri axioms]} (dl/parse text)]
+                        (model/make iri axioms [])))})
+
+(def m-v1
+  {:id "m-v1"
+   :scope (fn [m]
+            (let [n (model/normalize m)
+                  reflexive? #(= 'ReflexiveObjectProperty (sf/head %))]
+              (if (and (:iri n) (re-matches #"https://mithril\.fund/.+" (:iri n)))
+                {:model (model/make (:iri n) (remove reflexive? (:axioms n)) (:residual n))
+                 :out-of-scope (mapv (fn [a] {:kind :axiom :axiom (sf/print-term a)}) (filter reflexive? (:axioms n)))}
+                {:model (model/make nil [] [])
+                 :out-of-scope [{:kind :ontology-iri :detail "M-v1 needs a mithril.fund ontology IRI"}]})))
+   :write (fn [m _] (mv1/write m))
+   :read (fn [text _] (mv1/read-model text))})
+
+(def m-v2c
+  {:id "m-v2c"
+   :scope whole
+   :write (fn [m _] (mv2/write-document m {:sugar? false}))
+   :read (fn [text opts] (mv2/read-document text {:sugar? false :strict? (:strict? opts)}))})
+
+(def m-v2s
+  {:id "m-v2s"
+   :scope whole
+   :write (fn [m opts] (mv2/write-document m {:sugar? true :prefixes (:prefixes opts)}))
+   :read (fn [text opts] (mv2/read-document text {:sugar? true :prefixes (:prefixes opts)}))})
+
+(def registry
+  (atom (into {} (map (juxt :id identity)) [turtle owl-functional json-ld datalog m-v1 m-v2c m-v2s])))
+
+(def phase-1-ids ["turtle" "owl-functional" "jsonld" "datalog" "m-v1" "m-v2c" "m-v2s"])
+
+(defn register [converter] (swap! registry assoc (:id converter) converter))
+(defn converter [id] (or (get @registry id) (sf/refuse! :ofb.formats/unknown-condition (str "No converter " id) {})))
+
+(defn roundtrip
+  "canonical → format → canonical for `id`. Returns
+  `{:ok? … :text … :expected model :actual model :diff … :out-of-scope […]}`."
+  [id m opts]
+  (let [{:keys [scope write read]} (converter id)
+        {expected :model out :out-of-scope} (scope m)
+        text (write expected opts)
+        actual (read text opts)]
+    {:ok? (and (model/same? expected actual)
+               (= (:axioms (model/normalize expected)) (:axioms (model/normalize actual))))
+     :text text
+     :expected expected
+     :actual actual
+     :diff (model/diff expected actual)
+     :out-of-scope out}))

@@ -1,0 +1,215 @@
+(ns ofb.mv1
+  "M-v1: the current data-profile `.mith` ontology form, e.g.
+  ontology/jev-decision-v2.mith.
+
+  Reading never re-implements M-v1: the text goes through the repository's
+  own `mithril.compiler/compile-ontology-text` (form reader → JSON-LD →
+  pinned context) and `ontology-quads` (JSON-LD → RDF), unchanged. That path
+  puts the `:graph` nodes in the named graph `<O>` (the ontology IRI) and the
+  header (`<O> a owl:Ontology ; mith:profile …`) in the default graph. The
+  bench reads the M-v1 meaning as: the union of the default graph and `<O>`,
+  minus the three `mith:profile` triples the compiler requires on every
+  ontology (README, M-v1 notes). Any other named graph is refused.
+
+  The writer prints idiomatic tagged forms (`owl/class`, `shacl/node-shape`,
+  `owl/restriction`, …) with the keyword fields the form reader knows, and
+  falls back to `(rdf/description \"s\" (rdf/property \"p\" …))` for
+  predicates that have no keyword (rdfs:label, owl:minCardinality, …).
+  Inexpressible in M-v1 (`:ofb.mv1/inexpressible`): an ontology without an
+  IRI or with a non-mithril.fund IRI, and owl:ReflexiveProperty (the form
+  reader refuses it as outside OWL 2 RL)."
+  (:require [clojure.string :as str]
+            [mithril.compiler :as compiler]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.model :as model]))
+
+(def profiles
+  ["https://www.w3.org/TR/rdf11-concepts/"
+   "https://www.w3.org/TR/owl2-profiles/#OWL_2_RL"
+   "https://www.w3.org/TR/shacl/"])
+
+(def mith-profile "https://mithril.fund/ns/v1#profile")
+
+(defn read-quads
+  "M-v1 text → the dataset the bench reads as its meaning."
+  [text]
+  (let [artifact (try (compiler/compile-ontology-text "bench.mith" text)
+                      (catch :default e
+                        (if (sf/error-code e) (throw e)
+                            (sf/refuse! :ofb.mv1/compile-error (str "M-v1 compile error: " (ex-message e))))))
+        o (get-in artifact [:rdf-dataset "@id"])
+        qs (r/statements (compiler/ontology-quads artifact))]
+    (->> qs
+         (map (fn [q]
+                (let [g (:graph q)]
+                  (cond
+                    (nil? g) q
+                    (= o (:value g)) (assoc q :graph nil)
+                    :else (sf/refuse! :ofb.mv1/unexpected-graph "M-v1 produced an unexpected named graph"
+                                      {:graph (:value g)})))))
+         (remove #(and (= mith-profile (:value (:predicate %))) (= o (:value (:subject %)))))
+         r/statements)))
+
+(defn read-model [text] (model/from-rdf (read-quads text)))
+
+;; ── writer ───────────────────────────────────────────────────────────────────
+
+(defn- o [l] (str r/owl l))
+(defn- s [l] (str r/sh l))
+(defn- rs [l] (str r/rdfs l))
+
+(def tags
+  "Type IRI → tag, in priority order."
+  [[(o "Class") 'owl/class] [(o "ObjectProperty") 'owl/object-property]
+   [(o "DatatypeProperty") 'owl/datatype-property] [(o "Restriction") 'owl/restriction]
+   [(o "AllDisjointClasses") 'owl/all-disjoint-classes] [(o "NamedIndividual") 'owl/named-individual]
+   [(s "NodeShape") 'shacl/node-shape] [(s "PropertyShape") 'shacl/property-shape]])
+
+(def keys-table
+  "Predicate IRI → [field keyword, coercion, container] mirroring the pinned
+  context (mithril.compiler/context-document) and the form key table."
+  (let [id :id nni (str r/xsd "nonNegativeInteger")]
+    {(rs "subClassOf") [:rdfs/sub-class-of id nil] (rs "subPropertyOf") [:rdfs/sub-property-of id nil]
+     (rs "domain") [:rdfs/domain id nil] (rs "range") [:rdfs/range id nil]
+     (o "equivalentClass") [:owl/equivalent-class id nil] (o "inverseOf") [:owl/inverse-of id nil]
+     (o "disjointWith") [:owl/disjoint-with id nil] (o "members") [:owl/members id :list]
+     (o "propertyChainAxiom") [:owl/property-chain-axiom id :list] (o "hasKey") [:owl/has-key id :list]
+     (o "intersectionOf") [:owl/intersection-of id :list] (o "unionOf") [:owl/union-of id :list]
+     (o "complementOf") [:owl/complement-of id nil] (o "oneOf") [:owl/one-of id :list]
+     (o "onProperty") [:owl/on-property id nil] (o "someValuesFrom") [:owl/some-values-from id nil]
+     (o "allValuesFrom") [:owl/all-values-from id nil] (o "hasValue") [:owl/has-value id nil]
+     (o "maxCardinality") [:owl/max-cardinality nni nil]
+     (o "maxQualifiedCardinality") [:owl/max-qualified-cardinality nni nil]
+     (o "onClass") [:owl/on-class id nil] (o "sameAs") [:owl/same-as id nil]
+     (o "differentFrom") [:owl/different-from id nil]
+     (o "propertyDisjointWith") [:owl/property-disjoint-with id nil]
+     (o "equivalentProperty") [:owl/equivalent-property id nil]
+     (s "targetClass") [:sh/target-class id nil] (s "property") [:sh/property nil :set]
+     (s "path") [:sh/path id nil] (s "minCount") [:sh/min-count r/xsd-integer nil]
+     (s "maxCount") [:sh/max-count r/xsd-integer nil] (s "class") [:sh/class id nil]
+     (s "datatype") [:sh/datatype id nil]
+     (s "targetNode") [:sh/target-node id nil] (s "targetSubjectsOf") [:sh/target-subjects-of id nil]
+     (s "targetObjectsOf") [:sh/target-objects-of id nil] (s "deactivated") [:sh/deactivated nil nil]
+     (s "severity") [:sh/severity id nil] (s "message") [:sh/message nil nil] (s "name") [:sh/name nil nil]
+     (s "description") [:sh/description nil nil] (s "nodeKind") [:sh/node-kind id nil]
+     (s "minExclusive") [:sh/min-exclusive nil nil] (s "minInclusive") [:sh/min-inclusive nil nil]
+     (s "maxExclusive") [:sh/max-exclusive nil nil] (s "maxInclusive") [:sh/max-inclusive nil nil]
+     (s "minLength") [:sh/min-length r/xsd-integer nil] (s "maxLength") [:sh/max-length r/xsd-integer nil]
+     (s "pattern") [:sh/pattern nil nil] (s "flags") [:sh/flags nil nil]
+     (s "languageIn") [:sh/language-in nil :list] (s "uniqueLang") [:sh/unique-lang nil nil]
+     (s "equals") [:sh/equals id nil] (s "disjoint") [:sh/disjoint id nil]
+     (s "lessThan") [:sh/less-than id nil] (s "lessThanOrEquals") [:sh/less-than-or-equals id nil]
+     (s "not") [:sh/not id nil] (s "and") [:sh/and id :list] (s "or") [:sh/or id :list]
+     (s "xone") [:sh/xone id :list] (s "node") [:sh/node id nil]
+     (s "qualifiedValueShape") [:sh/qualified-value-shape id nil]
+     (s "qualifiedMinCount") [:sh/qualified-min-count r/xsd-integer nil]
+     (s "qualifiedMaxCount") [:sh/qualified-max-count r/xsd-integer nil]
+     (s "qualifiedValueShapesDisjoint") [:sh/qualified-value-shapes-disjoint nil nil]
+     (s "closed") [:sh/closed nil nil] (s "ignoredProperties") [:sh/ignored-properties id :list]
+     (s "hasValue") [:sh/has-value id nil] (s "in") [:sh/in id :list]}))
+
+(defn- inexpressible! [detail] (sf/refuse! :ofb.mv1/inexpressible detail {}))
+
+(defn- pstr [x] (sf/print-term x))
+
+(defn write
+  "Model → M-v1 text."
+  [m]
+  (let [m (model/normalize m)
+        oiri (:iri m)
+        _ (when-not (and oiri (re-matches #"https://mithril\.fund/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+" oiri))
+            (inexpressible! "M-v1 ontologies need a mithril.fund HTTPS ontology IRI"))
+        qs (->> (r/canonical-statements (model/rdf-view m))
+                (remove #(and (= oiri (:value (:subject %))) (= r/rdf-type (:value (:predicate %)))
+                              (= (o "Ontology") (:value (:object %))))))
+        _ (when (some #(and (= r/rdf-type (:value (:predicate %))) (= (o "ReflexiveProperty") (:value (:object %)))) qs)
+            (inexpressible! "owl:ReflexiveProperty is refused by the M-v1 form reader (outside OWL 2 RL)"))
+        idx (r/by-subject qs)
+        ref-count (frequencies (map :object qs))
+        once? (fn [n] (and (r/blank? n) (= 1 (get ref-count n 0))))
+        lists (into {} (keep (fn [q]
+                               (let [[_ _ cont] (get keys-table (:value (:predicate q)))]
+                                 (when (and (= :list cont) (once? (:object q)))
+                                   (when-let [l (r/read-list idx (:object q))] [(:object q) l]))))
+                             qs))
+        list-cells (reduce into #{} (map (comp #(set (map :subject %)) :consumed val) lists))
+        ;; a triple is written as a keyword field unless its key is an @list
+        ;; container and its object is not a list this writer prints as a vector
+        kw-triple? (fn [q] (when-let [[_ _ cont] (get keys-table (:value (:predicate q)))]
+                             (or (not= :list cont) (contains? lists (:object q)))))
+        typed-iri? (fn [q] (and (= r/rdf-type (:value (:predicate q))) (r/iri? (:object q))))
+        ;; a blank node is inlined iff referenced once, by a keyword field, and
+        ;; every one of its triples has a keyword field (or a tag type)
+        keyword-able? (fn [node] (every? #(or (kw-triple? %) (typed-iri? %)) (get idx node)))
+        referenced-by-key? (fn [node] (some #(and (= node (:object %)) (kw-triple? %)) qs))
+        inline? (fn [node] (and (once? node) (not (contains? lists node)) (referenced-by-key? node)
+                                (keyword-able? node)))
+        id-of (fn [t] (if (r/blank? t) (str "_:" (:value t)) (:value t)))]
+    (letfn [(literal-form [{:keys [value datatype language]}]
+              (cond
+                language (str "(rdf/literal " (pstr value) " :language " (pstr language) ")")
+                (= datatype r/xsd-string) (str "(rdf/literal " (pstr value) ")")
+                :else (str "(rdf/literal " (pstr value) " :datatype " (pstr datatype) ")")))
+            (value-form [t coercion]
+              (cond
+                (r/iri? t) (if (= :id coercion) (pstr (:value t)) (str "(rdf/node :id " (pstr (:value t)) ")"))
+                (r/literal? t)
+                (let [{:keys [value datatype language]} t
+                      canon-int? (re-matches #"-?(0|[1-9][0-9]{0,14})" value)]
+                  (cond
+                    language (literal-form t)
+                    (= :id coercion) (literal-form t)
+                    (and (string? coercion) (= coercion datatype) canon-int?) value
+                    (string? coercion) (literal-form t)
+                    (= datatype r/xsd-string) (pstr value)
+                    (and (= datatype r/xsd-integer) canon-int?) value
+                    (and (= datatype r/xsd-boolean) (#{"true" "false"} value)) value
+                    :else (literal-form t)))
+                (contains? lists t) (str "[" (str/join " " (map #(value-form % coercion) (:items (lists t)))) "]")
+                (inline? t) (node-form t false)
+                :else (if (= :id coercion) (pstr (id-of t)) (str "(rdf/node :id " (pstr (id-of t)) ")"))))
+            (node-form [node with-id?]
+              (let [qs* (get idx node)
+                    types (set (keep #(when (typed-iri? %) (:value (:object %))) qs*))
+                    [tag-type tag] (or (first (filter #(contains? types (first %)) tags)) [nil 'rdf/node])
+                    extra-types (sort (disj types tag-type))
+                    fields (->> qs*
+                                (filter kw-triple?)
+                                (group-by #(:value (:predicate %)))
+                                (sort-by (comp str first keys-table key)))]
+                (str "(" tag
+                     (when with-id? (str " :id " (pstr (id-of node))))
+                     (when (seq extra-types) (str " :rdf/type [" (str/join " " (map pstr extra-types)) "]"))
+                     (str/join ""
+                               (for [[p group] fields]
+                                 (let [[kw coercion cont] (keys-table p)
+                                       vals (map #(value-form (:object %) coercion) group)]
+                                   (str " " (pstr {:k :kw :ns (namespace kw) :name (name kw)}) " "
+                                        (if (or (= :set cont) (> (count vals) 1))
+                                          (str "[" (str/join " " vals) "]")
+                                          (first vals))))))
+                     ")")))
+            (description [node]
+              (let [rest-qs (remove #(or (kw-triple? %) (typed-iri? %)) (get idx node))]
+                (when (seq rest-qs)
+                  (str "(rdf/description " (pstr (id-of node))
+                       (str/join ""
+                                 (for [[p group] (group-by #(:value (:predicate %)) rest-qs)]
+                                   (str " (rdf/property " (pstr p) " "
+                                        (str/join " " (map (fn [q] (let [t (:object q)]
+                                                                     (if (r/literal? t) (literal-form t)
+                                                                         (str "(rdf/iri " (pstr (id-of t)) ")"))))
+                                                           group))
+                                        ")")))
+                       ")"))))]
+      (let [subjects (distinct (map :subject qs))
+            top (remove #(or (inline? %) (contains? list-cells %)) subjects)
+            entries (mapcat (fn [n]
+                              (let [has-node? (some #(or (kw-triple? %) (typed-iri? %)) (get idx n))]
+                                (remove nil? [(when has-node? (node-form n true)) (description n)])))
+                            top)]
+        (when (empty? entries) (inexpressible! "An M-v1 ontology graph must contain at least one node"))
+        (str "(mithril/ontology\n  :id " (pstr oiri)
+             "\n  :profile\n  [" (str/join "\n   " (map pstr profiles)) "]"
+             "\n  :graph\n  [" (str/join "\n   " entries) "])\n")))))
