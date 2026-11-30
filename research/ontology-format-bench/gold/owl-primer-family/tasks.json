@@ -1,0 +1,609 @@
+{
+  "subject": "owl-primer-family",
+  "schema": "../../schemas/task.schema.json",
+  "tasks": [
+    {
+      "id": "owl-primer-family/T1/001",
+      "family": "T1",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Declare the class fam:Person. Declare the class fam:Woman. Declare the class fam:Man. Every fam:Woman is a fam:Person. Every fam:Man is a fam:Person. The classes fam:Man and fam:Woman are pairwise disjoint.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.com/owl/families/Person\")))",
+          "(Declaration (Class (iri \"http://example.com/owl/families/Woman\")))",
+          "(Declaration (Class (iri \"http://example.com/owl/families/Man\")))",
+          "(SubClassOf (Class (iri \"http://example.com/owl/families/Woman\")) (Class (iri \"http://example.com/owl/families/Person\")))",
+          "(SubClassOf (Class (iri \"http://example.com/owl/families/Man\")) (Class (iri \"http://example.com/owl/families/Person\")))",
+          "(DisjointClasses (Class (iri \"http://example.com/owl/families/Man\")) (Class (iri \"http://example.com/owl/families/Woman\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T1/002",
+      "family": "T1",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Declare the object property fam:hasChild. Declare the object property fam:hasParent. Declare the object property fam:hasFather. fam:hasParent and fam:hasChild are inverse properties. fam:hasFather is a subproperty of fam:hasParent. fam:hasFather is functional.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"http://example.com/owl/families/hasChild\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.com/owl/families/hasParent\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.com/owl/families/hasFather\")))",
+          "(InverseObjectProperties (ObjectProperty (iri \"http://example.com/owl/families/hasParent\")) (ObjectProperty (iri \"http://example.com/owl/families/hasChild\")))",
+          "(SubObjectPropertyOf (ObjectProperty (iri \"http://example.com/owl/families/hasFather\")) (ObjectProperty (iri \"http://example.com/owl/families/hasParent\")))",
+          "(FunctionalObjectProperty (ObjectProperty (iri \"http://example.com/owl/families/hasFather\")))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: FunctionalObjectProperty."
+      }
+    },
+    {
+      "id": "owl-primer-family/T1/003",
+      "family": "T1",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Declare the class fam:Parent. Declare the class fam:Person. Declare the object property fam:hasChild. fam:Parent is equivalent to something with at least one fam:hasChild value that is fam:Person.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.com/owl/families/Parent\")))",
+          "(Declaration (Class (iri \"http://example.com/owl/families/Person\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.com/owl/families/hasChild\")))",
+          "(EquivalentClasses (Class (iri \"http://example.com/owl/families/Parent\")) (ObjectSomeValuesFrom (ObjectProperty (iri \"http://example.com/owl/families/hasChild\")) (Class (iri \"http://example.com/owl/families/Person\"))))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: SubClassOf."
+      }
+    },
+    {
+      "id": "owl-primer-family/T1/004",
+      "family": "T1",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Declare the class fam:Mother. Declare the class fam:Woman. Declare the class fam:Parent. fam:Mother is equivalent to something that is fam:Woman and fam:Parent.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.com/owl/families/Mother\")))",
+          "(Declaration (Class (iri \"http://example.com/owl/families/Woman\")))",
+          "(Declaration (Class (iri \"http://example.com/owl/families/Parent\")))",
+          "(EquivalentClasses (Class (iri \"http://example.com/owl/families/Mother\")) (ObjectIntersectionOf (Class (iri \"http://example.com/owl/families/Woman\")) (Class (iri \"http://example.com/owl/families/Parent\"))))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T1/005",
+      "family": "T1",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Declare the object property fam:hasParent. Declare the object property fam:hasAncestor. fam:hasParent is a subproperty of fam:hasAncestor. fam:hasAncestor is transitive.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"http://example.com/owl/families/hasParent\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.com/owl/families/hasAncestor\")))",
+          "(SubObjectPropertyOf (ObjectProperty (iri \"http://example.com/owl/families/hasParent\")) (ObjectProperty (iri \"http://example.com/owl/families/hasAncestor\")))",
+          "(TransitiveObjectProperty (ObjectProperty (iri \"http://example.com/owl/families/hasAncestor\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T1/006",
+      "family": "T1",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Declare the object property fam:hasParent. Declare the object property fam:hasGrandparent. Following fam:hasParent and then fam:hasParent implies fam:hasGrandparent.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"http://example.com/owl/families/hasParent\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.com/owl/families/hasGrandparent\")))",
+          "(SubObjectPropertyOf (ObjectPropertyChain (ObjectProperty (iri \"http://example.com/owl/families/hasParent\")) (ObjectProperty (iri \"http://example.com/owl/families/hasParent\"))) (ObjectProperty (iri \"http://example.com/owl/families/hasGrandparent\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T1/007",
+      "family": "T1",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Declare the class fam:ChildlessPerson. Declare the class fam:Person. Declare the class fam:Parent. fam:ChildlessPerson is equivalent to something that is fam:Person and something that is not fam:Parent.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"http://example.com/owl/families/ChildlessPerson\")))",
+          "(Declaration (Class (iri \"http://example.com/owl/families/Person\")))",
+          "(Declaration (Class (iri \"http://example.com/owl/families/Parent\")))",
+          "(EquivalentClasses (Class (iri \"http://example.com/owl/families/ChildlessPerson\")) (ObjectIntersectionOf (Class (iri \"http://example.com/owl/families/Person\")) (ObjectComplementOf (Class (iri \"http://example.com/owl/families/Parent\")))))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: SubClassOf."
+      }
+    },
+    {
+      "id": "owl-primer-family/T1/008",
+      "family": "T1",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Declare the individual fam:John. Declare the individual fam:Mary. Declare the class fam:Father. Declare the object property fam:hasWife. Declare the data property fam:hasAge. fam:John is a fam:Father. fam:John has fam:hasWife value fam:Mary. fam:John has fam:hasAge value \"51\"^^xsd:integer.",
+      "expected": {
+        "axioms": [
+          "(Declaration (NamedIndividual (iri \"http://example.com/owl/families/John\")))",
+          "(Declaration (NamedIndividual (iri \"http://example.com/owl/families/Mary\")))",
+          "(Declaration (Class (iri \"http://example.com/owl/families/Father\")))",
+          "(Declaration (ObjectProperty (iri \"http://example.com/owl/families/hasWife\")))",
+          "(Declaration (DataProperty (iri \"http://example.com/owl/families/hasAge\")))",
+          "(ClassAssertion (Class (iri \"http://example.com/owl/families/Father\")) (NamedIndividual (iri \"http://example.com/owl/families/John\")))",
+          "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.com/owl/families/hasWife\")) (NamedIndividual (iri \"http://example.com/owl/families/John\")) (NamedIndividual (iri \"http://example.com/owl/families/Mary\")))",
+          "(DataPropertyAssertion (DataProperty (iri \"http://example.com/owl/families/hasAge\")) (NamedIndividual (iri \"http://example.com/owl/families/John\")) (lit \"51\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T2/001",
+      "family": "T2",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Declare the class fam:Grandmother. Add the axiom: Every fam:Grandmother is something that is fam:Woman and fam:Parent.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (Class (iri \"http://example.com/owl/families/Grandmother\")))",
+          "(SubClassOf (Class (iri \"http://example.com/owl/families/Grandmother\")) (ObjectIntersectionOf (Class (iri \"http://example.com/owl/families/Woman\")) (Class (iri \"http://example.com/owl/families/Parent\"))))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T2/002",
+      "family": "T2",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Remove the axiom: fam:hasFather is functional.",
+      "expected": {
+        "remove": [
+          "(FunctionalObjectProperty (ObjectProperty (iri \"http://example.com/owl/families/hasFather\")))"
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: FunctionalObjectProperty."
+      }
+    },
+    {
+      "id": "owl-primer-family/T2/003",
+      "family": "T2",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Remove the axiom: The range of fam:hasWife is fam:Woman. Add the axiom: The range of fam:hasWife is fam:Person.",
+      "expected": {
+        "remove": [
+          "(ObjectPropertyRange (ObjectProperty (iri \"http://example.com/owl/families/hasWife\")) (Class (iri \"http://example.com/owl/families/Woman\")))"
+        ],
+        "add": [
+          "(ObjectPropertyRange (ObjectProperty (iri \"http://example.com/owl/families/hasWife\")) (Class (iri \"http://example.com/owl/families/Person\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T2/004",
+      "family": "T2",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Declare the object property fam:hasHusband. Add the axiom: fam:hasHusband and fam:hasWife are inverse properties.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (ObjectProperty (iri \"http://example.com/owl/families/hasHusband\")))",
+          "(InverseObjectProperties (ObjectProperty (iri \"http://example.com/owl/families/hasHusband\")) (ObjectProperty (iri \"http://example.com/owl/families/hasWife\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T2/005",
+      "family": "T2",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Remove the axiom: fam:Bill and fam:John are different individuals.",
+      "expected": {
+        "remove": [
+          "(DifferentIndividuals (NamedIndividual (iri \"http://example.com/owl/families/Bill\")) (NamedIndividual (iri \"http://example.com/owl/families/John\")))"
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: DifferentIndividuals."
+      }
+    },
+    {
+      "id": "owl-primer-family/T2/006",
+      "family": "T2",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Add the axiom: fam:Susan is a fam:Woman.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(ClassAssertion (Class (iri \"http://example.com/owl/families/Woman\")) (NamedIndividual (iri \"http://example.com/owl/families/Susan\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T2/007",
+      "family": "T2",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Remove the axiom: fam:John has fam:hasAge value \"51\"^^xsd:integer. Add the axiom: fam:John has fam:hasAge value \"52\"^^xsd:integer.",
+      "expected": {
+        "remove": [
+          "(DataPropertyAssertion (DataProperty (iri \"http://example.com/owl/families/hasAge\")) (NamedIndividual (iri \"http://example.com/owl/families/John\")) (lit \"51\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"
+        ],
+        "add": [
+          "(DataPropertyAssertion (DataProperty (iri \"http://example.com/owl/families/hasAge\")) (NamedIndividual (iri \"http://example.com/owl/families/John\")) (lit \"52\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T3/001",
+      "family": "T3",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Does the ontology entail the following axiom? fam:Meg has fam:hasGrandparent value fam:Mary.",
+      "input": {
+        "query": "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.com/owl/families/hasGrandparent\")) (NamedIndividual (iri \"http://example.com/owl/families/Meg\")) (NamedIndividual (iri \"http://example.com/owl/families/Mary\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T3/002",
+      "family": "T3",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Does the ontology entail the following axiom? fam:Mary is a fam:Mother.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.com/owl/families/Mother\")) (NamedIndividual (iri \"http://example.com/owl/families/Mary\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T3/003",
+      "family": "T3",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Does the ontology entail the following axiom? fam:Mary has fam:hasSpouse value fam:John.",
+      "input": {
+        "query": "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.com/owl/families/hasSpouse\")) (NamedIndividual (iri \"http://example.com/owl/families/Mary\")) (NamedIndividual (iri \"http://example.com/owl/families/John\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T3/004",
+      "family": "T3",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Does the ontology entail the following axiom? fam:John has fam:hasAncestor value fam:Jim.",
+      "input": {
+        "query": "(ObjectPropertyAssertion (ObjectProperty (iri \"http://example.com/owl/families/hasAncestor\")) (NamedIndividual (iri \"http://example.com/owl/families/John\")) (NamedIndividual (iri \"http://example.com/owl/families/Jim\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T3/005",
+      "family": "T3",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Does the ontology entail the following axiom? fam:Jack is a fam:Parent.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.com/owl/families/Parent\")) (NamedIndividual (iri \"http://example.com/owl/families/Jack\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T3/006",
+      "family": "T3",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. Does the ontology entail the following axiom? fam:Jack is a fam:ChildlessPerson.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.com/owl/families/ChildlessPerson\")) (NamedIndividual (iri \"http://example.com/owl/families/Jack\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "hermit (OWL 2 DL); owl2-rl disagrees (RL is incomplete here)"
+      },
+      "out_of_scope": {
+        "datalog": "The answer depends on axioms outside the DLP fragment."
+      }
+    },
+    {
+      "id": "owl-primer-family/T3/007",
+      "family": "T3",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix fam: is http://example.com/owl/families/. The ontology below includes these assertions: fam:Susan is a fam:Person. Does the ontology entail the following axiom? fam:Mary is a fam:Mother.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"http://example.com/owl/families/Mother\")) (NamedIndividual (iri \"http://example.com/owl/families/Mary\")))",
+        "assertions": [
+          "(ClassAssertion (Class (iri \"http://example.com/owl/families/Person\")) (NamedIndividual (iri \"http://example.com/owl/families/Susan\")))"
+        ]
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "owl-primer-family/T4/001",
+      "family": "T4",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The person is 40 years old.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#a1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#a1> <http://example.com/owl/families/hasAge> \"forty\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:DatatypeConstraintComponent on fam:hasAge"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#a1> <http://example.com/owl/families/hasAge> \"forty\" ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#a1> <http://example.com/owl/families/hasAge> \"40\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "owl-primer-family/T4/002",
+      "family": "T4",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The person is 30 years old.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#a2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#a2> <http://example.com/owl/families/hasAge> \"30\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#a2> <http://example.com/owl/families/hasAge> \"31\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MaxCountConstraintComponent on fam:hasAge"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#a2> <http://example.com/owl/families/hasAge> \"31\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "owl-primer-family/T4/003",
+      "family": "T4",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The father of d:a3 is d:f2.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#a3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#a3> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f1> .\n<https://example.org/bench/data#f1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Woman> .\n<https://example.org/bench/data#f2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Man> .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:ClassConstraintComponent on fam:hasFather"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#a3> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f1> ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#a3> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f2> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "owl-primer-family/T4/004",
+      "family": "T4",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. d:f3 is the father of d:a4.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#a4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#a4> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f3> .\n<https://example.org/bench/data#f3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:ClassConstraintComponent on fam:hasFather"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#f3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Man> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "owl-primer-family/T4/005",
+      "family": "T4",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. d:c1 is the child of d:m1.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#m1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Mother> .\n<https://example.org/bench/data#c1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MinCountConstraintComponent on fam:hasChild"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#m1> <http://example.com/owl/families/hasChild> <https://example.org/bench/data#c1> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "owl-primer-family/T4/006",
+      "family": "T4",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#m2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Mother> .\n<https://example.org/bench/data#m2> <http://example.com/owl/families/hasChild> <https://example.org/bench/data#c2> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:ClassConstraintComponent on fam:hasChild"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#c2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "owl-primer-family/T4/007",
+      "family": "T4",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The father of d:a5 is d:f4.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#a5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#a5> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f4> .\n<https://example.org/bench/data#a5> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f5> .\n<https://example.org/bench/data#f4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Man> .\n<https://example.org/bench/data#f5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Man> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MaxCountConstraintComponent on fam:hasFather"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#a5> <http://example.com/owl/families/hasFather> <https://example.org/bench/data#f5> ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "owl-primer-family/T4/008",
+      "family": "T4",
+      "subject": "owl-primer-family",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The mother is 50 years old.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#m3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Mother> .\n<https://example.org/bench/data#m3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Person> .\n<https://example.org/bench/data#m3> <http://example.com/owl/families/hasChild> <https://example.org/bench/data#c3> .\n<https://example.org/bench/data#c3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.com/owl/families/Man> .\n<https://example.org/bench/data#m3> <http://example.com/owl/families/hasAge> \"50\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:DatatypeConstraintComponent on fam:hasAge"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#m3> <http://example.com/owl/families/hasAge> \"50\" ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#m3> <http://example.com/owl/families/hasAge> \"50\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    }
+  ]
+}

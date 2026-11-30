@@ -1,0 +1,427 @@
+{
+  "subject": "state-graph-v1",
+  "schema": "../../schemas/task.schema.json",
+  "tasks": [
+    {
+      "id": "state-graph-v1/T1/001",
+      "family": "T1",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Declare the class sg:StateNode. Declare the class sg:MapNode. Declare the class sg:RootState. Every sg:MapNode is a sg:StateNode. Every sg:RootState is a sg:MapNode.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))",
+          "(Declaration (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapNode\")))",
+          "(Declaration (Class (iri \"https://mithril.fund/ns/state-graph/v1#RootState\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#RootState\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapNode\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T1/002",
+      "family": "T1",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Declare the class sg:ListNode. Declare the class sg:SetNode. Every sg:ListNode is a sg:StateNode. Every sg:SetNode is a sg:StateNode. The classes sg:SetNode and sg:ListNode are pairwise disjoint.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"https://mithril.fund/ns/state-graph/v1#ListNode\")))",
+          "(Declaration (Class (iri \"https://mithril.fund/ns/state-graph/v1#SetNode\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#ListNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#SetNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))",
+          "(DisjointClasses (Class (iri \"https://mithril.fund/ns/state-graph/v1#SetNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#ListNode\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T1/003",
+      "family": "T1",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Declare the object property sg:entry. The domain of sg:entry is sg:MapNode. The range of sg:entry is sg:MapEntry.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#entry\")))",
+          "(ObjectPropertyDomain (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#entry\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapNode\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#entry\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapEntry\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T1/004",
+      "family": "T1",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Declare the object property sg:key. Declare the object property sg:value. The domain of sg:key is sg:MapEntry. The range of sg:key is sg:StateNode. sg:key is functional. The range of sg:value is sg:StateNode.",
+      "expected": {
+        "axioms": [
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#key\")))",
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#value\")))",
+          "(ObjectPropertyDomain (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#key\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapEntry\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#key\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))",
+          "(FunctionalObjectProperty (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#key\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#value\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: FunctionalObjectProperty."
+      }
+    },
+    {
+      "id": "state-graph-v1/T1/005",
+      "family": "T1",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Declare the data property sg:index. The range of sg:index is the datatype xsd:integer. sg:index is functional.",
+      "expected": {
+        "axioms": [
+          "(Declaration (DataProperty (iri \"https://mithril.fund/ns/state-graph/v1#index\")))",
+          "(DataPropertyRange (DataProperty (iri \"https://mithril.fund/ns/state-graph/v1#index\")) (Datatype (iri \"http://www.w3.org/2001/XMLSchema#integer\")))",
+          "(FunctionalDataProperty (DataProperty (iri \"https://mithril.fund/ns/state-graph/v1#index\")))"
+        ]
+      },
+      "out_of_scope": {
+        "datalog": "Outside the one-clause DLP fragment: FunctionalDataProperty, DataPropertyRange."
+      }
+    },
+    {
+      "id": "state-graph-v1/T1/006",
+      "family": "T1",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Declare the class sg:ScalarNode. Every sg:StringNode is a sg:ScalarNode. Every sg:IntegerNode is a sg:ScalarNode. Every sg:BooleanNode is a sg:ScalarNode. The classes sg:StringNode, sg:BooleanNode and sg:IntegerNode are pairwise disjoint.",
+      "expected": {
+        "axioms": [
+          "(Declaration (Class (iri \"https://mithril.fund/ns/state-graph/v1#ScalarNode\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#StringNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#ScalarNode\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#IntegerNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#ScalarNode\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#BooleanNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#ScalarNode\")))",
+          "(DisjointClasses (Class (iri \"https://mithril.fund/ns/state-graph/v1#StringNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#BooleanNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#IntegerNode\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T2/001",
+      "family": "T2",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Declare the class sg:ScalarNode. Add the axiom: Every sg:ScalarNode is a sg:StateNode.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (Class (iri \"https://mithril.fund/ns/state-graph/v1#ScalarNode\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#ScalarNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T2/002",
+      "family": "T2",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Remove the axiom: Every sg:RootState is a sg:MapNode. Add the axiom: Every sg:RootState is a sg:StateNode.",
+      "expected": {
+        "remove": [
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#RootState\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapNode\")))"
+        ],
+        "add": [
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#RootState\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T2/003",
+      "family": "T2",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Add the axiom: The classes sg:MapNode and sg:ListNode are pairwise disjoint.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(DisjointClasses (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#ListNode\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T2/004",
+      "family": "T2",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Remove the declaration of the class sg:NullNode. Remove the axiom: Every sg:NullNode is a sg:StateNode.",
+      "expected": {
+        "remove": [
+          "(Declaration (Class (iri \"https://mithril.fund/ns/state-graph/v1#NullNode\")))",
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#NullNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))"
+        ],
+        "add": []
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T2/005",
+      "family": "T2",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Declare the object property sg:item. Add the axiom: The range of sg:item is sg:ListItem.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#item\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/ns/state-graph/v1#item\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#ListItem\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T2/006",
+      "family": "T2",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Add the axiom: sg:ListItem is equivalent to sg:MapEntry.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(EquivalentClasses (Class (iri \"https://mithril.fund/ns/state-graph/v1#ListItem\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapEntry\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T3/001",
+      "family": "T3",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Does the ontology entail the following axiom? Every sg:RootState is a sg:StateNode.",
+      "input": {
+        "query": "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#RootState\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))"
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T3/002",
+      "family": "T3",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Does the ontology entail the following axiom? Every sg:MapNode is a sg:RootState.",
+      "input": {
+        "query": "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapNode\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#RootState\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T3/003",
+      "family": "T3",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. The ontology below includes these assertions: d:root is a sg:RootState. Does the ontology entail the following axiom? d:root is a sg:StateNode.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")) (NamedIndividual (iri \"https://example.org/bench/data#root\")))",
+        "assertions": [
+          "(ClassAssertion (Class (iri \"https://mithril.fund/ns/state-graph/v1#RootState\")) (NamedIndividual (iri \"https://example.org/bench/data#root\")))"
+        ]
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T3/004",
+      "family": "T3",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. The ontology below includes these assertions: d:n1 is a sg:SetNode. Does the ontology entail the following axiom? d:n1 is a sg:ListNode.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"https://mithril.fund/ns/state-graph/v1#ListNode\")) (NamedIndividual (iri \"https://example.org/bench/data#n1\")))",
+        "assertions": [
+          "(ClassAssertion (Class (iri \"https://mithril.fund/ns/state-graph/v1#SetNode\")) (NamedIndividual (iri \"https://example.org/bench/data#n1\")))"
+        ]
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T3/005",
+      "family": "T3",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. Does the ontology entail the following axiom? Every sg:MapEntry is a sg:StateNode.",
+      "input": {
+        "query": "(SubClassOf (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapEntry\")) (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")))"
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T3/006",
+      "family": "T3",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix sg: is https://mithril.fund/ns/state-graph/v1#. The ontology below includes these assertions: d:n2 is a sg:StateNode. Does the ontology entail the following axiom? d:n2 is a sg:MapNode.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"https://mithril.fund/ns/state-graph/v1#MapNode\")) (NamedIndividual (iri \"https://example.org/bench/data#n2\")))",
+        "assertions": [
+          "(ClassAssertion (Class (iri \"https://mithril.fund/ns/state-graph/v1#StateNode\")) (NamedIndividual (iri \"https://example.org/bench/data#n2\")))"
+        ]
+      },
+      "expected": {
+        "entailed": false,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "state-graph-v1/T4/001",
+      "family": "T4",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use \"Ada\" for any text you must add.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#e1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/state-graph/v1#MapEntry> .\n<https://example.org/bench/data#e1> <https://mithril.fund/ns/state-graph/v1#index> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#e1> <https://mithril.fund/ns/state-graph/v1#key> <https://example.org/bench/data#k1> .\n<https://example.org/bench/data#e1> <https://mithril.fund/ns/state-graph/v1#value> <https://example.org/bench/data#v1> .\n<https://example.org/bench/data#k1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/state-graph/v1#KeywordNode> .\n<https://example.org/bench/data#k1> <https://mithril.fund/ns/state-graph/v1#text> \"name\" .\n<https://example.org/bench/data#v1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/state-graph/v1#StringNode> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MinCountConstraintComponent on sg:text"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#v1> <https://mithril.fund/ns/state-graph/v1#text> \"Ada\" ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "state-graph-v1/T4/002",
+      "family": "T4",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The item's index is 0.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#i1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/state-graph/v1#ListItem> .\n<https://example.org/bench/data#i1> <https://mithril.fund/ns/state-graph/v1#index> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#i1> <https://mithril.fund/ns/state-graph/v1#index> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#i1> <https://mithril.fund/ns/state-graph/v1#value> <https://example.org/bench/data#v2> .\n<https://example.org/bench/data#v2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/state-graph/v1#BooleanNode> .\n<https://example.org/bench/data#v2> <https://mithril.fund/ns/state-graph/v1#boolean> \"true\"^^<http://www.w3.org/2001/XMLSchema#boolean> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MaxCountConstraintComponent on sg:index"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#i1> <https://mithril.fund/ns/state-graph/v1#index> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "state-graph-v1/T4/003",
+      "family": "T4",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#v3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/state-graph/v1#IntegerNode> .\n<https://example.org/bench/data#v3> <https://mithril.fund/ns/state-graph/v1#integer> \"42\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:DatatypeConstraintComponent on sg:integer"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#v3> <https://mithril.fund/ns/state-graph/v1#integer> \"42\" ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#v3> <https://mithril.fund/ns/state-graph/v1#integer> \"42\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "state-graph-v1/T4/004",
+      "family": "T4",
+      "subject": "state-graph-v1",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes, changing only the map entry d:e2.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#e2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/state-graph/v1#MapEntry> .\n<https://example.org/bench/data#e2> <https://mithril.fund/ns/state-graph/v1#index> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#e2> <https://mithril.fund/ns/state-graph/v1#key> <https://example.org/bench/data#k2> .\n<https://example.org/bench/data#e2> <https://mithril.fund/ns/state-graph/v1#value> \"x\" .\n<https://example.org/bench/data#k2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/state-graph/v1#KeywordNode> .\n<https://example.org/bench/data#k2> <https://mithril.fund/ns/state-graph/v1#text> \"id\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:ClassConstraintComponent on sg:value"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#e2> <https://mithril.fund/ns/state-graph/v1#value> \"x\" ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#e2> <https://mithril.fund/ns/state-graph/v1#value> <https://example.org/bench/data#k2> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    }
+  ]
+}

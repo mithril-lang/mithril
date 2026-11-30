@@ -51,6 +51,41 @@
       "out_of_scope": {}
     },
     {
+      "id": "jev-decision-v2/T2/002",
+      "family": "T2",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix mith: is https://mithril.fund/ns/v1#. Declare the class mith:JevRun. Declare the object property mith:decidedIn. Add the axiom: The domain of mith:decidedIn is mith:JevDecision. Add the axiom: The range of mith:decidedIn is mith:JevRun.",
+      "expected": {
+        "remove": [],
+        "add": [
+          "(Declaration (Class (iri \"https://mithril.fund/ns/v1#JevRun\")))",
+          "(Declaration (ObjectProperty (iri \"https://mithril.fund/ns/v1#decidedIn\")))",
+          "(ObjectPropertyDomain (ObjectProperty (iri \"https://mithril.fund/ns/v1#decidedIn\")) (Class (iri \"https://mithril.fund/ns/v1#JevDecision\")))",
+          "(ObjectPropertyRange (ObjectProperty (iri \"https://mithril.fund/ns/v1#decidedIn\")) (Class (iri \"https://mithril.fund/ns/v1#JevRun\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "jev-decision-v2/T2/003",
+      "family": "T2",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix mith: is https://mithril.fund/ns/v1#. Remove the axiom: Every mith:JevDecision is a mith:SemanticDecision. Add the axiom: mith:JevDecision is equivalent to mith:SemanticDecision.",
+      "expected": {
+        "remove": [
+          "(SubClassOf (Class (iri \"https://mithril.fund/ns/v1#JevDecision\")) (Class (iri \"https://mithril.fund/ns/v1#SemanticDecision\")))"
+        ],
+        "add": [
+          "(EquivalentClasses (Class (iri \"https://mithril.fund/ns/v1#JevDecision\")) (Class (iri \"https://mithril.fund/ns/v1#SemanticDecision\")))"
+        ]
+      },
+      "out_of_scope": {}
+    },
+    {
       "id": "jev-decision-v2/T3/001",
       "family": "T3",
       "subject": "jev-decision-v2",
@@ -61,7 +96,7 @@
       },
       "expected": {
         "entailed": true,
-        "reasoner": "owl2-rl (vendored oak.semantic)"
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
       },
       "out_of_scope": {}
     },
@@ -76,7 +111,26 @@
       },
       "expected": {
         "entailed": false,
-        "reasoner": "owl2-rl (vendored oak.semantic)"
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
+      },
+      "out_of_scope": {}
+    },
+    {
+      "id": "jev-decision-v2/T3/003",
+      "family": "T3",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Use these IRIs: prefix mith: is https://mithril.fund/ns/v1#. The ontology below includes these assertions: d:j1 is a mith:JevDecision. Does the ontology entail the following axiom? d:j1 is a mith:SemanticDecision.",
+      "input": {
+        "query": "(ClassAssertion (Class (iri \"https://mithril.fund/ns/v1#SemanticDecision\")) (NamedIndividual (iri \"https://example.org/bench/data#j1\")))",
+        "assertions": [
+          "(ClassAssertion (Class (iri \"https://mithril.fund/ns/v1#JevDecision\")) (NamedIndividual (iri \"https://example.org/bench/data#j1\")))"
+        ]
+      },
+      "expected": {
+        "entailed": true,
+        "reasoner": "owl2-rl (vendored oak.semantic); HermiT agrees"
       },
       "out_of_scope": {}
     },
@@ -102,6 +156,118 @@
         "manchester": "SHACL shapes graphs are not expressible in Manchester Syntax.",
         "obo": "SHACL shapes graphs are not expressible in the OBO 1.4 subset.",
         "linkml": "SHACL shapes graphs are not expressible in the LinkML schema subset."
+      }
+    },
+    {
+      "id": "jev-decision-v2/T4/002",
+      "family": "T4",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use \"run-7\" for any run id you must add.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#j1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/v1#JevDecision> .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#step> \"2\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#confidence> \"80\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#stateDigest> \"stateDigest-1\" .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#decisionStateDigest> \"decisionStateDigest-1\" .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#domainGraphDigest> \"domainGraphDigest-1\" .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#domainOntologyDigest> \"domainOntologyDigest-1\" .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#modelResultDigest> \"modelResultDigest-1\" .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#selectedAction> \"selectedAction-1\" .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#effectId> \"effectId-1\" .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#requestId> \"requestId-1\" .\n<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#modelId> \"modelId-1\" .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MinCountConstraintComponent on mith:runId"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#j1> <https://mithril.fund/ns/v1#runId> \"run-7\" ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "jev-decision-v2/T4/003",
+      "family": "T4",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. The confidence is 80.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#j2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/v1#JevDecision> .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#runId> \"runId-1\" .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#step> \"2\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#confidence> \"80\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#stateDigest> \"stateDigest-1\" .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#decisionStateDigest> \"decisionStateDigest-1\" .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#domainGraphDigest> \"domainGraphDigest-1\" .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#domainOntologyDigest> \"domainOntologyDigest-1\" .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#modelResultDigest> \"modelResultDigest-1\" .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#selectedAction> \"selectedAction-1\" .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#effectId> \"effectId-1\" .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#requestId> \"requestId-1\" .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#modelId> \"modelId-1\" .\n<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#confidence> \"95\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"
+      },
+      "expected": {
+        "min-changes": 1,
+        "violations": [
+          "sh:MaxCountConstraintComponent on mith:confidence"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#j2> <https://mithril.fund/ns/v1#confidence> \"95\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ],
+        "add": []
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "jev-decision-v2/T4/004",
+      "family": "T4",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#j3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/v1#JevDecision> .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#runId> \"runId-1\" .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#step> \"2\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#confidence> \"80\" .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#stateDigest> \"stateDigest-1\" .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#decisionStateDigest> \"decisionStateDigest-1\" .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#domainGraphDigest> \"domainGraphDigest-1\" .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#domainOntologyDigest> \"domainOntologyDigest-1\" .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#modelResultDigest> \"modelResultDigest-1\" .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#selectedAction> \"selectedAction-1\" .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#effectId> \"effectId-1\" .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#requestId> \"requestId-1\" .\n<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#modelId> \"modelId-1\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:DatatypeConstraintComponent on mith:confidence"
+        ]
+      },
+      "reference-repair": {
+        "remove": [
+          "<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#confidence> \"80\" ."
+        ],
+        "add": [
+          "<https://example.org/bench/data#j3> <https://mithril.fund/ns/v1#confidence> \"80\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
+      }
+    },
+    {
+      "id": "jev-decision-v2/T4/005",
+      "family": "T4",
+      "subject": "jev-decision-v2",
+      "size": "small",
+      "origin": "items.edn",
+      "instruction": "Repair the data so that it conforms to the shapes. Use \"model-1\" for a missing model id and \"effect-1\" for a missing effect id.",
+      "input": {
+        "data-nquads": "<https://example.org/bench/data#j4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://mithril.fund/ns/v1#JevDecision> .\n<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#runId> \"runId-1\" .\n<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#step> \"2\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#confidence> \"80\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#stateDigest> \"stateDigest-1\" .\n<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#decisionStateDigest> \"decisionStateDigest-1\" .\n<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#domainGraphDigest> \"domainGraphDigest-1\" .\n<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#domainOntologyDigest> \"domainOntologyDigest-1\" .\n<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#modelResultDigest> \"modelResultDigest-1\" .\n<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#selectedAction> \"selectedAction-1\" .\n<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#requestId> \"requestId-1\" .\n"
+      },
+      "expected": {
+        "min-changes": 2,
+        "violations": [
+          "sh:MinCountConstraintComponent on mith:effectId",
+          "sh:MinCountConstraintComponent on mith:modelId"
+        ]
+      },
+      "reference-repair": {
+        "remove": [],
+        "add": [
+          "<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#modelId> \"model-1\" .",
+          "<https://example.org/bench/data#j4> <https://mithril.fund/ns/v1#effectId> \"effect-1\" ."
+        ]
+      },
+      "out_of_scope": {
+        "owl-functional": "SHACL shapes graphs are not expressible in OWL Functional-Style.",
+        "datalog": "SHACL shapes graphs are not expressible in the DLP Datalog condition."
       }
     }
   ]

@@ -10,6 +10,7 @@
             [ofb.model :as model]
             [ofb.formats :as formats]
             [ofb.harness :as h]
+            [ofb.items :as items]
             [ofb.test-util :as u :refer [refusal]]))
 
 (def reference-repairs
@@ -23,25 +24,39 @@
                              :add ["<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#step> \"3\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
                                    "<https://example.org/bench/data#d1> <https://mithril.fund/ns/v1#modelId> \"model-1\" ."]}})
 
+(defn- repair-of
+  "The reference repair: from the task file for generated items, from
+  `reference-repairs` for the hand-written Phase 0 items."
+  [task]
+  (or (:reference-repair task) (reference-repairs (:id task))))
+
 (defn- repaired-nquads [task]
-  (let [{:keys [remove add]} (reference-repairs (:id task))
-        lines (str/split-lines (get-in task [:input :data-nquads]))]
-    (str (str/join "\n" (concat (clojure.core/remove (set remove) lines) add)) "\n")))
+  (items/apply-repair (get-in task [:input :data-nquads]) (repair-of task)))
 
 (deftest task-files
   (doseq [{:keys [subject]} u/subjects
           t (u/tasks subject)]
     (is (= :no-refusal (refusal #(h/check-task! t))) (:id t)))
-  (testing "Phase 0 gold covers T1–T4 for both subjects"
-    (doseq [{:keys [subject]} u/subjects]
-      (is (= #{"T1" "T2" "T3" "T4"} (set (map :family (u/tasks subject)))) subject))))
+  (testing "Phase 1 gold: 30 items per family, half internal and half public (MITHRIL-2910)"
+    (let [base (remove :variant_of u/subjects)
+          all (for [{:keys [subject kind]} base t (u/tasks subject)] (assoc t :kind kind))]
+      (doseq [fam ["T1" "T2" "T3" "T4"]
+              :let [ts (filter #(= fam (:family %)) all)]]
+        (is (= 30 (count ts)) fam)
+        (is (= 15 (count (filter #(= "internal" (:kind %)) ts))) fam)
+        (is (= (count (set (map :id ts))) (count ts)) (str fam " ids are unique"))))))
 
 (deftest t3-answers-are-machine-checked
   (doseq [{:keys [subject]} u/subjects
           t (filter #(= "T3" (:family %)) (u/tasks subject))]
-    (let [{:keys [entailed? consistent?]} (h/rl-entailed? (u/gold subject) (h/parse-term (get-in t [:input :query])))]
+    (let [{:keys [entailed? consistent?]} (h/rl-entailed? (items/task-base (u/gold subject) t)
+                                                          (h/parse-term (get-in t [:input :query])))
+          dl-only? (str/starts-with? (get-in t [:expected :reasoner]) "hermit")]
       (is consistent? (:id t))
-      (is (= (get-in t [:expected :entailed]) entailed?) (:id t)))))
+      ;; RL is sound: a DL-only item is one RL misses (entailed under OWL 2 DL, not derived by RL)
+      (if dl-only?
+        (is (and (true? (get-in t [:expected :entailed])) (false? entailed?)) (:id t))
+        (is (= (get-in t [:expected :entailed]) entailed?) (:id t))))))
 
 (deftest t4-inputs-violate-and-reference-repairs-conform
   (doseq [{:keys [subject]} u/subjects
@@ -49,7 +64,7 @@
     (let [g (u/gold subject)
           before (h/shacl-validate g (r/parse-nquads (get-in t [:input :data-nquads])))
           after (h/shacl-validate g (r/parse-nquads (repaired-nquads t)))
-          {:keys [remove add]} (reference-repairs (:id t))]
+          {:keys [remove add]} (repair-of t)]
       (is (false? (:conforms before)) (:id t))
       (is (= (count (get-in t [:expected :violations])) (count (:results before))) (:id t))
       (is (true? (:conforms after)) (pr-str (:id t) (:results after)))
@@ -64,7 +79,7 @@
         answer (case (:family task)
                  "T1" (write (model/make (:iri gold) (map h/parse-term (get-in task [:expected :axioms])) []) opts)
                  "T2" (let [rm (set (map (comp sf/print-term h/parse-term) (get-in task [:expected :remove])))
-                            base (model/normalize gold)]
+                            base (model/normalize (items/task-base gold task))]
                         (write (model/make (:iri base)
                                            (concat (remove #(contains? rm (sf/print-term %)) (:axioms base))
                                                    (map h/parse-term (get-in task [:expected :add])))
@@ -92,7 +107,7 @@
         (is (true? (:out-of-scope rec)) (str (:id t) " " cid))))))
 
 (deftest loop-feeds-back-checker-output
-  (let [{:keys [subject opts]} (first u/subjects)
+  (let [{:keys [subject opts]} (u/subject "pizza-slice")
         g (u/gold subject)]
     (doseq [cid formats/all-ids
             t (filter #(#{"pizza-slice/T1/001" "pizza-slice/T4/002"} (:id %)) (u/tasks subject))
@@ -105,7 +120,7 @@
         (is (true? (get-in (last records) [:scores :correct])) (str (:id t) " " cid))))))
 
 (deftest prompts-and-records
-  (let [{:keys [subject opts]} (first u/subjects)
+  (let [{:keys [subject opts]} (u/subject "pizza-slice")
         g (u/gold subject)
         t (first (filter #(= "T2" (:family %)) (u/tasks subject)))
         p1 (h/render-prompt t "turtle" g "G" opts)

@@ -20,7 +20,8 @@
             [ofb.rdf :as r]
             [ofb.owl :as owl]
             [ofb.model :as model]
-            [ofb.formats :as formats]))
+            [ofb.formats :as formats]
+            [ofb.items :as items]))
 
 (def harness-version "ofb-harness/0.1")
 (def max-rounds 5)
@@ -49,7 +50,9 @@
   (case (:family t)
     "T1" (doseq [a (get-in t [:expected :axioms])] (parse-term a))
     "T2" (doseq [a (concat (get-in t [:expected :add]) (get-in t [:expected :remove]))] (parse-term a))
-    "T3" (do (parse-term (get-in t [:input :query])) (boolean? (get-in t [:expected :entailed])))
+    "T3" (do (parse-term (get-in t [:input :query]))
+             (doseq [a (get-in t [:input :assertions])] (parse-term a))
+             (boolean? (get-in t [:expected :entailed])))
     "T4" (when-not (string? (get-in t [:input :data-nquads]))
            (sf/refuse! :ofb.task/missing-field "T4 needs input.data-nquads" {:id (:id t)})))
   t)
@@ -122,7 +125,7 @@
         fam (:family task)]
     (case fam
       "T1" nil
-      ("T2" "T3") (cond-> {:ontology (write gold opts)}
+      ("T2" "T3") (cond-> {:ontology (write (items/task-base gold task) opts)}
                     (= "T3" fam) (assoc :query (write (model/make (str (:iri gold) "/query")
                                                                      [(parse-term (get-in task [:input :query]))] [])
                                                          opts)))
@@ -257,9 +260,13 @@
                    out (set (remove header? (r/statements (model/rdf-view (:model checked)))))
                    changes (+ (count (remove input out)) (count (remove out input)))
                    minimal (get-in task [:expected :min-changes])
-                   conforms (get-in checked [:report :conforms])]
+                   conforms (get-in checked [:report :conforms])
+                   ;; deleting a focus node's rdf:type silences every shape on it in one change;
+                   ;; that is not a repair (README, Phase 1 gold)
+                   types-kept (every? #(contains? out %) (filter #(= r/rdf-type (:value (:predicate %))) input))]
                {:syntax-ok true :conforms (boolean conforms) :changes changes :min-changes minimal
-                :correct (boolean (and conforms (<= changes minimal)))})))))
+                :types-kept types-kept
+                :correct (boolean (and conforms types-kept (<= changes minimal)))})))))
 
 ;; ── the loop and run records (schemas/run-record.schema.json) ────────────────
 

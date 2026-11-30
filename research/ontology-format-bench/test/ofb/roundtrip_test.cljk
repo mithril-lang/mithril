@@ -38,7 +38,16 @@
                       "manchester" {:residual-quads 74}
                       "obo" {:residual-quads 74 :axioms []}
                       "linkml" {:residual-quads 74 :axioms []}
-                      "datalog" {:residual-quads 74 :axioms []}}})
+                      "datalog" {:residual-quads 74 :axioms []}}
+   "twin-v1" {"owl-functional" {:residual-quads 116}
+              "datalog" {:residual-quads 116 :axioms []}}
+   "state-graph-v1" {"owl-functional" {:residual-quads 90}
+                     "datalog" {:residual-quads 90 :axioms []}}
+   "owl-primer-family" {"owl-functional" {:residual-quads 19}
+                        "datalog" {:residual-quads 19
+                                   :axioms ["ClassAssertion" "DataPropertyRange" "DifferentIndividuals"
+                                            "EquivalentClasses" "EquivalentClasses" "EquivalentClasses"
+                                            "FunctionalDataProperty" "FunctionalObjectProperty"]}}})
 
 (deftest registry
   (is (= (set formats/all-ids) (set (keys @formats/registry))))
@@ -67,11 +76,13 @@
         (is (= (model/identity-of g) (model/identity-of actual)) (str subject " " id))))))
 
 (deftest internal-gold-is-the-m-v1-meaning
-  (testing "gold/jev-decision-v2/model.edn equals ontology/jev-decision-v2.mith read through the M-v1 compiler path"
-    (let [fs (js/require "fs")
-          source (mv1/read-model (str (.readFileSync fs "ontology/jev-decision-v2.mith")))]
-      (is (model/same? (u/gold "jev-decision-v2") source))
-      (is (= (:axioms (u/gold "jev-decision-v2")) (:axioms source))))))
+  (testing "every internal gold/<subject>/model.edn equals its ontology/*.mith source read through the M-v1 compiler path"
+    (doseq [{:keys [subject kind source]} u/subjects
+            :when (= "internal" kind)]
+      (let [fs (js/require "fs")
+            m (mv1/read-model (str (.readFileSync fs source)))]
+        (is (model/same? (u/gold subject) m) subject)
+        (is (= (:axioms (u/gold subject)) (:axioms m)) subject)))))
 
 (deftest reader-refusals
   (testing "Turtle"

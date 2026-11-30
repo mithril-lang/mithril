@@ -1,0 +1,94 @@
+{
+  "description": "Grammar-card token counts (tools/count_tokens.py). Limit 400 tokens; every card within +-10 % of the seven-card mean under every proxy tokenizer.",
+  "tokenizers": {
+    "claude": {
+      "name": "o200k_base (tiktoken)"
+    },
+    "grok": {
+      "name": "Xenova/grok-1-tokenizer"
+    },
+    "deepseek": {
+      "name": "deepseek-ai/DeepSeek-V3"
+    }
+  },
+  "limit": 400,
+  "tolerance": 0.1,
+  "summary": {
+    "claude": {
+      "mean": 368.3,
+      "min": 356,
+      "max": 378,
+      "max_deviation": 0.0334
+    },
+    "grok": {
+      "mean": 380.4,
+      "min": 349,
+      "max": 399,
+      "max_deviation": 0.0826
+    },
+    "deepseek": {
+      "mean": 383.6,
+      "min": 362,
+      "max": 397,
+      "max_deviation": 0.0562
+    }
+  },
+  "cards": {
+    "turtle": {
+      "sha256": "f3f30a641a0a84504b93be8060a14c3c2883eb0c6a04be0a1b1a7ff7484f6a6f",
+      "tokens": {
+        "claude": 376,
+        "grok": 384,
+        "deepseek": 394
+      }
+    },
+    "owl-functional": {
+      "sha256": "2b72f3b78f86751d6535bce7760c946b764a69b968ab038579b200ee578cf2bb",
+      "tokens": {
+        "claude": 362,
+        "grok": 385,
+        "deepseek": 374
+      }
+    },
+    "jsonld": {
+      "sha256": "1b93a44fd1b2a27391572300959f8a4bfdd7ab5e02e2f36eaa9f4cf3164ea592",
+      "tokens": {
+        "claude": 378,
+        "grok": 381,
+        "deepseek": 390
+      }
+    },
+    "datalog": {
+      "sha256": "75cf5f75a7299c53c617ac8e18166e93236ec38017768149de24f29a896f41d2",
+      "tokens": {
+        "claude": 357,
+        "grok": 399,
+        "deepseek": 362
+      }
+    },
+    "m-v1": {
+      "sha256": "6eeee5648fd8d103366d8c44442f1a781f9bb1ae148d2e1c03c80a67459bec3c",
+      "tokens": {
+        "claude": 373,
+        "grok": 389,
+        "deepseek": 394
+      }
+    },
+    "m-v2c": {
+      "sha256": "9dc28442fb2be131f553688868bfe768131a3f9dc224248fcf14ebe611ed4e2a",
+      "tokens": {
+        "claude": 356,
+        "grok": 349,
+        "deepseek": 374
+      }
+    },
+    "m-v2s": {
+      "sha256": "cb2a9827822e3485cdeb194a9328c72ddaa0ca2648804c27a5909fa000fb7809",
+      "tokens": {
+        "claude": 376,
+        "grok": 376,
+        "deepseek": 397
+      }
+    }
+  }
+}

@@ -1,0 +1,113 @@
+;; Canonical model: public subject "owl-primer-family".
+;; A slice of the family ontology of the W3C OWL 2 Web Ontology Language
+;; Primer (Second Edition, https://www.w3.org/TR/owl2-primer/), entity IRIs
+;; in its namespace http://example.com/owl/families/. Restricted to the bench
+;; fragment (src/ofb/owl.cljk): no data ranges, no negative property
+;; assertions, no n-ary equivalences. Labels are bench-written so that every
+;; class and property carries one (the label-masking ablation needs them).
+;; The ontology IRI is a bench IRI under mithril.fund (M-v1 admits only
+;; mithril.fund ontology IRIs, README M-v1 notes).
+{:subject "owl-primer-family"
+ :kind :public
+ :source "Slice of the family ontology in the W3C OWL 2 Primer (Second Edition); bench-owned ontology IRI and labels."
+ :ontology-iri "https://mithril.fund/research/ontology-format-bench/owl-primer-family"
+ :axioms
+ [(Declaration (Class (iri "http://example.com/owl/families/Person")))
+  (Declaration (Class (iri "http://example.com/owl/families/Human")))
+  (Declaration (Class (iri "http://example.com/owl/families/Woman")))
+  (Declaration (Class (iri "http://example.com/owl/families/Man")))
+  (Declaration (Class (iri "http://example.com/owl/families/Parent")))
+  (Declaration (Class (iri "http://example.com/owl/families/Mother")))
+  (Declaration (Class (iri "http://example.com/owl/families/Father")))
+  (Declaration (Class (iri "http://example.com/owl/families/ChildlessPerson")))
+  (Declaration (Class (iri "http://example.com/owl/families/Grandfather")))
+  (Declaration (Class (iri "http://example.com/owl/families/MyBirthdayGuests")))
+  (Declaration (ObjectProperty (iri "http://example.com/owl/families/hasChild")))
+  (Declaration (ObjectProperty (iri "http://example.com/owl/families/hasParent")))
+  (Declaration (ObjectProperty (iri "http://example.com/owl/families/hasFather")))
+  (Declaration (ObjectProperty (iri "http://example.com/owl/families/hasSpouse")))
+  (Declaration (ObjectProperty (iri "http://example.com/owl/families/hasWife")))
+  (Declaration (ObjectProperty (iri "http://example.com/owl/families/hasAncestor")))
+  (Declaration (ObjectProperty (iri "http://example.com/owl/families/hasGrandparent")))
+  (Declaration (DataProperty (iri "http://example.com/owl/families/hasAge")))
+  (Declaration (NamedIndividual (iri "http://example.com/owl/families/John")))
+  (Declaration (NamedIndividual (iri "http://example.com/owl/families/Mary")))
+  (Declaration (NamedIndividual (iri "http://example.com/owl/families/Jim")))
+  (Declaration (NamedIndividual (iri "http://example.com/owl/families/Bill")))
+  (Declaration (NamedIndividual (iri "http://example.com/owl/families/Susan")))
+  (Declaration (NamedIndividual (iri "http://example.com/owl/families/Meg")))
+  (Declaration (NamedIndividual (iri "http://example.com/owl/families/Jack")))
+
+  (EquivalentClasses (Class (iri "http://example.com/owl/families/Person")) (Class (iri "http://example.com/owl/families/Human")))
+  (SubClassOf (Class (iri "http://example.com/owl/families/Woman")) (Class (iri "http://example.com/owl/families/Person")))
+  (SubClassOf (Class (iri "http://example.com/owl/families/Man")) (Class (iri "http://example.com/owl/families/Person")))
+  (DisjointClasses (Class (iri "http://example.com/owl/families/Woman")) (Class (iri "http://example.com/owl/families/Man")))
+  (EquivalentClasses (Class (iri "http://example.com/owl/families/Parent")) (ObjectSomeValuesFrom (ObjectProperty (iri "http://example.com/owl/families/hasChild")) (Class (iri "http://example.com/owl/families/Person"))))
+  (EquivalentClasses (Class (iri "http://example.com/owl/families/Mother")) (ObjectIntersectionOf (Class (iri "http://example.com/owl/families/Woman")) (Class (iri "http://example.com/owl/families/Parent"))))
+  (SubClassOf (Class (iri "http://example.com/owl/families/Father")) (ObjectIntersectionOf (Class (iri "http://example.com/owl/families/Man")) (Class (iri "http://example.com/owl/families/Parent"))))
+  (EquivalentClasses (Class (iri "http://example.com/owl/families/ChildlessPerson")) (ObjectIntersectionOf (Class (iri "http://example.com/owl/families/Person")) (ObjectComplementOf (Class (iri "http://example.com/owl/families/Parent")))))
+  (SubClassOf (Class (iri "http://example.com/owl/families/Grandfather")) (ObjectIntersectionOf (Class (iri "http://example.com/owl/families/Man")) (Class (iri "http://example.com/owl/families/Parent"))))
+  (EquivalentClasses (Class (iri "http://example.com/owl/families/MyBirthdayGuests")) (ObjectOneOf (NamedIndividual (iri "http://example.com/owl/families/Bill")) (NamedIndividual (iri "http://example.com/owl/families/John")) (NamedIndividual (iri "http://example.com/owl/families/Mary"))))
+
+  (InverseObjectProperties (ObjectProperty (iri "http://example.com/owl/families/hasParent")) (ObjectProperty (iri "http://example.com/owl/families/hasChild")))
+  (SubObjectPropertyOf (ObjectProperty (iri "http://example.com/owl/families/hasFather")) (ObjectProperty (iri "http://example.com/owl/families/hasParent")))
+  (FunctionalObjectProperty (ObjectProperty (iri "http://example.com/owl/families/hasFather")))
+  (SubObjectPropertyOf (ObjectProperty (iri "http://example.com/owl/families/hasWife")) (ObjectProperty (iri "http://example.com/owl/families/hasSpouse")))
+  (SymmetricObjectProperty (ObjectProperty (iri "http://example.com/owl/families/hasSpouse")))
+  (ObjectPropertyDomain (ObjectProperty (iri "http://example.com/owl/families/hasWife")) (Class (iri "http://example.com/owl/families/Man")))
+  (ObjectPropertyRange (ObjectProperty (iri "http://example.com/owl/families/hasWife")) (Class (iri "http://example.com/owl/families/Woman")))
+  (SubObjectPropertyOf (ObjectProperty (iri "http://example.com/owl/families/hasParent")) (ObjectProperty (iri "http://example.com/owl/families/hasAncestor")))
+  (TransitiveObjectProperty (ObjectProperty (iri "http://example.com/owl/families/hasAncestor")))
+  (SubObjectPropertyOf (ObjectPropertyChain (ObjectProperty (iri "http://example.com/owl/families/hasParent")) (ObjectProperty (iri "http://example.com/owl/families/hasParent"))) (ObjectProperty (iri "http://example.com/owl/families/hasGrandparent")))
+  (FunctionalDataProperty (DataProperty (iri "http://example.com/owl/families/hasAge")))
+  (DataPropertyDomain (DataProperty (iri "http://example.com/owl/families/hasAge")) (Class (iri "http://example.com/owl/families/Person")))
+  (DataPropertyRange (DataProperty (iri "http://example.com/owl/families/hasAge")) (Datatype (iri "http://www.w3.org/2001/XMLSchema#integer")))
+
+  (ClassAssertion (Class (iri "http://example.com/owl/families/Woman")) (NamedIndividual (iri "http://example.com/owl/families/Mary")))
+  (ClassAssertion (Class (iri "http://example.com/owl/families/Father")) (NamedIndividual (iri "http://example.com/owl/families/John")))
+  (ClassAssertion (ObjectIntersectionOf (Class (iri "http://example.com/owl/families/Person")) (ObjectComplementOf (Class (iri "http://example.com/owl/families/Parent")))) (NamedIndividual (iri "http://example.com/owl/families/Jack")))
+  (ObjectPropertyAssertion (ObjectProperty (iri "http://example.com/owl/families/hasWife")) (NamedIndividual (iri "http://example.com/owl/families/John")) (NamedIndividual (iri "http://example.com/owl/families/Mary")))
+  (ObjectPropertyAssertion (ObjectProperty (iri "http://example.com/owl/families/hasChild")) (NamedIndividual (iri "http://example.com/owl/families/Mary")) (NamedIndividual (iri "http://example.com/owl/families/Susan")))
+  (ObjectPropertyAssertion (ObjectProperty (iri "http://example.com/owl/families/hasChild")) (NamedIndividual (iri "http://example.com/owl/families/Susan")) (NamedIndividual (iri "http://example.com/owl/families/Meg")))
+  (ObjectPropertyAssertion (ObjectProperty (iri "http://example.com/owl/families/hasFather")) (NamedIndividual (iri "http://example.com/owl/families/Jim")) (NamedIndividual (iri "http://example.com/owl/families/John")))
+  (DataPropertyAssertion (DataProperty (iri "http://example.com/owl/families/hasAge")) (NamedIndividual (iri "http://example.com/owl/families/John")) (lit "51" (iri "http://www.w3.org/2001/XMLSchema#integer")))
+  (DifferentIndividuals (NamedIndividual (iri "http://example.com/owl/families/John")) (NamedIndividual (iri "http://example.com/owl/families/Bill")))
+
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/Person") (lit "person" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/Human") (lit "human" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/Woman") (lit "woman" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/Man") (lit "man" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/Parent") (lit "parent" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/Mother") (lit "mother" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/Father") (lit "father" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/ChildlessPerson") (lit "childless person" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/Grandfather") (lit "grandfather" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/MyBirthdayGuests") (lit "my birthday guests" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/hasChild") (lit "has child" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/hasParent") (lit "has parent" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/hasFather") (lit "has father" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/hasSpouse") (lit "has spouse" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/hasWife") (lit "has wife" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/hasAncestor") (lit "has ancestor" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/hasGrandparent") (lit "has grandparent" (lang "en")))
+  (AnnotationAssertion (AnnotationProperty (iri "http://www.w3.org/2000/01/rdf-schema#label")) (iri "http://example.com/owl/families/hasAge") (lit "has age" (lang "en")))]
+ :residual-nquads
+ ["<http://example.com/owl/families/PersonShape> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> ."
+  "<http://example.com/owl/families/PersonShape> <http://www.w3.org/ns/shacl#targetClass> <http://example.com/owl/families/Person> ."
+  "<http://example.com/owl/families/PersonShape> <http://www.w3.org/ns/shacl#property> _:age ."
+  "_:age <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#PropertyShape> ."
+  "_:age <http://www.w3.org/ns/shacl#path> <http://example.com/owl/families/hasAge> ."
+  "_:age <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#integer> ."
+  "_:age <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+  "<http://example.com/owl/families/PersonShape> <http://www.w3.org/ns/shacl#property> _:father ."
+  "_:father <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#PropertyShape> ."
+  "_:father <http://www.w3.org/ns/shacl#path> <http://example.com/owl/families/hasFather> ."
+  "_:father <http://www.w3.org/ns/shacl#class> <http://example.com/owl/families/Man> ."
+  "_:father <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> ."
+  "<http://example.com/owl/families/MotherShape> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> ."
+  "<http://example.com/owl/families/MotherShape> <http://www.w3.org/ns/shacl#targetClass> <http://example.com/owl/families/Mother> ."
+  "<http://example.com/owl/families/MotherShape> <http://www.w3.org/ns/shacl#property> _:child ."
+  "_:child <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#PropertyShape> ."
+  "_:child <http://www.w3.org/ns/shacl#path> <http://example.com/owl/families/hasChild> ."
+  "_:child <http://www.w3.org/ns/shacl#class> <http://example.com/owl/families/Person> ."
+  "_:child <http://www.w3.org/ns/shacl#minCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> ."]}

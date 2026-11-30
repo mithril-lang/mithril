@@ -1,0 +1,133 @@
+(ns gen-tasks
+  "Generate the Phase 1 items (MITHRIL-2910) from gold/<subject>/items.edn into
+  gold/<subject>/tasks.json. Hand-written Phase 0 items (no `origin`) are kept
+  as they are; generated items carry \"origin\": \"items.edn\" and are rebuilt on
+  every run, numbered after the hand-written ones. Run from the repo root:
+    node <nbb engine>/cli.js --classpath research/ontology-format-bench/src
+         research/ontology-format-bench/tools/gen_tasks.cljk
+  Fails (non-zero exit) when an item is ill-formed: a T1/T2 axiom set that
+  does not survive the RDF round trip, a T2 removal not in the base, an
+  inconsistent T3 base, a T4 input that conforms or a reference repair that
+  does not (or deletes an rdf:type triple)."
+  (:require ["fs" :as fs]
+            [clojure.string :as str]
+            [cljs.reader :as edn]
+            [ofb.sform :as sf]
+            [ofb.rdf :as r]
+            [ofb.owl :as owl]
+            [ofb.model :as model]
+            [ofb.formats :as formats]
+            [ofb.datalog :as dl]
+            [ofb.harness :as h]
+            [ofb.items :as items]))
+
+(def root "research/ontology-format-bench/")
+(defn slurp* [p] (str (fs/readFileSync (str root p))))
+(defn exists? [p] (fs/existsSync (str root p)))
+
+(def subjects (get (js->clj (js/JSON.parse (slurp* "gold/subjects.json"))) "subjects"))
+
+(def hermit
+  "gold/hermit-t3.json: task id → {entailed, consistent, input_digest} from tools/hermit."
+  (if (exists? "gold/hermit-t3.json")
+    (get (js->clj (js/JSON.parse (slurp* "gold/hermit-t3.json"))) "results")
+    {}))
+
+(defn fail! [id msg] (throw (ex-info (str id ": " msg) {})))
+
+(defn- stable! [id iri axioms]
+  (let [n (set (map sf/print-term (:axioms (model/normalize (model/make iri axioms [])))))
+        e (set (map sf/print-term axioms))]
+    (when-not (= n e)
+      (fail! id (str "axioms do not survive the RDF round trip; missing "
+                     (pr-str (remove n e)) " extra " (pr-str (remove e n)))))))
+
+(defn- printed-set [axioms] (set (map (comp sf/print-term owl/canonical-expr) axioms)))
+
+(defn- t3-datalog-out [task gold base q entailed]
+  (let [{:keys [in]} (dl/scope (mapcat dl/dlp-normalize [q]))]
+    (cond
+      (empty? in) "The query axiom is outside the DLP fragment."
+      (not= entailed (:entailed? (h/rl-entailed? (:model ((:scope (formats/converter "datalog")) base)) q)))
+      "The answer depends on axioms outside the DLP fragment."
+      :else nil)))
+
+(defn finish [subject prefixes gold task]
+  (let [id (:id task)]
+    (case (:family task)
+      "T1" (do (stable! id (:iri gold) (map h/parse-term (get-in task [:expected :axioms]))) task)
+      "T2" (let [base (printed-set (:axioms gold))
+                 rm (get-in task [:expected :remove])
+                 add (get-in task [:expected :add])]
+             (doseq [a rm] (when-not (contains? base a) (fail! id (str "removal not in the base: " a))))
+             (doseq [a add] (when (contains? base a) (fail! id (str "addition already in the base: " a))))
+             (stable! id (:iri gold) (map h/parse-term (concat (remove (set rm) (map sf/print-term (:axioms gold))) add)))
+             task)
+      "T3" (let [base (items/task-base gold task)
+                 q (h/parse-term (get-in task [:input :query]))
+                 extra (map h/parse-term (get-in task [:input :assertions]))
+                 _ (when (seq extra)
+                     (let [n (printed-set (:axioms (model/normalize base)))]
+                       (doseq [a extra] (when-not (contains? n (sf/print-term a))
+                                          (fail! id (str "assertion does not survive the round trip: " (sf/print-term a)))))))
+                 {:keys [entailed? consistent?]} (h/rl-entailed? base q)
+                 _ (when-not consistent? (fail! id "the base is inconsistent under OWL 2 RL"))
+                 hr (get hermit id)
+                 dl? (and hr (not= entailed? (get hr "entailed")))
+                 entailed (if dl? (get hr "entailed") entailed?)
+                 reasoner (cond dl? "hermit (OWL 2 DL); owl2-rl disagrees (RL is incomplete here)"
+                                hr "owl2-rl (vendored oak.semantic); HermiT agrees"
+                                :else "owl2-rl (vendored oak.semantic)")
+                 dout (t3-datalog-out task gold base q entailed)]
+             (-> task
+                 (assoc :expected {:entailed entailed :reasoner reasoner})
+                 (assoc :out_of_scope (cond-> {} dout (assoc "datalog" dout)))))
+      "T4" (let [nq (get-in task [:input :data-nquads])
+                 rep (:reference-repair task)
+                 before (h/shacl-validate gold (r/parse-nquads nq))
+                 after (h/shacl-validate gold (r/parse-nquads (items/apply-repair nq rep)))
+                 lines (set (str/split-lines nq))]
+             (when (:conforms before) (fail! id "the input already conforms"))
+             (when-not (:conforms after) (fail! id (str "the reference repair does not conform: " (pr-str (:results after)))))
+             (doseq [l (:remove rep)]
+               (when-not (contains? lines l) (fail! id (str "removal not in the input: " l)))
+               (when (str/includes? l "22-rdf-syntax-ns#type>") (fail! id "the reference repair deletes an rdf:type triple")))
+             (-> task
+                 (assoc-in [:expected :min-changes] (+ (count (:remove rep)) (count (:add rep))))
+                 (assoc-in [:expected :violations] (vec (sort (map #(items/violation-label % prefixes) (:results before))))))))))
+
+(defn- num-of [t] (js/parseInt (last (str/split (:id t) #"/")) 10))
+
+(defn generate [{:strs [subject prefixes]}]
+  (let [tasks-path (str "gold/" subject "/tasks.json")
+        existing (when (exists? tasks-path) (:tasks (js->clj (js/JSON.parse (slurp* tasks-path)) :keywordize-keys true)))
+        hand (vec (remove :origin existing))
+        specs (when (exists? (str "gold/" subject "/items.edn")) (edn/read-string (slurp* (str "gold/" subject "/items.edn"))))
+        gold (model/from-gold (edn/read-string (slurp* (str "gold/" subject "/model.edn"))))
+        ;; hand-written items keep their own (structural) out_of_scope; keys are condition ids
+        generated (for [fam ["T1" "T2" "T3" "T4"]
+                        :let [start (reduce max 0 (map num-of (filter #(= fam (:family %)) hand)))]
+                        [i spec] (map-indexed vector (get specs (keyword fam)))]
+                    (-> (items/build-item subject prefixes fam (+ start i 1) spec)
+                        (assoc :origin "items.edn")
+                        (->> (finish subject prefixes gold))))
+        ;; hand-written T3 items get the same DL cross-check
+        hand' (mapv (fn [t] (if (= "T3" (:family t))
+                              (let [f (finish subject prefixes gold t)]
+                                (assoc t :expected (:expected f)))
+                              t))
+                    hand)
+        all (sort-by (juxt :family num-of) (concat hand' generated))
+        order [:id :family :subject :size :origin :instruction :input :expected :reference-repair :out_of_scope]
+        ordered (fn [t] (let [o (js-obj)]
+                          (doseq [k order :when (contains? t k)]
+                            (aset o (name k) (clj->js (get t k))))
+                          o))
+        out (js-obj "subject" subject "schema" "../../schemas/task.schema.json"
+                    "tasks" (into-array (map ordered all)))]
+    (fs/writeFileSync (str root tasks-path) (str (js/JSON.stringify out nil 2) "\n"))
+    (println subject (frequencies (map :family all)))))
+
+(doseq [s subjects
+        :when (not (get s "variant_of"))]
+  (generate s))

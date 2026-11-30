@@ -19,6 +19,19 @@
 
 (defn tasks [subject] (:tasks (js->clj (js/JSON.parse (slurp* (str "gold/" subject "/tasks.json"))) :keywordize-keys true)))
 
+(def subject-table
+  "gold/subjects.json, keyword keys except the prefix table."
+  (mapv (fn [s] (assoc (js->clj s :keywordize-keys true) :prefixes (js->clj (.-prefixes s)) :subject (.-subject s)))
+        (.-subjects (js/JSON.parse (slurp* "gold/subjects.json")))))
+
+(defn reader-opts
+  "Reader options for a subject: its prefix table minus the S-form built-in
+  prefixes (e.g. `mith`), which a declared table must not redefine."
+  [prefixes]
+  {:prefixes (into {} (remove (fn [[p _]] (contains? sf/builtin-prefixes p))) prefixes)})
+
 (def subjects
-  [{:subject "pizza-slice" :opts {:prefixes {"pizza" "http://www.co-ode.org/ontologies/pizza/pizza.owl#"}}}
-   {:subject "jev-decision-v2" :opts {:prefixes {}}}])
+  "Every gold subject with the reader options its tasks use."
+  (mapv (fn [{:keys [prefixes] :as s}] (assoc s :opts (reader-opts prefixes))) subject-table))
+
+(defn subject [name] (first (filter #(= name (:subject %)) subjects)))

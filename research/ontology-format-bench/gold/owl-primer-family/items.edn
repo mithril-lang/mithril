@@ -1,0 +1,76 @@
+;; Item specs for public subject "owl-primer-family" (MITHRIL-2910); see gold/twin-v1/items.edn.
+{:T1
+ [{:axioms ["(Declaration (Class fam:Person))" "(Declaration (Class fam:Woman))" "(Declaration (Class fam:Man))"
+            "(SubClassOf (Class fam:Woman) (Class fam:Person))" "(SubClassOf (Class fam:Man) (Class fam:Person))"
+            "(DisjointClasses (Class fam:Woman) (Class fam:Man))"]}
+  {:axioms ["(Declaration (ObjectProperty fam:hasChild))" "(Declaration (ObjectProperty fam:hasParent))"
+            "(Declaration (ObjectProperty fam:hasFather))"
+            "(InverseObjectProperties (ObjectProperty fam:hasParent) (ObjectProperty fam:hasChild))"
+            "(SubObjectPropertyOf (ObjectProperty fam:hasFather) (ObjectProperty fam:hasParent))"
+            "(FunctionalObjectProperty (ObjectProperty fam:hasFather))"]}
+  {:axioms ["(Declaration (Class fam:Parent))" "(Declaration (Class fam:Person))" "(Declaration (ObjectProperty fam:hasChild))"
+            "(EquivalentClasses (Class fam:Parent) (ObjectSomeValuesFrom (ObjectProperty fam:hasChild) (Class fam:Person)))"]}
+  {:axioms ["(Declaration (Class fam:Mother))" "(Declaration (Class fam:Woman))" "(Declaration (Class fam:Parent))"
+            "(EquivalentClasses (Class fam:Mother) (ObjectIntersectionOf (Class fam:Woman) (Class fam:Parent)))"]}
+  {:axioms ["(Declaration (ObjectProperty fam:hasParent))" "(Declaration (ObjectProperty fam:hasAncestor))"
+            "(SubObjectPropertyOf (ObjectProperty fam:hasParent) (ObjectProperty fam:hasAncestor))"
+            "(TransitiveObjectProperty (ObjectProperty fam:hasAncestor))"]}
+  {:axioms ["(Declaration (ObjectProperty fam:hasParent))" "(Declaration (ObjectProperty fam:hasGrandparent))"
+            "(SubObjectPropertyOf (ObjectPropertyChain (ObjectProperty fam:hasParent) (ObjectProperty fam:hasParent)) (ObjectProperty fam:hasGrandparent))"]}
+  {:axioms ["(Declaration (Class fam:ChildlessPerson))" "(Declaration (Class fam:Person))" "(Declaration (Class fam:Parent))"
+            "(EquivalentClasses (Class fam:ChildlessPerson) (ObjectIntersectionOf (Class fam:Person) (ObjectComplementOf (Class fam:Parent))))"]}
+  {:axioms ["(Declaration (NamedIndividual fam:John))" "(Declaration (NamedIndividual fam:Mary))"
+            "(Declaration (Class fam:Father))" "(Declaration (ObjectProperty fam:hasWife))" "(Declaration (DataProperty fam:hasAge))"
+            "(ClassAssertion (Class fam:Father) (NamedIndividual fam:John))"
+            "(ObjectPropertyAssertion (ObjectProperty fam:hasWife) (NamedIndividual fam:John) (NamedIndividual fam:Mary))"
+            "(DataPropertyAssertion (DataProperty fam:hasAge) (NamedIndividual fam:John) (lit \"51\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"]}]
+
+ :T2
+ [{:add ["(Declaration (Class fam:Grandmother))"
+         "(SubClassOf (Class fam:Grandmother) (ObjectIntersectionOf (Class fam:Woman) (Class fam:Parent)))"]}
+  {:remove ["(FunctionalObjectProperty (ObjectProperty fam:hasFather))"]}
+  {:remove ["(ObjectPropertyRange (ObjectProperty fam:hasWife) (Class fam:Woman))"]
+   :add ["(ObjectPropertyRange (ObjectProperty fam:hasWife) (Class fam:Person))"]}
+  {:add ["(Declaration (ObjectProperty fam:hasHusband))"
+         "(InverseObjectProperties (ObjectProperty fam:hasHusband) (ObjectProperty fam:hasWife))"]}
+  {:remove ["(DifferentIndividuals (NamedIndividual fam:John) (NamedIndividual fam:Bill))"]}
+  {:add ["(ClassAssertion (Class fam:Woman) (NamedIndividual fam:Susan))"]}
+  {:remove ["(DataPropertyAssertion (DataProperty fam:hasAge) (NamedIndividual fam:John) (lit \"51\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"]
+   :add ["(DataPropertyAssertion (DataProperty fam:hasAge) (NamedIndividual fam:John) (lit \"52\" (iri \"http://www.w3.org/2001/XMLSchema#integer\")))"]}]
+
+ :T3
+ [{:query "(ObjectPropertyAssertion (ObjectProperty fam:hasGrandparent) (NamedIndividual fam:Meg) (NamedIndividual fam:Mary))"}
+  {:query "(ClassAssertion (Class fam:Mother) (NamedIndividual fam:Mary))"}
+  {:query "(ObjectPropertyAssertion (ObjectProperty fam:hasSpouse) (NamedIndividual fam:Mary) (NamedIndividual fam:John))"}
+  {:query "(ObjectPropertyAssertion (ObjectProperty fam:hasAncestor) (NamedIndividual fam:John) (NamedIndividual fam:Jim))"}
+  {:query "(ClassAssertion (Class fam:Parent) (NamedIndividual fam:Jack))"}
+  {:query "(ClassAssertion (Class fam:ChildlessPerson) (NamedIndividual fam:Jack))"}
+  {:query "(ClassAssertion (Class fam:Mother) (NamedIndividual fam:Mary))"
+   :assertions ["(ClassAssertion (Class fam:Person) (NamedIndividual fam:Susan))"]}]
+
+ :T4
+ [{:data ["d:a1 rdf:type fam:Person ." "d:a1 fam:hasAge \"forty\" ."]
+   :remove ["d:a1 fam:hasAge \"forty\" ."] :add ["d:a1 fam:hasAge \"40\"^^xsd:integer ."]
+   :nl "Repair the data so that it conforms to the shapes. The person is 40 years old."}
+  {:data ["d:a2 rdf:type fam:Person ." "d:a2 fam:hasAge \"30\"^^xsd:integer ." "d:a2 fam:hasAge \"31\"^^xsd:integer ."]
+   :remove ["d:a2 fam:hasAge \"31\"^^xsd:integer ."]
+   :nl "Repair the data so that it conforms to the shapes. The person is 30 years old."}
+  {:data ["d:a3 rdf:type fam:Person ." "d:a3 fam:hasFather d:f1 ." "d:f1 rdf:type fam:Woman ." "d:f2 rdf:type fam:Man ."]
+   :remove ["d:a3 fam:hasFather d:f1 ."] :add ["d:a3 fam:hasFather d:f2 ."]
+   :nl "Repair the data so that it conforms to the shapes. The father of d:a3 is d:f2."}
+  {:data ["d:a4 rdf:type fam:Person ." "d:a4 fam:hasFather d:f3 ." "d:f3 rdf:type fam:Person ."]
+   :add ["d:f3 rdf:type fam:Man ."]
+   :nl "Repair the data so that it conforms to the shapes. d:f3 is the father of d:a4."}
+  {:data ["d:m1 rdf:type fam:Mother ." "d:c1 rdf:type fam:Person ."]
+   :add ["d:m1 fam:hasChild d:c1 ."]
+   :nl "Repair the data so that it conforms to the shapes. d:c1 is the child of d:m1."}
+  {:data ["d:m2 rdf:type fam:Mother ." "d:m2 fam:hasChild d:c2 ."]
+   :add ["d:c2 rdf:type fam:Person ."]}
+  {:data ["d:a5 rdf:type fam:Person ." "d:a5 fam:hasFather d:f4 ." "d:a5 fam:hasFather d:f5 ."
+          "d:f4 rdf:type fam:Man ." "d:f5 rdf:type fam:Man ."]
+   :remove ["d:a5 fam:hasFather d:f5 ."]
+   :nl "Repair the data so that it conforms to the shapes. The father of d:a5 is d:f4."}
+  {:data ["d:m3 rdf:type fam:Mother ." "d:m3 rdf:type fam:Person ." "d:m3 fam:hasChild d:c3 ." "d:c3 rdf:type fam:Man ."
+          "d:m3 fam:hasAge \"50\" ."]
+   :remove ["d:m3 fam:hasAge \"50\" ."] :add ["d:m3 fam:hasAge \"50\"^^xsd:integer ."]
+   :nl "Repair the data so that it conforms to the shapes. The mother is 50 years old."}]}
