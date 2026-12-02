@@ -1,6 +1,6 @@
 # Ontology as Code: Executable Ontology as a Language Design Discipline
 
-> Provenance: Orca Item 1495, activity `item1495-oac-copy`; Linear MITHRIL-2918 and MITHRIL-2960. This manuscript is a source draft for review. It is not a claim of external publication.
+> This manuscript is a source draft for review. It is not a claim of external publication.
 
 ## Abstract and research question
 
@@ -105,9 +105,9 @@ These are source tests, not an experiment over many ontologies or a performance 
 
 The identity implementation and tests are in `src/mithril/ipld_identity.cljc` and `test/mithril/ipld_identity_test.cljc` [@mithril-ipld](#mithril-ipld). The tests check exact DAG-CBOR bytes against a vendored corpus, exact i64 representation, CIDv1 dag-cbor SHA-256 form, alpha-normalized Definition CID stability, recursion and callee handling, and dataset CID behavior [@mithril-ipld-tests](#mithril-ipld-tests). The compiler tests separately assert stable graph digests for Form and JSON-LD inputs [@mithril-form-tests](#mithril-form-tests).
 
-### 5.4 M0, C0, and Item 992
+### 5.4 Historical M0/C0 evidence
 
-The repository changes inspected for this draft do not contain a separately named C0 evaluator artifact or a retrievable M0/C0 experiment record. A local Orca journal line records that Item 992, "Implement C0 executable-mith evaluator for frozen M0," was completed on 2026-11-29, but that note is not included as measured evidence here because its source patch, test counts, and executable output are not available in this checkout. This omission is deliberate: a historical completion note is weaker than retrievable source evidence, and the manuscript must not turn an unavailable artifact into a measurement.
+The repository changes inspected for this draft do not contain a separately named C0 evaluator artifact or a retrievable M0/C0 experiment record. A completion note without a source patch, test counts, and executable output is not included as measured evidence here because none of those artifacts is available in this checkout. This omission is deliberate: a historical note is weaker than retrievable source evidence, and the manuscript must not turn an unavailable artifact into a measurement.
 
 The current Form, checker, semantic execution, and CID tests are therefore the evidence base for this draft. A later revision can add M0/C0 replication details if the exact PR, source revision, test runner, and raw output are recovered and pinned in the manuscript.
 
@@ -133,7 +133,7 @@ Current repository evidence supports examples of exact figures from specific tes
 
 **Pre-1.0 OSDK dependencies.** Palantir explicitly marks its ontology-as-code packages experimental and warns that definitions, CLI flags, and IR may change [@palantir-oac](#palantir-oac). Pin versions in any reproduction and separate package behavior from Mithril's own transforms.
 
-**Unsupported-gap collection.** A generated projection can report an unsupported construct either by refusing generation or by omitting a behavior. These outcomes are not equivalent. The test plan should collect unsupported constructs by category, preserve input location, and distinguish refusals from lossy projections. MITHRIL-2960 is the repository-facing location for this gap work.
+**Unsupported-gap collection.** A generated projection can report an unsupported construct either by refusing generation or by omitting a behavior. These outcomes are not equivalent. The test plan should collect unsupported constructs by category, preserve input location, and distinguish refusals from lossy projections.
 
 **Local-only evidence.** Source tests establish that the implementation behaves as asserted on the tested host. They do not establish browser, external-service, or distributed execution behavior. A receipt produced locally is not a remote materialization receipt. Replication should use a clean checkout, a pinned engine, and an independent verifier where available.
 
