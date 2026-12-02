@@ -29,6 +29,12 @@ The name is a metaphor: mithril is the imagined metal, used here for a source
 surface whose graph semantics stay inspectable through compilation. It does
 not name Tolkien's work or imply compatibility with another Mithril project.
 
+## Ontology as Code
+
+Mithril is an Ontology as Code language whose executable ontology runtime uses typed, Kotoba-shaped S-expressions familiar to Lisp programmers; .mts/OSDK is the authored source and .mith is the generated interoperability projection.
+
+The Lisp comparison is deliberately limited to surface familiarity. Mithril makes no Common Lisp, Scheme, or Clojure dialect, macro, quote, syntax-quote, eval, or reader-compatibility claim. RDF, OWL, SHACL, and SPARQL carry graph meaning, constraints, entailment, and query semantics. Checked execution stays in Mithril's typed program IR and flows through Kotoba and Osaho to the Amu backend. Execution receipts and content identities record what was checked and run; they are evidence of those operations, not proof that an external system applied a change.
+
 Mithril is an ontology-based programming language with a canonical,
 Kotoba-shaped typed S-expression surface. Both `.mith` and `.mithril` are
 aliases. New source uses `application/vnd.mithril.form`. Mithril Form and
