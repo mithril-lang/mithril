@@ -10,11 +10,12 @@
    - ^-metadata                 :mithril.form/metadata
                                 Metadata is :keyword value pairs inside the
                                 tagged form; ^ attaches nothing at lower time.
-   - wide / malformed integers  :mithril.form/i64-string,
-                                :mithril.form/unsupported-numeric-literal
-                                Integers are exactly representable JS numbers
-                                in [-2^53, 2^53]; wider i64 spells decimal
-                                strings (module i64! precedent).
+   - malformed integers         :mithril.form/unsupported-numeric-literal
+   - integers outside i64       :mithril.form/i64-out-of-range
+                                Decimal and hex reader tokens span the exact
+                                signed i64 range. Values outside the safe JS
+                                integer range stay exact host integers, never
+                                rounded Numbers or decimal-string escapes.
    - #?/#?@ in the native       :mithril.form/reader-cond
      profile                    Admitted only under the (mithril/form:v1)
                                 version marker with an explicit feature set;
@@ -32,7 +33,8 @@
   .cljc/.cljc/.clj/.cljs source and never pretends to be (Amu native admits
   only .kotoba; those extensions are :retired-source there)."
   (:require [cljs.reader :as reader]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [mithril.ipld-identity :as identity]))
 
 (def media-type "application/vnd.mithril.form")
 
@@ -53,12 +55,10 @@
 ;; Closed reader-conditional features. A test is a keyword or a sequence of
 ;; keywords (any-match); :default always matches. First match wins.
 
-(def ^:private safe-int-limit "9007199254740992")
-;; 2^53: every integer in [-2^53, 2^53] is exactly representable as the JS
-;; number cljs.reader produces; anything wider rounds and is refused by name.
-
-(def ^:private safe-int-limit-hex "20000000000000")
-;; Same bound for 0x integers (2^53 in hex).
+(def ^:private exact-i64-tag 'mithril.form/exact-i64)
+;; Wide integers are rewritten to this private tag before cljs.reader sees
+;; them. The reader callback accepts only this generated tag; source text
+;; containing it is still refused by the existing dispatch scan.
 
 
 (def ^:private top-level-tags
@@ -400,7 +400,8 @@
   (cond
     (list? value) (lower-form value)
     (vector? value) (mapv lower-value value)
-    (or (string? value) (integer? value) (boolean? value) (nil? value)) value
+    (or (string? value) (integer? value) (boolean? value) (nil? value)
+        #?(:cljs (identical? js/BigInt (type value)) :clj false)) value
     :else (fail! :mithril.form/unsupported-value
                  (str "unsupported Mithril form value: " (pr-str value)))))
 
@@ -777,22 +778,40 @@
           (recur (str (subs src 0 pos) replacement (subs src close-end))
                  true))))))
 
-(defn- over-limit?
-  "True when the magnitude digit string is strictly greater than limit."
-  [digits limit]
-  (or (> (count digits) (count limit))
-      (and (= (count digits) (count limit))
-           (pos? (compare digits limit)))))
+(defn- parse-exact-integer [token]
+  (let [negative? (str/starts-with? token "-")
+        unsigned (cond-> token
+                   (contains? #{"+" "-"} (subs token 0 1)) (subs 1))
+        hex? (re-matches #"0[xX][0-9a-fA-F]+" unsigned)]
+    #?(:cljs
+       (let [magnitude (js/BigInt unsigned)
+             value (if negative? (- magnitude) magnitude)]
+         (when-not (= value (js/BigInt.asIntN 64 value))
+           (fail! :mithril.form/i64-out-of-range
+                  (str "integer literal " token
+                       " is outside the signed i64 range [-9223372036854775808, 9223372036854775807]")))
+         value)
+       :clj
+       (let [magnitude ((if hex? #(BigInteger. ^String % 16) #(BigInteger. ^String %))
+                        unsigned)
+             value (if negative? (.negate magnitude) magnitude)]
+         (when-not (<= Long/MIN_VALUE value Long/MAX_VALUE)
+           (fail! :mithril.form/i64-out-of-range
+                  (str "integer literal " token
+                       " is outside the signed i64 range [-9223372036854775808, 9223372036854775807]")))
+         value))))
 
-(defn- check-numeric-token [token]
+(defn- exact-number-needed? [value]
+  #?(:cljs (> (if (neg? value) (- value) value)
+              (js/BigInt "9007199254740992"))
+     :clj (> (.abs ^BigInteger value) 9007199254740992)))
+
+(defn- numeric-token-replacement [token]
   (cond
     (re-matches #"^[+-]?0[xX][0-9a-fA-F]+$" token)
-    (let [digits (str/upper-case (subs token (if (contains? #{"+" "-"} (subs token 0 1)) 3 2)))
-          digits (loop [d digits]
-                   (if (and (> (count d) 1) (= "0" (subs d 0 1))) (recur (subs d 1)) d))]
-      (when (over-limit? digits safe-int-limit-hex)
-        (fail! :mithril.form/i64-string
-               (str "integer literal " token " is outside the safe range [-2^53, 2^53]; write i64 values as canonical decimal strings"))))
+    (let [value (parse-exact-integer token)]
+      (when (exact-number-needed? value)
+        (str "#" exact-i64-tag " \"" value "\"")))
     (re-matches #"^[+-]?0[0-9]+$" token)
     (fail! :mithril.form/unsupported-numeric-literal
            "a leading zero is not an octal prefix in Mithril form")
@@ -803,11 +822,9 @@
     (fail! :mithril.form/unsupported-numeric-literal
            (str "unsupported numeric literal: " token))
     (re-matches #"^[+-]?[0-9]+$" token)
-    (let [digits (cond-> token
-                   (contains? #{"+" "-"} (subs token 0 1)) (subs 1))]
-      (when (over-limit? digits safe-int-limit)
-        (fail! :mithril.form/i64-string
-               (str "integer literal " token " is outside the safe range [-2^53, 2^53]; write i64 values as canonical decimal strings"))))
+    (let [value (parse-exact-integer token)]
+      (when (exact-number-needed? value)
+        (str "#" exact-i64-tag " \"" value "\"")))
     :else nil))
 
 (def dispatch-idioms
@@ -823,44 +840,50 @@
        "(?:[\\^#'`~@]|[+-]?(?:0[0-9xX]|[0-9]+[rRN]|[0-9]{16}))"))
 ;; A token start (start of text, or after trivia or an opener, exactly as
 ;; trivia-char? and the readers see it) carrying a refused reader idiom or a
-;; numeric literal that check-numeric-token may refuse: leading zero, hex,
+;; numeric literal that numeric-token-replacement may rewrite or refuse: leading zero, hex,
 ;; radix, N suffix, or at least 16 digits (2^53 has 16; 15 digits are safe).
 
 (defn- check-surface
-  "Refuse ^, reader idioms, and wide/malformed integers outside strings and
-  comments. Floats pass through: general fields already refuse them via
+  "Refuse ^, reader idioms, and malformed or out-of-range integers outside
+  strings and comments. Wide in-range integers are rewritten to a private
+  exact tag. Floats pass through: general fields already refuse them via
   unsupported-value, while a js-value literal keeps native doubles.
   Strings and comments are first masked to their opening character (so the
   token-start context of what follows them is unchanged), then one regex
-  finds the few suspect token starts; ordinary source costs two native
-  regex passes, not a per-character interpreted loop."
+  finds the few suspect token starts. Returns source with exact-i64 rewrites."
   [text]
   (let [masked (.replace text (js/RegExp. (str "(?=([\";]))(?:" skipped-text-source ")") "g")
                          "$1")
-        re (js/RegExp. surface-suspect-source "g")]
-    (loop []
-      (when-let [m (.exec re masked)]
-        (let [i (.-index m)
-              ch (.charAt masked i)]
-          (case ch
-            "^" (fail! :mithril.form/metadata
-                       "^-metadata is refused in the fenced data profile; the metadata spelling is :keyword value pairs inside the tagged form")
-            "#" (let [nxt (.charAt masked (inc i))]
-                  (fail! :mithril.form/unsupported-dispatch
-                         (str "reader idiom " (or (get dispatch-idioms nxt) (str "#" nxt))
-                              " is refused in the fenced data profile: no macros, no reader evaluation, no ambient reading")))
-            "'" (fail! :mithril.form/unsupported-dispatch
-                       "quote (') is refused in the fenced data profile")
-            "`" (fail! :mithril.form/unsupported-dispatch
-                       "syntax-quote (`) is refused in the fenced data profile")
-            "~" (fail! :mithril.form/unsupported-dispatch
-                       "unquote (~) is refused in the fenced data profile")
-            "@" (fail! :mithril.form/unsupported-dispatch
-                       "deref (@) is refused in the fenced data profile")
-            (let [e (token-end masked i (count masked))]
-              (check-numeric-token (subs masked i e))
-              (set! (.-lastIndex re) e)
-              (recur))))))))
+        re (js/RegExp. surface-suspect-source "g")
+        replacements
+        (loop [found []]
+          (if-let [m (.exec re masked)]
+            (let [i (.-index m)
+                  ch (.charAt masked i)]
+              (case ch
+                "^" (fail! :mithril.form/metadata
+                           "^-metadata is refused in the fenced data profile; the metadata spelling is :keyword value pairs inside the tagged form")
+                "#" (let [nxt (.charAt masked (inc i))]
+                      (fail! :mithril.form/unsupported-dispatch
+                             (str "reader idiom " (or (get dispatch-idioms nxt) (str "#" nxt))
+                                  " is refused in the fenced data profile: no macros, no reader evaluation, no ambient reading")))
+                "'" (fail! :mithril.form/unsupported-dispatch
+                           "quote (') is refused in the fenced data profile")
+                "`" (fail! :mithril.form/unsupported-dispatch
+                           "syntax-quote (`) is refused in the fenced data profile")
+                "~" (fail! :mithril.form/unsupported-dispatch
+                           "unquote (~) is refused in the fenced data profile")
+                "@" (fail! :mithril.form/unsupported-dispatch
+                           "deref (@) is refused in the fenced data profile")
+                (let [e (token-end masked i (count masked))
+                      replacement (numeric-token-replacement (subs masked i e))]
+                  (set! (.-lastIndex re) e)
+                  (recur (if replacement (conj found [i e replacement]) found)))))
+            found))]
+    (reduce (fn [source [start end replacement]]
+              (str (subs source 0 start) replacement (subs source end)))
+            text
+            (reverse replacements))))
 
 (defn parse-with-meta
   "Read exactly one inert Mithril form and lower it to the JSON-LD document
@@ -876,8 +899,14 @@
      (let [[version rest] (take-version-marker text)
            features (set (or (:features opts) []))
            [expanded expanded?] (expand-conditionals rest version features)
-           _ (check-surface expanded)
-           forms (reader/read-string (str "[" expanded "\n]"))]
+           checked (check-surface expanded)
+           forms (reader/read-string
+                  {:default (fn [tag form]
+                              (if (= exact-i64-tag tag)
+                                (identity/i64->ipld form)
+                                (fail! :mithril.form/unknown-tag
+                                       (str "unknown Mithril form tag: " tag))))}
+                  (str "[" checked "\n]"))]
        (cond
          (and expanded? (zero? (count forms)))
          (fail! :mithril.feature/empty-document "reader conditional resolved to zero top-level forms")

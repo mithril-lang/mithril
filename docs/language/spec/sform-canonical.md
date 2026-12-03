@@ -194,7 +194,7 @@ Making EDN forms sugar keeps the ergonomic gain without its cost. Equality,
 ordering and identity are defined once, on the free algebra. The sugar is a
 total function into it.
 
-## 6. Implementation status (2026-11-26)
+## 6. Implementation status (2026-12-04)
 
 | Spec rule | Code today | Gap |
 |---|---|---|
@@ -202,7 +202,7 @@ total function into it.
 | Maps and sets desugar to sorted `(map …)` and `(set …)` (§3.2–3.3) | The data profile refuses `{}` and `#{}`. `mithril.ipld-identity/term->ipld` desugars maps and sets to sorted `map` / `set` lists in §2.3 encoding order and refuses duplicate map keys. | The reader does not yet route sugar through it, because no identity is computed over S-form terms today. |
 | Keywords desugar to IRIs (§3.4) | Field keywords resolve through the compiler key table (`compiler.cljc`) into the JSON-LD projection. Keyword values are refused in the data profile. `ipld-identity/term->ipld` desugars keywords to IRI atoms (built-in prefixes, declared prefixes, default base). | The code profile has no prefix declaration form yet (open point 2), so declared prefixes are passed as an option. |
 | Term order is DAG-CBOR byte order (§2.3) | `rdf_form.cljc` sorts by `pr-str` for display. | Display-only, so no identity impact. |
-| Integer token domain (§2.1) | `form.cljc` reads tokens through `cljs.reader` as `js/Number`, admits [−2^53, 2^53], and refuses wider values as `:mithril.form/i64-string` with a decimal-string workaround. | Implementation deviation from the exact-bigint i64 token layer (report §2.2). Not yet fixed; the reader rewrite is tracked separately. |
+| Integer token domain (§2.1) | `form.cljc` accepts signed decimal and hex reader tokens over [−2^63, 2^63−1]. Values outside the safe JS range are read through an internal exact tag, yielding `js/BigInt` on CLJS and `Long` on CLJ. Tokens outside i64 are refused as `:mithril.form/i64-out-of-range`. | Matches. `:mithril.form/i64-string` is reserved for typed projection, not reader tokens. |
 | Duplicate map key is refused | Not reachable today: there are no map literals. | — |
 
 ## 7. Open points

@@ -129,17 +129,48 @@
                                   {:features #{}})))))))
 
 (deftest integer-width-and-numeric-literals
-  (testing "every exactly representable integer parses"
+  (testing "signed decimal and hex tokens use their exact i64 values"
+    (is (= 9007199254740991 (get (form/parse "(mithril/module :score 9007199254740991)") "score")))
     (is (= 9007199254740992 (get (form/parse "(mithril/module :score 9007199254740992)") "score")))
+    (is (= -9007199254740991 (get (form/parse "(mithril/module :score -9007199254740991)") "score")))
     (is (= -9007199254740992 (get (form/parse "(mithril/module :score -9007199254740992)") "score")))
-    (is (= 255 (get (form/parse "(mithril/module :score 0xFF)") "score"))))
-  (doseq [[text expected] [["(mithril/module :score 9007199254740993)" :mithril.form/i64-string]
-                          ["(mithril/module :score -9007199254740993)" :mithril.form/i64-string]
-                          ["(mithril/module :score 0x20000000000001)" :mithril.form/i64-string]
+    (is (= 255 (get (form/parse "(mithril/module :score 0xFF)") "score")))
+    (is (= -255 (get (form/parse "(mithril/module :score -0xFF)") "score"))))
+  #?(:cljs
+     (testing "wide decimal and hex tokens stay exact BigInts"
+       (is (= (js/BigInt "9007199254740993")
+              (get (form/parse "(mithril/module :score 9007199254740993)") "score")))
+       (is (= (js/BigInt "-9007199254740993")
+              (get (form/parse "(mithril/module :score -9007199254740993)") "score")))
+       (is (= (js/BigInt "9007199254740993")
+              (get (form/parse "(mithril/module :score 0x20000000000001)") "score")))
+       (is (= (js/BigInt "9223372036854775807")
+              (get (form/parse "(mithril/module :score 9223372036854775807)") "score")))
+       (is (= (js/BigInt "-9223372036854775808")
+              (get (form/parse "(mithril/module :score -9223372036854775808)") "score")))
+       (is (= (get (form/parse "(mithril/module :score 9223372036854775807)") "score")
+              (get (form/parse "(mithril/module :score 0x7fffffffffffffff)") "score")))
+       (is (= (get (form/parse "(mithril/module :score -9223372036854775808)") "score")
+              (get (form/parse "(mithril/module :score -0x8000000000000000)") "score"))))
+     :clj
+     (testing "wide decimal and hex tokens stay exact Longs"
+       (is (= 9007199254740993 (get (form/parse "(mithril/module :score 9007199254740993)") "score")))
+       (is (= -9007199254740993 (get (form/parse "(mithril/module :score -9007199254740993)") "score")))
+       (is (= 9007199254740993 (get (form/parse "(mithril/module :score 0x20000000000001)") "score")))
+       (is (= Long/MAX_VALUE (get (form/parse "(mithril/module :score 9223372036854775807)") "score")))
+       (is (= Long/MIN_VALUE (get (form/parse "(mithril/module :score -9223372036854775808)") "score")))
+       (is (= (get (form/parse "(mithril/module :score 9223372036854775807)") "score")
+              (get (form/parse "(mithril/module :score 0x7fffffffffffffff)") "score")))
+       (is (= (get (form/parse "(mithril/module :score -9223372036854775808)") "score")
+              (get (form/parse "(mithril/module :score -0x8000000000000000)") "score")))))
+  (doseq [[text expected] [["(mithril/module :score 9223372036854775808)" :mithril.form/i64-out-of-range]
+                          ["(mithril/module :score -9223372036854775809)" :mithril.form/i64-out-of-range]
+                          ["(mithril/module :score 0x8000000000000000)" :mithril.form/i64-out-of-range]
+                          ["(mithril/module :score -0x8000000000000001)" :mithril.form/i64-out-of-range]
                           ["(mithril/module :score 0377)" :mithril.form/unsupported-numeric-literal]
                           ["(mithril/module :score 2r1010)" :mithril.form/unsupported-numeric-literal]
                           ["(mithril/module :score 0N)" :mithril.form/unsupported-numeric-literal]
-                          ["(mithril/module :tags [9007199254740993])" :mithril.form/i64-string]
+                          ["(mithril/module :tags [9223372036854775808])" :mithril.form/i64-out-of-range]
                           ["(mithril/module :name \"a\" ; note\n :score +0377)" :mithril.form/unsupported-numeric-literal]
                           ["(mithril/module :name \"a;\",:score 0377)" :mithril.form/unsupported-numeric-literal]]]
     (is (= expected (error-code #(form/parse text))) text))
@@ -148,7 +179,8 @@
     (is (= :mithril.form/unsupported-value
            (error-code #(form/parse "(mithril/module :score 1.5)")))))
   (testing "digits inside strings are data, never literals"
-    (is (= "9007199254740993" (get (form/parse "(mithril/module :name \"9007199254740993\")") "name")))))
+    (is (= "9007199254740993; 9223372036854775808"
+           (get (form/parse "(mithril/module :name \"9007199254740993; 9223372036854775808\")") "name")))))
 
 (deftest opt-in-reader-conditionals
   (testing "first match wins; :default is the fallthrough"
