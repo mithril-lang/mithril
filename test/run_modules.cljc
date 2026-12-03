@@ -18,7 +18,7 @@
             [mithril.ipld-parity-test]
             [mithril.transpiler-ipld-test]))
 (defmethod t/report [::t/default :end-run-tests] [m]
-  (when (or (not= 140 (:test m)) (not= 1067 (:pass m))
+  (when (or (not= 140 (:test m)) (not= 1071 (:pass m))
             (pos? (+ (:fail m) (:error m))))
     (js/process.exit 1)))
 (t/run-tests 'mithril.module-test 'mithril.module-lower-test 'mithril.form-test

@@ -163,6 +163,22 @@
               (get (form/parse "(mithril/module :score 0x7fffffffffffffff)") "score")))
        (is (= (get (form/parse "(mithril/module :score -9223372036854775808)") "score")
               (get (form/parse "(mithril/module :score -0x8000000000000000)") "score")))))
+  (testing "wide tokens after strings and comments retain original source coordinates"
+    (doseq [[source expected]
+            [["(mithril/module :name \"x\" :score 9007199254740993)" "9007199254740993"]
+             ["(mithril/module :name \"x\" :score 0x20000000000001)" "9007199254740993"]
+             ["(mithril/module ; note\n :score 9007199254740993)" "9007199254740993"]
+             ["(mithril/module ; note\n :score 0x20000000000001)" "9007199254740993"]]]
+      (is (= #?(:cljs (js/BigInt expected) :clj 9007199254740993)
+             (get (form/parse source) "score")) source)))
+  #?(:clj
+     (testing "CLJ parses the radix prefix separately from hex digits"
+       (is (= 255 (get (form/parse "(mithril/module :score 0xFF)") "score")))
+       (is (= -255 (get (form/parse "(mithril/module :score -0XFF)") "score")))
+       (is (= 9007199254740993
+              (get (form/parse "(mithril/module :score 0x20000000000001)") "score")))
+       (is (= Long/MAX_VALUE
+              (get (form/parse "(mithril/module :score 0X7FFFFFFFFFFFFFFF)") "score")))))
   (doseq [[text expected] [["(mithril/module :score 9223372036854775808)" :mithril.form/i64-out-of-range]
                           ["(mithril/module :score -9223372036854775809)" :mithril.form/i64-out-of-range]
                           ["(mithril/module :score 0x8000000000000000)" :mithril.form/i64-out-of-range]

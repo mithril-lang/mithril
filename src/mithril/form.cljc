@@ -792,8 +792,9 @@
                        " is outside the signed i64 range [-9223372036854775808, 9223372036854775807]")))
          value)
        :clj
-       (let [magnitude ((if hex? #(BigInteger. ^String % 16) #(BigInteger. ^String %))
-                        unsigned)
+       (let [magnitude (if hex?
+                         (BigInteger. ^String (subs unsigned 2) 16)
+                         (BigInteger. ^String unsigned))
              value (if negative? (.negate magnitude) magnitude)]
          (when-not (<= Long/MIN_VALUE value Long/MAX_VALUE)
            (fail! :mithril.form/i64-out-of-range
@@ -848,12 +849,14 @@
   strings and comments. Wide in-range integers are rewritten to a private
   exact tag. Floats pass through: general fields already refuse them via
   unsupported-value, while a js-value literal keeps native doubles.
-  Strings and comments are first masked to their opening character (so the
-  token-start context of what follows them is unchanged), then one regex
-  finds the few suspect token starts. Returns source with exact-i64 rewrites."
+  Strings and comments are replaced by an equal-length mask before one regex
+  finds the few suspect token starts, so replacement offsets still refer to
+  original source. Returns source with exact-i64 rewrites."
   [text]
   (let [masked (.replace text (js/RegExp. (str "(?=([\";]))(?:" skipped-text-source ")") "g")
-                         "$1")
+                         (fn [matched]
+                           (str (.charAt matched 0)
+                                (apply str (repeat (dec (count matched)) " ")))))
         re (js/RegExp. surface-suspect-source "g")
         replacements
         (loop [found []]
