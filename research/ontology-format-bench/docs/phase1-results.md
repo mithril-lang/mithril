@@ -1,12 +1,13 @@
 # Phase 1 results (MITHRIL-2898): interim, 50.2 % of the matrix
 
 **Status: interim.** The run was paused at 21:28 JST on 2026-11-30. At that
-point 7,589 of the 15,120 pre-registered jobs were complete (50.2 %), and
+point 7,583 of the 15,120 pre-registered jobs were complete (50.2 %), and
 $74.14 had been spent.
 
 The pause was not caused by the runner's spend cap. The OpenRouter account
-behind the key was almost out of credit: $27.42 was left, and calls began to
-return HTTP 402. The run resumes from disk once credit is added.
+behind the key was almost out of credit, and calls began to return HTTP 402
+(recorded reason `in_flight_budget_exhausted`; the remaining balance is not
+in the committed data). The run resumes from disk once credit is added.
 
 This report applies the pre-registered analysis (`analysis/phase1.R`,
 preregistration.md §5) to the completed half. Jobs ran in a seeded random
@@ -14,15 +15,17 @@ order (deviation D3), so the completed half is a balanced random sample of
 the matrix:
 
 - every condition × model × loop cell is represented;
-- all 120 items appear in every key contrast.
+- every key contrast uses all items in scope for both conditions (120 for
+  C2 and C3, 119 for C1a, 90 for C1b by design).
 
 Treat the numbers as provisional until the matrix completes. Rerunning the
 same scripts then gives the final report.
 
-This interim report is merged as it stands (2026-12-03). The remaining 7,531
+This interim report is merged as it stands (2026-12-03). The remaining 7,537
 jobs have not been run, so no number here describes the full matrix. Resuming
 needs an OpenRouter credit top-up, which is a spend decision outside this
-change. `results/phase1/status.json` reports `"paused": false` because the
+change. `status.json` counts 7,589 `job_complete` records; 6 of them (5 HTTP 402,
+1 disk-full) are not complete jobs. It reports `"paused": false` because the
 runner's `raw/PAUSED` marker is local and not committed; the run is stopped.
 
 ## 1. What was run
@@ -30,7 +33,11 @@ runner's `raw/PAUSED` marker is local and not committed; the run is stopped.
 - **Design.** As pre-registered:
   - 7 conditions × 120 items (T1–T4, 30 each) × 3 models × loop off/on ×
     3 replicates;
-  - frozen prompts, gold and analysis at commit 3c39d99;
+  - frozen prompts and gold at commit 3c39d99, before the first matrix
+    call (19:54 JST). The analysis code was committed later, without
+    outcome data in the analysis (D5): `analysis/phase1.R` in f3284a0
+    (20:01 JST), and the `extract_runs.py` exclusion of HTTP 402 and local
+    failures in fe9ba57 (21:28 JST);
   - deviations D1–D5 in preregistration.md, recorded before the first
     matrix call.
 - **Providers.** Pinned with no fallback: `anthropic` for Sonnet 5.5,
@@ -42,8 +49,10 @@ runner's `raw/PAUSED` marker is local and not committed; the run is stopped.
   - 0 API errors among analysed jobs.
 - **Excluded jobs.** Jobs hit by local disk-full errors or by HTTP 402 were
   not counted as complete. They will rerun when the matrix resumes.
-- **Spend.** $74.14 for 7,085 calls: Sonnet $36.31, Grok $33.89, DeepSeek
-  $3.57 (by job, `tables.md`). At this rate the full matrix would cost about
+- **Spend.** $74.14 for 7,085 calls: Sonnet $36.35, Grok $34.17, DeepSeek
+  $3.63 (call log, `status.json`). Attributed to completed jobs
+  (`tables.md`) it is $73.77; the rest was spent on jobs that did not
+  complete. At this rate the full matrix would cost about
   $148, against a pre-registered expectation of $200.
 
 ## 2. Key contrasts (pre-registered)
@@ -106,7 +115,7 @@ models.
 Full tables are in `results/phase1/tables.md`.
 
 **E1. Near ceiling on T2 and T3.**
-- T2 diff-edit is 89–100 % correct and T3 entailment 98–99 %, in every
+- T2 diff-edit is 89–100 % correct and T3 entailment 97.6–100 %, in every
   condition. Format differences in Phase 1 therefore come from T1 and T4.
 - T1 generate:
   - M-v1 78.8 %, Datalog 73.2 % and OWL Functional 75.6 % are lowest;
@@ -151,7 +160,10 @@ axioms that were not asked for.
 **E6. Internal vs public.**
 - The Mithril formats score lower on public subjects: M-v1 79.8 % vs 91.8 %,
   M-v2s 84.6 % vs 93.1 %.
-- The W3C formats show no such gap.
+- Turtle (93.2 % vs 88.1 %), JSON-LD (95.4 % vs 89.2 %) and M-v2c
+  (92.0 % vs 85.5 %) show smaller gaps of 5–6.5 points. M-v1 (12.0) and
+  M-v2s (8.5) have the largest. OWL Functional and Datalog score higher on
+  public subjects.
 - Public items contain the richer DL constructs (pizza, OWL Primer), so this
   gap mixes subject difficulty with familiarity.
 
@@ -200,14 +212,22 @@ axioms that were not asked for.
 To reproduce, run from the repository root:
 
 ```sh
+for g in research/ontology-format-bench/results/phase1/raw/*.jsonl.gz; do
+  [ -f "${g%.gz}" ] || gunzip -k "$g"
+done
 python3 research/ontology-format-bench/analysis/extract_runs.py
 Rscript research/ontology-format-bench/analysis/phase1.R
 python3 research/ontology-format-bench/analysis/tables.py
 ```
 
-To resume the matrix after a credit top-up:
+To resume the matrix after a credit top-up (the runner reads the plain
+`.jsonl` files and refuses to start while a committed `.jsonl.gz` has no
+`.jsonl` beside it, so it cannot rerun finished jobs from zero):
 
 ```sh
+for g in research/ontology-format-bench/results/phase1/raw/*.jsonl.gz; do
+  [ -f "${g%.gz}" ] || gunzip -k "$g"
+done
 rm -f research/ontology-format-bench/results/phase1/raw/PAUSED
 CONC=32 sh research/ontology-format-bench/tools/launch_matrix.sh
 ```

@@ -2,6 +2,14 @@
 # Start (or resume) the Phase 1 matrix: one detached process per shard
 # (MITHRIL-2898). Run from the repository root. Completed jobs are skipped.
 set -eu
+raw=research/ontology-format-bench/results/phase1/raw
+for g in "$raw"/*.jsonl.gz; do
+  [ -f "$g" ] || continue
+  if [ ! -f "${g%.gz}" ]; then
+    echo "$0: $g has no ${g%.gz}; decompress the committed records first (gunzip -k)" >&2
+    exit 1
+  fi
+done
 SHARDS=${SHARDS:-6}
 CONC=${CONC:-8}
 logs=research/ontology-format-bench/results/phase1/logs

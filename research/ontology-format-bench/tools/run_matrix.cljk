@@ -73,6 +73,18 @@
 
 (fs/mkdirSync out #js {:recursive true})
 (defn f [name] (path/join out name))
+;; Only raw/*.jsonl.gz is committed. Starting without the plain .jsonl would
+;; see 0 jobs done and $0 spent, rerun the whole matrix and let the snapshot
+;; overwrite the committed records, so refuse until they are decompressed.
+(when (fs/existsSync out)
+  (let [names (set (fs/readdirSync out))
+        missing (sort (for [n names :when (str/ends-with? n ".jsonl.gz")
+                            :let [plain (subs n 0 (- (count n) 3))]
+                            :when (not (contains? names plain))] n))]
+    (when (seq missing)
+      (throw (js/Error. (str "run_matrix: decompress the committed records first ("
+                             (str/join ", " missing) " have no .jsonl): "
+                             "for g in raw/*.jsonl.gz; do [ -f \"${g%.gz}\" ] || gunzip -k \"$g\"; done"))))))
 (def records-file (f (str "shard-" shard ".jsonl")))
 (def calls-file (f (str "calls-" shard ".jsonl")))
 (defn ledger-file [i] (f (str "ledger-" i ".json")))

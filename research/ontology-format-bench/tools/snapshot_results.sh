@@ -4,6 +4,14 @@
 # the status summary, then commit and push. Run from the repository root.
 set -eu
 b=research/ontology-format-bench/results/phase1
+raw=research/ontology-format-bench/results/phase1/raw
+for g in "$raw"/*.jsonl.gz; do
+  [ -f "$g" ] || continue
+  if [ ! -f "${g%.gz}" ]; then
+    echo "$0: $g has no ${g%.gz}; decompress the committed records first (gunzip -k)" >&2
+    exit 1
+  fi
+done
 for f in "$b"/raw/shard-*.jsonl "$b"/raw/calls-*.jsonl; do
   [ -f "$f" ] && gzip -9 -n -c "$f" > "$f.gz.tmp" && mv "$f.gz.tmp" "$f.gz"
 done
