@@ -98,7 +98,9 @@
                              :headers #js {"Authorization" (str "Bearer " key)
                                            "Content-Type" "application/json"
                                            "X-Title" "ontology-format-bench"}
-                             :body (js/JSON.stringify (clj->js body))})
+                             :body (js/JSON.stringify (clj->js body))
+                             ;; a stuck connection must not hold a worker forever
+                             :signal (js/AbortSignal.timeout 300000)})
               (.then (fn [resp] (.then (.text resp) (fn [t] [(.-status resp) t]))))
               (.then (fn [[status text]]
                        (when-not (= 200 status)

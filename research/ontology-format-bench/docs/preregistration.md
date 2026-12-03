@@ -231,4 +231,70 @@ worst case.
 
 ## Deviations
 
-None yet.
+All recorded on 2026-11-30, before the first matrix call (MITHRIL-2898).
+After the commit that records them, no prompt, gold item or analysis rule
+changed.
+
+**D1. Grammar cards trimmed after the native count (§8 step 2).**
+`tools/count_native.cljk` counted the cards on each model's pinned provider,
+using `prompt_tokens(card) − prompt_tokens("x") + 1`. The results are in
+`conditions/cards.native-tokens.json`.
+
+- Native Sonnet 5.5 had two cards outside ±10 %: OWL Functional at +12.9 %
+  and JSON-LD at −10.04 %.
+- Grok (8.5 %) and DeepSeek (5.6 %) were inside the band.
+
+Two cards were trimmed:
+
+- OWL Functional dropped `ObjectPropertyRange(ex:p ex:B)` and
+  `DataPropertyRange(ex:d xsd:integer)`. Claude's tokenizer splits the
+  camel-case OWL names finely.
+- M-v2s replaced the `(ObjectMinCardinality 2 (ObjectProperty :ex/p))`
+  example with the bare name.
+
+Recount after the change (max deviation from the seven-card mean):
+
+| Count | Max deviation | Cards ≤ 400 tokens |
+|---|---|---|
+| native Sonnet | 8.6 % | n/a, see below |
+| native Grok | 7.3 % | yes |
+| native DeepSeek | 7.1 % | yes |
+| o200k proxy | 6.5 % | yes |
+| Grok-1 proxy | 7.0 % | yes |
+| DeepSeek-V3 proxy | 7.1 % | yes |
+
+The 400-token limit stays defined under the proxies. Native Sonnet counts
+these cards at about 1.65 times o200k (553–648 tokens).
+
+**D2. Providers pinned (§8 step 1).** Each model runs on its first-party
+OpenRouter provider with no fallback (`runner/models.json`, `provider`):
+
+| Model | Provider | Notes |
+|---|---|---|
+| Sonnet 5.5 | `anthropic` | |
+| Grok 4.7 | `xai` | standard tier, not priority or ZDR |
+| DeepSeek V4.1 Flash | `deepseek` | unquantized; the fp4/fp8 resellers are avoided |
+
+The DeepSeek provider's list price ($0.15 / $0.60 per M) is below the table
+price. Costs are the provider-reported ones.
+
+**D3. Execution order and parallelism.** §7 suggested running model by model,
+cheapest first. Instead, `tools/run_matrix.cljk` runs 6 shard processes with
+8 concurrent jobs each.
+
+- Jobs are dealt in a seeded random order, so any completed prefix is a
+  balanced sample of the matrix.
+- Reason: about 18,000 calls in sequence would take days, and the expected
+  spend ($200) is far below the $1,000 cap.
+- Two rules still apply across all shards: the global cap is checked before
+  every call, and the run pauses at $500 if less than half the matrix is
+  done.
+
+**D4. Retries.** §5 exclusions said "after 3 retries". The runner makes up to
+6 retries with exponential backoff from 3 s. Reason: dozens of parallel
+streams make transient 429 errors likely. The exclusion rule is otherwise
+unchanged.
+
+**D5. Analysis code.** `analysis/phase1.R` implements §5 exactly. It is
+written while the matrix runs, without looking at outcome data. Its commit
+is named in the results report.
