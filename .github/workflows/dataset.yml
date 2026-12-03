@@ -80,6 +80,8 @@ jobs:
             for f in index.html styles.css grammar.ebnf CNAME; do
               install -m 0644 "$GITHUB_WORKSPACE/site/lang.mithril.fund/$f" "./$f"
             done
+            mkdir -p ja/overview
+            install -m 0644 "$GITHUB_WORKSPACE/site/lang.mithril.fund/ja/overview/index.html" ja/overview/index.html
             # The retired TodoMVC demo shared this root. Remove it; dataset/ and
             # .nojekyll stay. History keeps the old tree for rollback.
             git rm -r --quiet --ignore-unmatch \
