@@ -47,8 +47,10 @@ runner's `raw/PAUSED` marker is local and not committed; the run is stopped.
   - 697 out of scope (no call);
   - 6,886 analysed;
   - 0 API errors among analysed jobs.
-- **Excluded jobs.** Jobs hit by local disk-full errors or by HTTP 402 were
-  not counted as complete. They will rerun when the matrix resumes.
+- **Excluded jobs.** Attempts hit by local disk-full errors or by HTTP 402
+  were not counted as complete. The one disk-full job has already rerun and
+  is in the analysis; the five HTTP 402 jobs will rerun when the matrix
+  resumes.
 - **Spend.** $74.14 for 7,085 calls: Sonnet $36.35, Grok $34.17, DeepSeek
   $3.63 (call log, `status.json`). Attributed to completed jobs
   (`tables.md`) it is $73.77; the rest was spent on jobs that did not

@@ -3,6 +3,9 @@
 # call logs (the plain .jsonl files stay git-ignored), rebuild runs.csv and
 # the status summary, then commit and push. Run from the repository root.
 set -eu
+case "$(git rev-parse --abbrev-ref HEAD)" in
+  main|HEAD) echo "$0: run on a results branch, not $(git rev-parse --abbrev-ref HEAD); this script commits and pushes" >&2; exit 1 ;;
+esac
 b=research/ontology-format-bench/results/phase1
 raw=research/ontology-format-bench/results/phase1/raw
 for g in "$raw"/*.jsonl.gz; do
