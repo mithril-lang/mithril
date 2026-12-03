@@ -19,6 +19,12 @@ the matrix:
 Treat the numbers as provisional until the matrix completes. Rerunning the
 same scripts then gives the final report.
 
+This interim report is merged as it stands (2026-12-03). The remaining 7,531
+jobs have not been run, so no number here describes the full matrix. Resuming
+needs an OpenRouter credit top-up, which is a spend decision outside this
+change. `results/phase1/status.json` reports `"paused": false` because the
+runner's `raw/PAUSED` marker is local and not committed; the run is stopped.
+
 ## 1. What was run
 
 - **Design.** As pre-registered:
